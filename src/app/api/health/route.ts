@@ -1,0 +1,26 @@
+import { connection } from "next/server";
+
+/**
+ * GET /api/health — liveness check for Docker / Coolify / uptime monitors.
+ *
+ * Deliberately touches no database or external service, so a provider outage
+ * never makes the orchestrator restart a healthy container. Returns the
+ * release (git SHA baked in at build) to confirm which image is live.
+ */
+export async function GET() {
+  // Render per request (Cache Components would otherwise prerender this at build time).
+  await connection();
+  return Response.json(
+    {
+      status: "ok",
+      release: process.env.DEPLOYMENT_VERSION || null,
+      uptimeSeconds: Math.round(process.uptime()),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+export async function HEAD() {
+  await connection();
+  return new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } });
+}
