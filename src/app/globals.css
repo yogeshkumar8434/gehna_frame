@@ -1,26 +1,168 @@
 @import "tailwindcss";
+@import "@heroui/styles";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ------------------------------------------------------------------
+ * GehnaFrame design tokens
+ *
+ * Brand palette → Tailwind utilities (bg-obsidian, text-champagne, …).
+ * Champagne (#B49A69) is decorative on light backgrounds (contrast ≈ 2.6:1);
+ * use `champagne-deep` for small gold text on ivory/cream (≈ 5:1).
+ * On obsidian, champagne and taupe both pass WCAG AA for text.
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-obsidian: #171613;
+  --color-obsidian-soft: #211f1b;
+  --color-ivory: #f7f3ec;
+  --color-cream: #efe8dc;
+  --color-champagne: #b49a69;
+  --color-champagne-deep: #7d6639;
+  --color-taupe: #c8b9a6;
+  --color-ink-muted: #5f5850;
+
+  --text-display-xl: clamp(2.6rem, 1.5rem + 5.4vw, 6.5rem);
+  --text-display-xl--line-height: 1;
+  --text-display-lg: clamp(2.2rem, 1.5rem + 3.3vw, 4.5rem);
+  --text-display-lg--line-height: 1.05;
+  --text-display-md: clamp(1.7rem, 1.35rem + 1.6vw, 2.75rem);
+  --text-display-md--line-height: 1.1;
+
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-hindi: var(--font-tiro-hindi), "Noto Serif Devanagari", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* HeroUI v3 theme overrides — semantic tokens only
+ * (see node_modules/@heroui/react/docs/guides/theming.md). */
+@layer theme {
+  :root,
+  [data-theme="light"] {
+    --background: #f7f3ec;
+    --foreground: #171613;
+    --surface: #ffffff;
+    --surface-foreground: #171613;
+    --overlay: #f7f3ec;
+    --overlay-foreground: #171613;
+    --muted: #5f5850;
+    --default: #efe8dc;
+    --default-foreground: #171613;
+    --accent: #171613;
+    --accent-foreground: #f7f3ec;
+    --border: rgb(23 22 19 / 0.12);
+    --separator: rgb(23 22 19 / 0.12);
+    --focus: #7d6639;
+    --link: #171613;
+    --backdrop: rgb(23 22 19 / 0.55);
+    --radius: 0.125rem;
+    --field-radius: 0.125rem;
+    --surface-shadow: 0 1px 2px rgb(23 22 19 / 0.04), 0 12px 32px -18px rgb(23 22 19 / 0.18);
+    --overlay-shadow: 0 24px 64px -24px rgb(23 22 19 / 0.35);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background: var(--color-ivory);
+    color: var(--color-obsidian);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background: var(--color-champagne);
+    color: var(--color-obsidian);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-champagne-deep);
+    outline-offset: 3px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--color-champagne);
+  }
+}
+
+@layer components {
+  /* Small uppercase label used above headings. */
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  /* Brand CTA treatments, layered on HeroUI's `.button` base via buttonVariants(). */
+  .cta-dark {
+    background: var(--color-obsidian);
+    color: var(--color-ivory);
+    border-radius: 0.125rem;
+    letter-spacing: 0.04em;
+  }
+  .cta-dark:hover {
+    background: #2b2823;
+  }
+  .cta-light {
+    background: var(--color-ivory);
+    color: var(--color-obsidian);
+    border-radius: 0.125rem;
+    letter-spacing: 0.04em;
+  }
+  .cta-light:hover {
+    background: #ffffff;
+  }
+  .cta-outline-light {
+    background: transparent;
+    color: var(--color-ivory);
+    border: 1px solid rgb(247 243 236 / 0.35);
+    border-radius: 0.125rem;
+    letter-spacing: 0.04em;
+  }
+  .cta-outline-light:hover {
+    border-color: var(--color-champagne);
+    background: rgb(247 243 236 / 0.06);
+  }
+  .cta-outline-dark {
+    background: transparent;
+    color: var(--color-obsidian);
+    border: 1px solid rgb(23 22 19 / 0.25);
+    border-radius: 0.125rem;
+    letter-spacing: 0.04em;
+  }
+  .cta-outline-dark:hover {
+    border-color: var(--color-obsidian);
+  }
+
+  /* Subtle photograph entrance for the hero — pure CSS so it never delays LCP. */
+  @media (prefers-reduced-motion: no-preference) {
+    .photo-enter {
+      animation: photo-enter 1.8s var(--ease-luxe) both;
+    }
+  }
+
+  @keyframes photo-enter {
+    from {
+      opacity: 0;
+      transform: scale(1.05);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }

@@ -1,0 +1,18 @@
+import { getRequestSession } from "@/lib/auth/session";
+import { generationRecorder } from "@/lib/db/generations";
+import { imageStore } from "@/lib/storage/s3";
+import { createGenerateHandler } from "./handler";
+
+// 3 vision steps + 1 image step, each with a retry budget for provider overload
+// (see GEHNAFRAME_*_RETRY_BUDGET_MS). Raised so retries are not cut off mid-run.
+export const maxDuration = 600;
+
+/** See ./handler.ts for the request/response contract. */
+export const POST = createGenerateHandler({
+  authenticate: async (request) => {
+    const session = await getRequestSession(request);
+    return session ? { userId: session.user.id } : null;
+  },
+  recorder: generationRecorder,
+  store: imageStore,
+});

@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { MAX_UPLOAD_BYTES } from "@/lib/agent/config";
+import { AgentError } from "@/lib/agent/errors";
+import type { AgentEvent, AgentResult, streamJewelleryAgent } from "@/lib/agent/jewellery-agent";
+import type { GenerationFailure, GenerationRecorder, GenerationStart, StoredImage } from "@/lib/db/generation-types";
+import { tinyPng } from "@/lib/storage/test-images";
+import { StorageError, type ImageStore } from "@/lib/storage/types";
+import { createGenerateHandler, MAX_ACTIVE_RUNS, type GenerateDeps } from "./handler";
+
+// No real Gemini, S3 or MongoDB calls: the agent, store and recorder are fakes.
+process.env.GEMINI_API_KEY ??= "test-key";
+
+const USER = "0123456789abcdef01234567";
+const GENERATION = "abcdefabcdefabcdefabcdef";
+
+function fakeStore(options: { failPut?: (key: string) => StorageError | undefined } = {}) {
+  const objects = new Map<string, { data: Buffer; mimeType: string }>();
+  const deleted: string[] = [];
+  const store: ImageStore = {
+    async put(key, data, mimeType) {
+      const error = options.failPut?.(key);
+      if (error) throw error;
+      if (objects.has(key)) throw new StorageError("conflict", "exists");
+      objects.set(key, { data, mimeType });
+    },
+    async delete(key) {
+      deleted.push(key);
+      objects.delete(key);
+    },
+    async exists(key) {
+      return objects.has(key);
+    },
+    async signedUrl(key, { downloadName } = {}) {
+      return `https://s3.test/${key}?X-Amz-Expires=900${downloadName ? `&dl=${downloadName}` : ""}`;
+    },
+  };
+  return { store, objects, deleted };
+}
+
+function fakeRecorder(options: { active?: number; failStart?: boolean; failGeneratedStored?: boolean } = {}) {
+  const log = {
+    started: [] as GenerationStart[],
+    generated: [] as StoredImage[],
+    succeeded: 0,
+    failed: [] as { failure: GenerationFailure; imagesDeleted: boolean }[],
+  };
+  const recorder: GenerationRecorder = {
+    async activeRuns() {
+      return options.active ?? 0;
+    },
+    async start(run) {
+      if (options.failStart) throw new Error("db down");
+      log.started.push(run);
+      return GENERATION;
+    },
+    async analysed() {},
+    async generatedStored(_id, image) {
+      if (options.failGeneratedStored) throw new Error("db down");
+      log.generated.push(image);
+    },
+    async succeeded() {
+      log.succeeded++;
+    },
+    async failed(_id, failure, { imagesDeleted }) {
+      log.failed.push({ failure, imagesDeleted });
+    },
+  };
+  return { recorder, log };
+}
+
+const generatedPng = tinyPng(8, 8);
+
+function resultFor(image: Buffer): AgentResult {
+  return {
+    status: "passed",
+    analysis: { jewelleryType: "solitaire ring" },
+    plan: {},
+    finalPrompt: "prompt",
+    image: { data: image, mimeType: "image/png", model: "image-model" },
+    verification: { status: "passed", failedChecks: [] },
+    models: { vision: "vision-model", image: "image-model" },
+    timingsMs: { total: 1 },
+  } as unknown as AgentResult;
+}
+
+/** Fake agent: analysis → image → complete, or throws at a given point. */
+function fakeAgent(options: { image?: Buffer; failBeforeImage?: Error } = {}) {
+  const image = options.image ?? generatedPng;
+  return (async function* () {
+    yield { type: "progress", step: "analysing" } as AgentEvent;
+    yield { type: "analysis", analysis: { jewelleryType: "solitaire ring" } } as AgentEvent;
+    if (options.failBeforeImage) throw options.failBeforeImage;
+    yield { type: "image", image: { data: image, mimeType: "image/png", model: "image-model" }, finalPrompt: "p" } as AgentEvent;
+    yield { type: "complete", result: resultFor(image) } as AgentEvent;
+  }) as unknown as typeof streamJewelleryAgent;
+}
+
+const signedIn = async () => ({ userId: USER });
+
+function upload(file?: File, headers: Record<string, string> = {}) {
+  const form = new FormData();
+  if (file) form.append("image", file);
+  return new Request("http://localhost/api/generate", { method: "POST", body: form, headers });
+}
+
+const pngFile = () => new File([new Uint8Array(tinyPng())], "../../My Ring.png", { type: "image/png" });
+
+function setup(deps: Partial<GenerateDeps> = {}, store = fakeStore(), rec = fakeRecorder()) {
+  const POST = createGenerateHandler({
+    authenticate: signedIn,
+    recorder: rec.recorder,
+    store: store.store,
+    runAgent: fakeAgent(),
+    ...deps,
+  });
+  return { POST, ...store, log: rec.log };
+}
+
+async function readEvents(response: Response) {
+  return (await response.text())
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+describe("POST /api/generate — auth and limits", () => {
+  it("rejects unauthenticated requests before reading or storing anything", async () => {
+    const { POST, objects, log } = setup({ authenticate: async () => null });
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).errorCode, "unauthorized");
+    assert.equal(objects.size, 0);
+    assert.equal(log.started.length, 0);
+  });
+
+  it("returns 503 when the session cannot be checked", async () => {
+    const { POST } = setup({
+      authenticate: async () => {
+        throw new Error("db down");
+      },
+    });
+    const response = await POST(upload());
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).errorCode, "auth_unavailable");
+  });
+
+  it("limits concurrent runs per user", async () => {
+    const { POST, objects } = setup({}, fakeStore(), fakeRecorder({ active: MAX_ACTIVE_RUNS }));
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 429);
+    assert.equal(objects.size, 0);
+  });
+});
+
+describe("POST /api/generate — upload validation", () => {
+  it("requires exactly one image", async () => {
+    const { POST } = setup();
+    const response = await POST(upload());
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).errorCode, "invalid_upload");
+  });
+
+  it("rejects unsupported types and fake extensions by content, storing nothing", async () => {
+    const { POST, objects, log } = setup();
+    const gif = await POST(upload(new File(["GIF89a"], "x.gif", { type: "image/gif" })));
+    assert.equal(gif.status, 415);
+    const disguised = await POST(upload(new File(["<html>not an image</html>"], "photo.png", { type: "image/png" })));
+    assert.equal(disguised.status, 415);
+    assert.equal((await disguised.json()).errorCode, "unsupported_file_type");
+    assert.equal(objects.size, 0);
+    assert.equal(log.started.length, 0);
+  });
+
+  it("rejects images over 8 MB", async () => {
+    const { POST, objects } = setup();
+    const big = new File([new Uint8Array(Buffer.concat([tinyPng(), Buffer.alloc(MAX_UPLOAD_BYTES)]))], "big.png", { type: "image/png" });
+    const response = await POST(upload(big));
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).errorCode, "file_too_large");
+    assert.equal(objects.size, 0);
+    assert.equal(MAX_UPLOAD_BYTES, 8 * 1024 * 1024);
+  });
+
+  it("rejects non-multipart bodies", async () => {
+    const { POST } = setup();
+    const response = await POST(
+      new Request("http://localhost/api/generate", { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    );
+    assert.equal(response.status, 400);
+  });
+});
+
+describe("POST /api/generate — S3 flow", () => {
+  it("stores the original and generated images under the session user and returns URLs, not base64", async () => {
+    const { POST, objects, log } = setup();
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    assert.doesNotMatch(text, /data:image|base64/);
+    const body = JSON.parse(text);
+
+    const [original] = log.started;
+    assert.match(original.original.key, new RegExp(`^originals/${USER}/[0-9a-f-]{36}\\.png$`));
+    assert.equal(original.fileName, "My Ring.png", "file name is cleaned and display-only");
+    assert.ok(!original.original.key.includes("Ring"), "file name is never part of the key");
+    assert.deepEqual(objects.get(original.original.key)?.data, tinyPng(), "original bytes unchanged");
+
+    const [generated] = log.generated;
+    assert.match(generated.key, new RegExp(`^generated/${USER}/[0-9a-f-]{36}\\.png$`));
+    assert.deepEqual(objects.get(generated.key)?.data, generatedPng, "generated bytes unchanged");
+    assert.equal(generated.mimeType, "image/png");
+
+    assert.equal(body.generationId, GENERATION);
+    assert.equal(body.image, `https://s3.test/${generated.key}?X-Amz-Expires=900`);
+    assert.match(body.downloadUrl, /dl=gehnaframe-solitaire-ring\.png$/);
+    assert.equal(log.succeeded, 1);
+    assert.equal(log.failed.length, 0);
+  });
+
+  it("streams the stored image's URL in the image event", async () => {
+    const { POST } = setup();
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    const image = events.find((e) => e.type === "image");
+    assert.ok(image);
+    assert.match(String(image.image), /^https:\/\/s3\.test\/generated\//);
+    assert.equal(image.generationId, GENERATION);
+    assert.equal(events.at(-1)?.type, "complete");
+  });
+
+  it("deletes the original when the agent rejects or fails before producing an image", async () => {
+    const { POST, objects, deleted, log } = setup({
+      runAgent: fakeAgent({ failBeforeImage: new AgentError("not_jewellery", "No jewellery found.", 422) }),
+    });
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 422);
+    assert.equal(objects.size, 0);
+    assert.equal(deleted.length, 1);
+    assert.equal(log.failed[0].failure.status, "rejected");
+    assert.equal(log.failed[0].imagesDeleted, true);
+  });
+
+  it("rejects an incomplete generated image and leaves no objects behind", async () => {
+    const truncated = generatedPng.subarray(0, generatedPng.length - 6);
+    const { POST, objects, log } = setup({ runAgent: fakeAgent({ image: truncated }) });
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 502);
+    assert.equal(objects.size, 0);
+    assert.equal(log.generated.length, 0);
+    assert.equal(log.failed[0].failure.code, "generation_failed");
+  });
+
+  it("returns a generic 503 when S3 refuses the original upload", async () => {
+    const store = fakeStore({ failPut: () => new StorageError("access_denied", "S3 denied the request (check the IAM policy).") });
+    const { POST, log } = setup({}, store);
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.errorCode, "storage_unavailable");
+    assert.doesNotMatch(JSON.stringify(body), /IAM|bucket|originals\//);
+    assert.equal(log.started.length, 0);
+  });
+
+  it("removes the original if the generation record cannot be created", async () => {
+    const { POST, objects, deleted } = setup({}, fakeStore(), fakeRecorder({ failStart: true }));
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 503);
+    assert.equal(objects.size, 0);
+    assert.equal(deleted.length, 1);
+  });
+
+  it("removes both objects if the generated image cannot be recorded", async () => {
+    const { POST, objects, log } = setup({}, fakeStore(), fakeRecorder({ failGeneratedStored: true }));
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(await response.text(), /db down/);
+    assert.equal(objects.size, 0);
+    assert.equal(log.failed[0].imagesDeleted, true);
+  });
+
+  it("fails cleanly when the generated image upload fails", async () => {
+    const store = fakeStore({
+      failPut: (key) => (key.startsWith("generated/") ? new StorageError("unavailable", "S3 request failed (SlowDown).") : undefined),
+    });
+    const { POST, objects, log } = setup({}, store);
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 503);
+    assert.equal(objects.size, 0, "original removed too");
+    assert.equal(log.failed[0].failure.code, "storage_unavailable");
+  });
+});

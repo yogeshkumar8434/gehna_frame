@@ -1,0 +1,149 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { isOwnedImageKey } from "@/lib/storage/image-keys";
+import { ensureIndexes, generations, type GenerationDoc } from "./collections";
+import type { FindOwnedImage, GenerationRecorder } from "./generation-types";
+
+/** A run not updated for this long is treated as abandoned by the concurrency limit. */
+const ACTIVE_RUN_WINDOW_MS = 15 * 60 * 1000;
+
+function toObjectId(id: string): ObjectId {
+  if (!ObjectId.isValid(id)) throw new Error("Invalid id");
+  return new ObjectId(id);
+}
+
+/** Bookkeeping that must never break a generation the user is waiting for. */
+async function bestEffort(label: string, write: () => Promise<unknown>) {
+  try {
+    await write();
+  } catch (error) {
+    console.error(`[db/generations] ${label} failed:`, error instanceof Error ? error.message : error);
+  }
+}
+
+export const generationRecorder: GenerationRecorder = {
+  async activeRuns(userId) {
+    await ensureIndexes();
+    return generations().countDocuments({
+      userId: toObjectId(userId),
+      status: "processing",
+      updatedAt: { $gt: new Date(Date.now() - ACTIVE_RUN_WINDOW_MS) },
+    });
+  },
+
+  async start({ userId, fileName, original }) {
+    await ensureIndexes();
+    const now = new Date();
+    const { insertedId } = await generations().insertOne({
+      _id: new ObjectId(),
+      userId: toObjectId(userId),
+      status: "processing",
+      jewelleryType: null,
+      models: { vision: null, image: null },
+      input: { fileName, mimeType: original.mimeType, bytes: original.bytes },
+      originalImageKey: original.key,
+      generatedImageKey: null,
+      output: null,
+      metadata: {},
+      error: null,
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+    });
+    return insertedId.toHexString();
+  },
+
+  async analysed(id, jewelleryType) {
+    await bestEffort("analysed", () =>
+      generations().updateOne({ _id: toObjectId(id) }, { $set: { jewelleryType, updatedAt: new Date() } }),
+    );
+  },
+
+  async generatedStored(id, image, imageModel) {
+    const result = await generations().updateOne(
+      { _id: toObjectId(id) },
+      {
+        $set: {
+          generatedImageKey: image.key,
+          output: { mimeType: image.mimeType, bytes: image.bytes },
+          "models.image": imageModel,
+          updatedAt: new Date(),
+        },
+      },
+    );
+    if (result.matchedCount !== 1) throw new Error("Generation record not found");
+  },
+
+  async succeeded(id, outcome) {
+    const now = new Date();
+    await bestEffort("succeeded", () =>
+      generations().updateOne(
+        { _id: toObjectId(id) },
+        { $set: { status: "succeeded", ...outcome, updatedAt: now, completedAt: now } },
+      ),
+    );
+  },
+
+  async failed(id, { status, code, message, jewelleryType }, { imagesDeleted }) {
+    const now = new Date();
+    await bestEffort("failed", () =>
+      generations().updateOne(
+        // Never overwrite a run that already succeeded (e.g. a late disconnect).
+        { _id: toObjectId(id), status: "processing" },
+        {
+          $set: {
+            status,
+            error: { code, message: message.slice(0, 500) },
+            ...(jewelleryType ? { jewelleryType } : {}),
+            ...(imagesDeleted ? { originalImageKey: null, generatedImageKey: null, output: null } : {}),
+            updatedAt: now,
+            completedAt: now,
+          },
+        },
+      ),
+    );
+  },
+};
+
+/**
+ * Ownership check for image access: the record is looked up by id AND the
+ * session's user id, so another user's generation id simply isn't found.
+ */
+export const findOwnedImage: FindOwnedImage = async ({ generationId, userId, variant }) => {
+  if (!ObjectId.isValid(generationId) || !ObjectId.isValid(userId)) return null;
+  const doc = await generations().findOne(
+    { _id: new ObjectId(generationId), userId: new ObjectId(userId) },
+    { projection: { originalImageKey: 1, generatedImageKey: 1, input: 1, output: 1, jewelleryType: 1 } },
+  );
+  if (!doc) return null;
+  const key = variant === "original" ? doc.originalImageKey : doc.generatedImageKey;
+  const mimeType = variant === "original" ? doc.input?.mimeType : doc.output?.mimeType;
+  if (!key || !mimeType || !isOwnedImageKey(key, variant, userId)) return null;
+  return { key, mimeType, jewelleryType: doc.jewelleryType };
+};
+
+export type GenerationSummary = Pick<GenerationDoc, "status" | "jewelleryType" | "createdAt"> & {
+  id: string;
+  qualityStatus: string | null;
+  hasImage: boolean;
+};
+
+/** The signed-in user's most recent generations. Callers must pass the session's user id. */
+export async function listRecentGenerations(userId: string, limit = 10): Promise<GenerationSummary[]> {
+  const docs = await generations()
+    .find(
+      { userId: toObjectId(userId) },
+      { projection: { status: 1, jewelleryType: 1, createdAt: 1, generatedImageKey: 1, "metadata.qualityStatus": 1 } },
+    )
+    .sort({ createdAt: -1 })
+    .limit(Math.min(Math.max(limit, 1), 50))
+    .toArray();
+  return docs.map((doc) => ({
+    id: doc._id.toHexString(),
+    status: doc.status,
+    jewelleryType: doc.jewelleryType,
+    createdAt: doc.createdAt,
+    qualityStatus: doc.metadata?.qualityStatus ?? null,
+    hasImage: Boolean(doc.generatedImageKey),
+  }));
+}

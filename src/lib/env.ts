@@ -1,0 +1,59 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Server-only environment. Never import this from a Client Component — none of
+ * these values may reach the browser (none are NEXT_PUBLIC_*).
+ */
+const optional = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined)
+  .optional();
+
+const ServerEnvSchema = z.object({
+  MONGODB_URI: z
+    .string()
+    .trim()
+    .regex(/^mongodb(\+srv)?:\/\//, "MONGODB_URI must be a mongodb:// or mongodb+srv:// connection string"),
+  /** Database name. Defaults to "gehnaframe" when the URI does not name one. */
+  MONGODB_DB: optional,
+  BETTER_AUTH_SECRET: z.string().trim().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+  /** Public origin of the app, e.g. http://localhost:3000 or https://gehnaframe.com. */
+  BETTER_AUTH_URL: optional.pipe(z.url().optional()),
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  /** S3 image storage. Credentials come from the AWS SDK default provider chain, not from here. */
+  AWS_REGION: optional,
+  AWS_S3_BUCKET: optional.pipe(
+    z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, "AWS_S3_BUCKET must be a valid S3 bucket name")
+      .optional(),
+  ),
+  /** Transactional email via Resend (https://resend.com). */
+  RESEND_API_KEY: optional,
+  /** Verified sender, e.g. "GehnaFrame <no-reply@your-domain.com>". */
+  EMAIL_FROM: optional,
+});
+
+export type ServerEnv = z.infer<typeof ServerEnvSchema>;
+
+let cached: ServerEnv | undefined;
+
+/** Validated server environment. Throws with the names (never the values) of invalid variables. */
+export function serverEnv(): ServerEnv {
+  if (cached) return cached;
+  const parsed = ServerEnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    throw new Error(`Invalid server environment:\n  ${problems.join("\n  ")}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+export function isGoogleAuthConfigured(): boolean {
+  const env = serverEnv();
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}

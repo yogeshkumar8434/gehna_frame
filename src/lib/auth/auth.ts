@@ -1,0 +1,92 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
+import { db, mongoClient } from "@/lib/db/mongodb";
+import { isGoogleAuthConfigured, serverEnv } from "@/lib/env";
+import { actionEmail, sendEmail } from "./email";
+
+const env = serverEnv();
+
+/**
+ * Send after the response is flushed: the auth endpoint answers in the same
+ * time whether or not an email goes out (no account enumeration by timing),
+ * and the work still completes on serverless platforms.
+ */
+function sendLater(email: Parameters<typeof sendEmail>[0]) {
+  after(() =>
+    sendEmail(email).catch((error: unknown) => {
+      console.error("[auth/email] send failed:", error instanceof Error ? error.message : error);
+    }),
+  );
+}
+
+export const auth = betterAuth({
+  appName: "GehnaFrame",
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  // Passing the client enables transactions (Atlas clusters are replica sets).
+  // The adapter creates the indexes Better Auth needs on its own collections.
+  database: mongodbAdapter(db, { client: mongoClient }),
+
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      sendLater(
+        actionEmail({
+          to: user.email,
+          subject: "Reset your GehnaFrame password",
+          intro: "We received a request to reset the password for your GehnaFrame account.",
+          action: "Choose a new password",
+          url,
+          outro: "This link expires in 1 hour. If you didn't ask for a reset, you can ignore this email — your password won't change.",
+        }),
+      );
+    },
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    // Unverified users who try to sign in get a fresh link instead of a dead end.
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60,
+    sendVerificationEmail: async ({ user, url }) => {
+      sendLater(
+        actionEmail({
+          to: user.email,
+          subject: "Verify your email for GehnaFrame",
+          intro: "Confirm this email address to finish creating your GehnaFrame account.",
+          action: "Verify email",
+          url,
+          outro: "This link expires in 1 hour. If you didn't create an account, you can ignore this email.",
+        }),
+      );
+    },
+  },
+
+  socialProviders: isGoogleAuthConfigured()
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          prompt: "select_account",
+        },
+      }
+    : {},
+
+  // Persist rate-limit counters in MongoDB so limits hold across serverless instances.
+  // (Better Auth enables rate limiting in production only.)
+  rateLimit: { storage: "database" },
+
+  // Must stay last: lets Server Actions set auth cookies through next/headers.
+  plugins: [nextCookies()],
+});
+
+export type Session = typeof auth.$Infer.Session;
