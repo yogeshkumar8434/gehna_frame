@@ -10,6 +10,7 @@ import { AgentError } from "./errors";
 import { retryWithinBudget } from "./retry";
 import { analyseJewellery, assertGeneratable } from "./jewellery-analyzer";
 import { planPhotography } from "./photography-planner";
+import { DEFAULT_STYLE_ID, getStyle, type PhotographyStyle, type StyleId } from "./photography-styles";
 import { verifyGeneratedImage, type VerificationResult } from "./quality-verifier";
 import {
   JewelleryAnalysisSchema,
@@ -79,6 +80,7 @@ export function createDefaultDependencies(config: AgentConfig): AgentDependencie
 
 const AgentState = Annotation.Root({
   reference: Annotation<ImageInput>,
+  style: Annotation<PhotographyStyle>,
   analysis: Annotation<JewelleryAnalysis | undefined>,
   rejection: Annotation<AgentError | undefined>,
   plan: Annotation<PhotographyPlan | undefined>,
@@ -128,7 +130,10 @@ export function buildJewelleryAgentGraph(
   deps: AgentDependencies,
   signal?: AbortSignal,
 ) {
-  const vision = { timeout: config.visionTimeoutMs, signal };
+  // Only the caller's abort signal is passed down. Per-call time limits are set
+  // on each model in the fallback chain (see createStructuredVisionModel): a
+  // shared timeout would also cancel the fallbacks once the primary hangs.
+  const vision = { signal };
 
   return new StateGraph(AgentState)
     .addNode("analyse_jewellery", async (state: State, runConfig?: LangGraphRunnableConfig) => {
@@ -155,7 +160,7 @@ export function buildJewelleryAgentGraph(
         withRetry(
           "planning",
           config.retryBudgetMs.planning,
-          () => planPhotography(state.reference, analysis, deps.planningModel, vision),
+          () => planPhotography(state.reference, analysis, state.style, deps.planningModel, vision),
           runConfig,
           signal,
         ),
@@ -167,9 +172,11 @@ export function buildJewelleryAgentGraph(
         reference: state.reference,
         analysis: required(state.analysis, "analysis"),
         plan: required(state.plan, "plan"),
+        style: state.style,
         model: config.imageModel,
         fallbackModels: config.imageFallbackModels,
         timeoutMs: config.imageTimeoutMs,
+        imageSize: config.imageSize,
         maxRetries: config.maxRetries,
         signal,
       };
@@ -192,12 +199,16 @@ export function buildJewelleryAgentGraph(
       const start = Date.now();
       const generated = required(state.generated, "generated image");
       const analysis = required(state.analysis, "analysis");
+      if (!config.features.qualityCheck) {
+        return { verification: { status: "skipped", report: null, failedChecks: [] } satisfies VerificationResult, timingsMs: { verification: 0 } };
+      }
       let verification: VerificationResult;
       try {
         verification = await withRetry(
           "verifying",
           config.retryBudgetMs.verification,
-          () => verifyGeneratedImage(state.reference, generated, analysis, deps.verificationModel, vision),
+          () =>
+            verifyGeneratedImage(state.reference, generated, analysis, state.style, deps.verificationModel, vision),
           runConfig,
           signal,
         );
@@ -223,6 +234,8 @@ export interface AgentResult {
   status: GenerationStatus;
   analysis: JewelleryAnalysis;
   plan: PhotographyPlan;
+  /** The photography style the user chose. */
+  style: PhotographyStyle;
   finalPrompt: string;
   image: GeneratedImage;
   verification: VerificationResult;
@@ -234,6 +247,8 @@ export interface RunAgentOptions {
   config?: AgentConfig;
   deps?: AgentDependencies;
   signal?: AbortSignal;
+  /** Photography style chosen by the user. Defaults to Modern Elegant. */
+  style?: StyleId;
 }
 
 export type AgentStep = "analysing" | "planning" | "generating" | "verifying";
@@ -265,7 +280,7 @@ export async function* streamJewelleryAgent(
 
   // 4 nodes + END; a small recursion limit guarantees the run stays bounded.
   const stream = await graph.stream(
-    { reference },
+    { reference, style: getStyle(options.style ?? DEFAULT_STYLE_ID) },
     { recursionLimit: 8, signal: options.signal, streamMode: ["values", "custom"] },
   );
 
@@ -290,7 +305,7 @@ export async function* streamJewelleryAgent(
     }
     if (first("image", state.generated)) {
       yield { type: "image", image: state.generated!, finalPrompt: required(state.prompt, "prompt") };
-      yield { type: "progress", step: "verifying" };
+      if (config.features.qualityCheck) yield { type: "progress", step: "verifying" };
     }
   }
 
@@ -302,6 +317,7 @@ export async function* streamJewelleryAgent(
       status: verification.status,
       analysis: required(final.analysis, "analysis"),
       plan: required(final.plan, "plan"),
+      style: final.style,
       finalPrompt: required(final.prompt, "prompt"),
       image: required(final.generated, "generated image"),
       verification,

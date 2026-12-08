@@ -10,7 +10,8 @@
     "test:agent": "tsx --env-file-if-exists=.env.local scripts/test-agent.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "test:s3": "tsx --env-file-if-exists=.env.local scripts/test-s3.ts"
+    "test:s3": "tsx --env-file-if-exists=.env.local scripts/test-s3.ts",
+    "previews:styles": "tsx --env-file-if-exists=.env.local scripts/generate-style-previews.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

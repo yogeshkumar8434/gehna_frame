@@ -3,8 +3,10 @@ import {
   type GenerateContentParameters,
   type GenerateContentResponse,
 } from "@google/genai";
+import type { ImageSize } from "@/lib/agent/config";
 import { AgentError, isCapacityError, toAgentError } from "@/lib/agent/errors";
 import { markAvailable, markUnavailable, orderByHealth } from "./model-health";
+import { styleBrief, type PhotographyStyle } from "@/lib/agent/photography-styles";
 import type {
   GeneratedImage,
   ImageInput,
@@ -20,10 +22,13 @@ export interface ImageGenerationRequest {
   reference: ImageInput;
   analysis: JewelleryAnalysis;
   plan: PhotographyPlan;
+  style: PhotographyStyle;
   model: string;
   /** Tried once each, in order, if the previous model fails with a capacity/server error (429/5xx). */
   fallbackModels?: string[];
   timeoutMs: number;
+  /** Output resolution; defaults to "1K". */
+  imageSize?: ImageSize;
   /** Retries for transient failures (429/5xx) on the last model in the chain. */
   maxRetries: number;
   signal?: AbortSignal;
@@ -41,19 +46,38 @@ export function createImageGenerationClient(apiKey: string): ImageGenerationClie
 export function buildGenerationPrompt(
   analysis: JewelleryAnalysis,
   plan: PhotographyPlan,
+  style: PhotographyStyle,
 ): string {
+  const subject = style.withModel
+    ? `- Exactly one photorealistic commercial jewellery photograph, worn by an adult Indian model on the ${analysis.wornOnBodyArea}.
+- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait.
+- Realistic anatomy and natural Indian skin texture; no plastic skin, heavy retouching or CGI look.
+- Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.`
+    : `- Exactly one photorealistic commercial product photograph of the jewellery alone.
+- NO person, model, mannequin, hands or any body part anywhere in the frame.
+- The whole piece in frame with comfortable margins, focus-stacked so every part is sharp.`;
+
+  const planLines = [
+    `- Aesthetic: ${plan.aesthetic}`,
+    `- ${style.withModel ? "Body area" : "Placement"}: ${plan.bodyArea}`,
+    style.withModel ? `- Model styling: ${plan.modelStyling}` : null,
+    `- Camera: ${plan.cameraAngle}; ${plan.cameraDistance}`,
+    `- Composition (4:5 portrait): ${plan.composition}`,
+    style.withModel ? `- Wardrobe: ${plan.wardrobe}` : null,
+    `- Background: ${plan.background}`,
+    `- Lighting: ${plan.lighting}`,
+    `- Focus: ${plan.focusAndDepthOfField}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   return `${plan.imagePrompt.trim()}
 
+PHOTOGRAPHY STYLE
+${styleBrief(style)}
+
 PHOTOGRAPHY PLAN
-- Aesthetic: ${plan.aesthetic}
-- Body area: ${plan.bodyArea}
-- Model styling: ${plan.modelStyling}
-- Camera: ${plan.cameraAngle}; ${plan.cameraDistance}
-- Composition (4:5 portrait): ${plan.composition}
-- Wardrobe: ${plan.wardrobe}
-- Background: ${plan.background}
-- Lighting: ${plan.lighting}
-- Focus: ${plan.focusAndDepthOfField}
+${planLines}
 
 PRODUCT FIDELITY — the attached image is the authoritative product reference
 - Product: ${analysis.jewelleryType} — ${analysis.jewelleryDescription}
@@ -62,14 +86,11 @@ PRODUCT FIDELITY — the attached image is the authoritative product reference
 - Design: ${analysis.designDetails}
 - Visible components: ${analysis.visibleComponents.join("; ") || "as shown"}
 - Reproduce this exact piece: same silhouette, proportions, motifs, settings, gemstone colours, count and arrangement, and metal colour. Do not redesign, simplify, embellish, add or remove stones, or swap the metal.
-- Keep the entire important design visible and unobstructed by hair, fabric or fingers.
+- Keep the entire important design visible and unobstructed${style.withModel ? " by hair, fabric or fingers" : ""}.
 
 NON-NEGOTIABLES
-- Exactly one photorealistic commercial jewellery photograph, worn by an adult Indian model on the ${analysis.wornOnBodyArea}.
-- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait.
-- Realistic anatomy and natural Indian skin texture; no plastic skin, heavy retouching or CGI look.
-- Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.
-- Premium studio lighting, realistic reflections, gemstones and metalwork tack sharp; no artificial sparkle or starbursts.
+${subject}
+- Premium lighting in the chosen style, realistic reflections, gemstones and metalwork tack sharp; no artificial sparkle or starbursts.
 - No text, logos, watermarks, borders, or additional jewellery competing with the product.`;
 }
 
@@ -107,7 +128,7 @@ export async function generateJewelleryImage(
   request: ImageGenerationRequest,
   client: ImageGenerationClient,
 ): Promise<{ image: GeneratedImage; prompt: string }> {
-  const prompt = buildGenerationPrompt(request.analysis, request.plan);
+  const prompt = buildGenerationPrompt(request.analysis, request.plan, request.style);
   const models = orderByHealth([...new Set([request.model, ...(request.fallbackModels ?? [])])]);
 
   let lastError: unknown;
@@ -159,7 +180,7 @@ async function generateWithModel(
       candidateCount: 1,
       // `outputMimeType` is not supported on the Gemini API; the model's
       // returned MIME type (normally image/png) is used as-is.
-      imageConfig: { aspectRatio: "4:5", imageSize: "2K" },
+      imageConfig: { aspectRatio: "4:5", imageSize: request.imageSize ?? "1K" },
       abortSignal: request.signal,
       httpOptions: {
         timeout: request.timeoutMs,

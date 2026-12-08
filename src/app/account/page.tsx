@@ -5,6 +5,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { CtaLink } from "@/components/landing/primitives";
 import { requireSession } from "@/lib/auth/session";
+import { getBillingSummary } from "@/lib/billing/service";
 import { listRecentGenerations, type GenerationSummary } from "@/lib/db/generations";
 
 export const metadata: Metadata = {
@@ -35,10 +36,16 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeS
 /** Reads the session at request time, so it streams in behind the Suspense boundary. */
 async function AccountDetails() {
   const { user } = await requireSession("/account");
-  const recent = await listRecentGenerations(user.id).catch((error: unknown) => {
-    console.error("[account] could not load generations:", error instanceof Error ? error.message : error);
-    return null;
-  });
+  const [recent, billing] = await Promise.all([
+    listRecentGenerations(user.id).catch((error: unknown) => {
+      console.error("[account] could not load generations:", error instanceof Error ? error.message : error);
+      return null;
+    }),
+    getBillingSummary(user.id).catch((error: unknown) => {
+      console.error("[account] could not load billing:", error instanceof Error ? error.message : error);
+      return null;
+    }),
+  ]);
 
   return (
     <div className="flex flex-col gap-10">
@@ -55,6 +62,31 @@ async function AccountDetails() {
           </dd>
         </div>
       </dl>
+
+      {billing ? (
+        <section
+          aria-labelledby="credits-heading"
+          className={`flex flex-wrap items-center justify-between gap-4 border p-5 ${
+            billing.balance <= billing.lowCreditThreshold ? "border-champagne-deep/30 bg-cream/60" : "border-obsidian/10"
+          }`}
+        >
+          <div>
+            <h2 id="credits-heading" className="eyebrow text-ink-muted">
+              Credits
+            </h2>
+            <p className="mt-1.5">
+              <span className="font-display text-3xl">{billing.balance}</span>{" "}
+              <span className="text-sm text-ink-muted">
+                {billing.subscription ? `· ${billing.subscription.planName} plan` : "· no plan"}
+                {billing.balance <= billing.lowCreditThreshold ? " · running low" : ""}
+              </span>
+            </p>
+          </div>
+          <CtaLink href="/billing" size="md">
+            {billing.balance <= billing.lowCreditThreshold ? "Add credits" : "Credits & plans"}
+          </CtaLink>
+        </section>
+      ) : null}
 
       <section aria-labelledby="recent-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-3">

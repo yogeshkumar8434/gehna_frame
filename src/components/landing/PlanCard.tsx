@@ -4,17 +4,24 @@ import NextLink from "next/link";
 import { Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import { Check } from "lucide-react";
-import type { Plan } from "@/content/landing";
+import type { PlanId } from "@/content/plans";
+
+/** What the card needs (resolved on the server from env-configured billing). */
+export type PlanCardData = {
+  id: PlanId;
+  name: string;
+  audience: string;
+  features: string[];
+  priceInr: number;
+  creditsPerMonth: number;
+  recommended: boolean;
+};
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
-/**
- * One pricing plan. Renders honest placeholders when price/credits are `null`,
- * so unconfirmed numbers can never appear on the page.
- */
-export function PlanCard({ plan, ctaHref }: { plan: Plan; ctaHref: string }) {
-  const featured = !!plan.recommended;
-  const priced = plan.priceInr != null;
+/** One monthly pricing plan. */
+export function PlanCard({ plan, ctaHref }: { plan: PlanCardData; ctaHref: string }) {
+  const featured = plan.recommended;
 
   return (
     <Card
@@ -49,18 +56,13 @@ export function PlanCard({ plan, ctaHref }: { plan: Plan; ctaHref: string }) {
 
       <Card.Content className="mt-8 flex flex-1 flex-col p-0">
         <div className={`border-y py-6 ${featured ? "border-ivory/15" : "border-obsidian/12"}`}>
-          {priced ? (
-            <p className="font-display text-[2.75rem] leading-none font-medium">
-              {inr.format(plan.priceInr!)}
-              <span className={`ml-2 font-sans text-sm ${featured ? "text-taupe" : "text-ink-muted"}`}>/ month</span>
-            </p>
-          ) : (
-            <p className="font-display text-[2rem] leading-tight font-medium italic">Pricing coming soon</p>
-          )}
+          <p className="font-display text-[2.75rem] leading-none font-medium">
+            {inr.format(plan.priceInr)}
+            <span className={`ml-2 font-sans text-sm ${featured ? "text-taupe" : "text-ink-muted"}`}>/ month</span>
+          </p>
           <p className={`mt-3 text-sm ${featured ? "text-taupe" : "text-ink-muted"}`}>
-            {plan.creditsPerMonth != null
-              ? `${plan.creditsPerMonth.toLocaleString("en-IN")} image credits per month`
-              : "Image credit allowance to be announced"}
+            {plan.creditsPerMonth.toLocaleString("en-IN")} photos every month
+            <span className="opacity-80"> · ≈ {inr.format(plan.priceInr / plan.creditsPerMonth)} per photo</span>
           </p>
         </div>
 
@@ -84,7 +86,7 @@ export function PlanCard({ plan, ctaHref }: { plan: Plan; ctaHref: string }) {
             featured ? "cta-light" : "cta-outline-dark"
           }`}
         >
-          {priced ? `Choose ${plan.name}` : "Start creating"}
+          Choose {plan.name}
         </NextLink>
       </Card.Footer>
     </Card>

@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import NextLink from "next/link";
+import type { ReactNode } from "react";
+import { Wordmark } from "@/components/landing/primitives";
+
+export const metadata: Metadata = {
+  title: { default: "Admin", template: "%s · Admin" },
+  robots: { index: false, follow: false },
+};
+
+/** Static chrome only; every admin page checks access itself (requireAdmin) behind Suspense. */
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-full bg-ivory">
+      <header className="border-b border-obsidian/10 bg-obsidian text-ivory on-dark">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-4">
+            <NextLink href="/" aria-label="GehnaFrame — home">
+              <Wordmark className="text-[1.2rem]" />
+            </NextLink>
+            <span className="eyebrow text-champagne">Admin</span>
+          </div>
+          <nav className="flex items-center gap-5 text-sm">
+            <NextLink href="/admin" className="text-ivory/80 hover:text-ivory">
+              Users
+            </NextLink>
+            <NextLink href="/create" className="text-ivory/80 hover:text-ivory">
+              Studio
+            </NextLink>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+    </div>
+  );
+}

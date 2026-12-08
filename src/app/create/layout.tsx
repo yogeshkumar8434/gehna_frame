@@ -24,7 +24,7 @@ async function SessionGate({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="border-b border-obsidian/10 bg-ivory">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <NextLink href="/" aria-label="GehnaFrame — home">
             <Wordmark className="text-[1.3rem]" />
           </NextLink>
@@ -41,8 +41,8 @@ async function SessionGate({ children }: { children: ReactNode }) {
 
 function StudioLoading() {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center bg-stone-50" role="status">
-      <span className="text-sm text-stone-500">Loading your studio…</span>
+    <div className="flex min-h-[60vh] items-center justify-center bg-ivory" role="status">
+      <span className="eyebrow text-ink-muted">Opening your studio…</span>
     </div>
   );
 }

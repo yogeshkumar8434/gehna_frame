@@ -16,7 +16,7 @@ export interface GenerationDoc {
   jewelleryType: string | null;
   models: { vision: string | null; image: string | null };
   /** Metadata about the upload. `fileName` is display-only, never a storage key. */
-  input: { fileName: string; mimeType: string; bytes: number };
+  input: { fileName: string; mimeType: string; bytes: number; style?: string };
   /** Private S3 object keys (`originals/{userId}/…`, `generated/{userId}/…`). Never image bytes. */
   originalImageKey: string | null;
   generatedImageKey: string | null;
@@ -33,14 +33,18 @@ export interface GenerationDoc {
 }
 
 /**
- * Credits — data model only, for future billing. Nothing grants, charges or
- * enforces credits yet, and no pricing or allowance rules are defined.
- *
- * `credit_ledger` is the append-only source of truth; a balance is the sum of
- * a user's `amount`s. `credit_accounts` caches that sum for fast reads and
- * must be updated in the same transaction as the ledger insert.
+ * Credits. `credit_ledger` is the append-only source of truth; a balance is the
+ * sum of a user's `amount`s. `credit_accounts` caches that sum for fast reads
+ * and is updated in the same transaction as each ledger insert
+ * (see src/lib/billing/credits.ts).
  */
-export type CreditEntryReason = "grant" | "purchase" | "generation" | "refund" | "adjustment";
+export type CreditEntryReason =
+  | "grant" // free credits (e.g. sign-up bonus)
+  | "purchase" // one-time top-up pack
+  | "subscription" // monthly plan payment
+  | "generation" // spent on a photo
+  | "refund" // a charged photo was not delivered
+  | "adjustment"; // manual change by an admin
 
 export interface CreditLedgerDoc {
   _id: ObjectId;
@@ -50,11 +54,15 @@ export interface CreditLedgerDoc {
   reason: CreditEntryReason;
   /** Set when reason is "generation" or "refund". */
   generationId: ObjectId | null;
-  /** External reference, e.g. a payment provider id, once payments exist. */
+  /** External reference, e.g. a Razorpay payment id. */
   externalRef: string | null;
   /** Makes retries safe: the same key can only be recorded once per user. */
   idempotencyKey: string;
   balanceAfter: number;
+  /** Short human-readable note (admin adjustments, plan names). */
+  note?: string | null;
+  /** Admin user who made an adjustment. */
+  actorId?: ObjectId | null;
   createdAt: Date;
 }
 
@@ -62,12 +70,82 @@ export interface CreditAccountDoc {
   _id: ObjectId;
   userId: ObjectId;
   balance: number;
+  /** Last time a low-credit reminder email was sent. */
+  lowCreditNotifiedAt?: Date | null;
   updatedAt: Date;
+}
+
+export type PaymentKind = "topup" | "subscription";
+
+/** One Razorpay checkout we created: a top-up order or a subscription signup. */
+export interface PaymentDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  kind: PaymentKind;
+  /** Razorpay order id (top-ups). */
+  razorpayOrderId: string | null;
+  /** Razorpay subscription id (plans). */
+  razorpaySubscriptionId: string | null;
+  planId: string | null;
+  amountPaise: number;
+  credits: number;
+  status: "created" | "paid" | "failed";
+  razorpayPaymentId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** Razorpay subscription status (https://razorpay.com/docs/api/payments/subscriptions/). */
+export type SubscriptionStatus =
+  | "created"
+  | "authenticated"
+  | "active"
+  | "pending"
+  | "halted"
+  | "paused"
+  | "cancelled"
+  | "completed"
+  | "expired";
+
+export interface SubscriptionDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  planId: string;
+  /** Credits granted per paid month, fixed when the subscription was created. */
+  creditsPerMonth: number;
+  amountPaise: number;
+  razorpaySubscriptionId: string;
+  razorpayPlanId: string;
+  status: SubscriptionStatus;
+  /** End of the current paid period. */
+  currentEnd: Date | null;
+  /** True once the user asked to cancel at the end of the period. */
+  cancelAtPeriodEnd: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** Razorpay plan ids we created, keyed by plan + price + credits (prices come from env). */
+export interface RazorpayPlanDoc {
+  _id: string;
+  razorpayPlanId: string;
+  createdAt: Date;
+}
+
+/** Processed Razorpay webhook event ids, so redeliveries are ignored. */
+export interface WebhookEventDoc {
+  _id: string;
+  event: string;
+  receivedAt: Date;
 }
 
 export const generations = (): Collection<GenerationDoc> => db.collection<GenerationDoc>("generations");
 export const creditLedger = (): Collection<CreditLedgerDoc> => db.collection<CreditLedgerDoc>("credit_ledger");
 export const creditAccounts = (): Collection<CreditAccountDoc> => db.collection<CreditAccountDoc>("credit_accounts");
+export const payments = (): Collection<PaymentDoc> => db.collection<PaymentDoc>("payments");
+export const subscriptions = (): Collection<SubscriptionDoc> => db.collection<SubscriptionDoc>("subscriptions");
+export const razorpayPlans = (): Collection<RazorpayPlanDoc> => db.collection<RazorpayPlanDoc>("razorpay_plans");
+export const webhookEvents = (): Collection<WebhookEventDoc> => db.collection<WebhookEventDoc>("webhook_events");
 
 let indexesReady: Promise<void> | undefined;
 
@@ -94,6 +172,17 @@ export function ensureIndexes(): Promise<void> {
       { key: { userId: 1, idempotencyKey: 1 }, name: "userId_idempotencyKey", unique: true },
     ]),
     creditAccounts().createIndexes([{ key: { userId: 1 }, name: "userId", unique: true }]),
+    payments().createIndexes([
+      { key: { razorpayOrderId: 1 }, name: "razorpayOrderId", unique: true, partialFilterExpression: { razorpayOrderId: { $type: "string" } } },
+      { key: { razorpaySubscriptionId: 1 }, name: "razorpaySubscriptionId", partialFilterExpression: { razorpaySubscriptionId: { $type: "string" } } },
+      { key: { userId: 1, createdAt: -1 }, name: "userId_createdAt" },
+    ]),
+    subscriptions().createIndexes([
+      { key: { razorpaySubscriptionId: 1 }, name: "razorpaySubscriptionId", unique: true },
+      { key: { userId: 1, createdAt: -1 }, name: "userId_createdAt" },
+    ]),
+    // Keep processed webhook ids for 30 days (Razorpay retries for up to 24 hours).
+    webhookEvents().createIndexes([{ key: { receivedAt: 1 }, name: "receivedAt_ttl", expireAfterSeconds: 30 * 24 * 3600 }]),
   ]).then(
     () => undefined,
     (error: unknown) => {

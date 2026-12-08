@@ -5,6 +5,15 @@ export type AllowedMimeType = (typeof ALLOWED_MIME_TYPES)[number];
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Output resolution of the generated photo (4:5). Lower is faster and cheaper:
+ * "1K" ≈ 928×1152 (fast, good for testing), "2K" ≈ 1856×2304 (print/catalogue
+ * quality), "4K" for the highest detail. "512" is not supported by every image
+ * model; unsupported models are skipped in favour of the next fallback.
+ */
+export const IMAGE_SIZES = ["512", "1K", "2K", "4K"] as const;
+export type ImageSize = (typeof IMAGE_SIZES)[number];
+
 export interface AgentConfig {
   apiKey: string;
   visionModel: string;
@@ -16,7 +25,19 @@ export interface AgentConfig {
   /** Analyses below this confidence are rejected as too unclear. */
   minConfidence: number;
   visionTimeoutMs: number;
+  /** Start the next vision model in parallel if the current one is silent this long. */
+  visionHedgeAfterMs: number;
   imageTimeoutMs: number;
+  /** Output resolution (GEMINI_IMAGE_SIZE). */
+  imageSize: ImageSize;
+  /** Feature flags (see `features` below). */
+  features: {
+    /**
+     * Run the automated AI quality check after generation (GEHNAFRAME_FEATURE_QUALITY_CHECK).
+     * Off by default for faster runs; when off, results report status "skipped".
+     */
+    qualityCheck: boolean;
+  };
   /** Retries for transient failures on the last model of each fallback chain. */
   maxRetries: number;
   /**
@@ -40,6 +61,20 @@ function numberEnv(name: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
+function booleanEnv(name: string, fallback: boolean): boolean {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (!raw) return fallback;
+  if (["1", "true", "yes", "on"].includes(raw)) return true;
+  if (["0", "false", "no", "off"].includes(raw)) return false;
+  return fallback;
+}
+
+function imageSizeEnv(): ImageSize {
+  const raw = process.env.GEMINI_IMAGE_SIZE?.trim().toUpperCase();
+  const match = IMAGE_SIZES.find((size) => size.toUpperCase() === raw);
+  return match ?? "1K";
+}
+
 export function loadAgentConfig(): AgentConfig {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -54,7 +89,8 @@ export function loadAgentConfig(): AgentConfig {
     visionModel: process.env.GEMINI_VISION_MODEL || "gemini-3.8-flash",
     visionFallbackModels: listEnv("GEMINI_VISION_FALLBACK_MODELS", [
       "gemini-3.5-flash",
-      // Last resort is a stronger (slower) model, never a lite one, to protect quality.
+      "gemini-3-flash-preview",
+      // A stronger (slower) model as last resort, never a lite one, to protect quality.
       "gemini-3.1-pro-preview",
     ]),
     imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image",
@@ -64,8 +100,13 @@ export function loadAgentConfig(): AgentConfig {
       "gemini-3-pro-image",
     ]),
     minConfidence: numberEnv("GEHNAFRAME_MIN_CONFIDENCE", 0.6),
-    visionTimeoutMs: numberEnv("GEHNAFRAME_VISION_TIMEOUT_MS", 45_000),
+    visionTimeoutMs: numberEnv("GEHNAFRAME_VISION_TIMEOUT_MS", 60_000),
+    visionHedgeAfterMs: numberEnv("GEHNAFRAME_VISION_HEDGE_AFTER_MS", 12_000),
     imageTimeoutMs: numberEnv("GEHNAFRAME_IMAGE_TIMEOUT_MS", 120_000),
+    imageSize: imageSizeEnv(),
+    features: {
+      qualityCheck: booleanEnv("GEHNAFRAME_FEATURE_QUALITY_CHECK", false),
+    },
     maxRetries: numberEnv("GEHNAFRAME_MAX_RETRIES", 2),
     retryBudgetMs: {
       analysis: numberEnv("GEHNAFRAME_VISION_RETRY_BUDGET_MS", 60_000),

@@ -1,0 +1,310 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { buttonVariants } from "@heroui/styles";
+import { AlertCircle, Check, CheckCircle2, Coins, Loader2, Plus } from "lucide-react";
+import type { PlanId } from "@/content/plans";
+import { openCheckout, type CheckoutSession } from "./razorpay-checkout";
+
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
+
+export type BillingPlanView = {
+  id: PlanId;
+  name: string;
+  audience: string;
+  features: string[];
+  priceInr: number;
+  creditsPerMonth: number;
+  recommended: boolean;
+};
+
+export type SubscriptionView = {
+  planId: string;
+  planName: string;
+  status: string;
+  creditsPerMonth: number;
+  priceInr: number;
+  /** ISO date. */
+  currentEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+type Props = {
+  balance: number;
+  lowCreditThreshold: number;
+  plans: BillingPlanView[];
+  topUp: { priceInr: number; credits: number };
+  subscription: SubscriptionView | null;
+  paymentsEnabled: boolean;
+  highlightPlan?: string;
+};
+
+type Busy = { kind: "topup" } | { kind: "subscription"; planId: PlanId } | { kind: "cancel" } | null;
+type Notice = { tone: "success" | "error"; text: string } | null;
+
+const STATUS_LABEL: Record<string, string> = {
+  active: "Active",
+  authenticated: "Starting",
+  pending: "Payment retrying",
+  halted: "Payment failed",
+  paused: "Paused",
+};
+
+class SessionExpiredError extends Error {}
+
+async function postJson<T>(url: string, body: object): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (response.status === 401) throw new SessionExpiredError("Please sign in again.");
+  if (!response.ok || !payload) throw new Error(payload?.error || "Something went wrong. Please try again.");
+  return payload;
+}
+
+export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subscription, paymentsEnabled, highlightPlan }: Props) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<Busy>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [shownBalance, setShownBalance] = useState(balance);
+
+  const low = shownBalance <= lowCreditThreshold;
+
+  async function buy(next: Exclude<Busy, null | { kind: "cancel" }>) {
+    if (busy) return;
+    setBusy(next);
+    setNotice(null);
+    try {
+      const session = await postJson<CheckoutSession>("/api/billing/checkout", next);
+      const outcome = await openCheckout(session);
+      if (outcome.status === "dismissed") return;
+      if (outcome.status === "failed") {
+        setNotice({ tone: "error", text: outcome.message });
+        return;
+      }
+      const { balance: updated } = await postJson<{ balance: number }>("/api/billing/confirm", {
+        kind: session.kind,
+        ...outcome.response,
+      });
+      setShownBalance(updated);
+      setNotice({
+        tone: "success",
+        text: next.kind === "topup" ? `Payment received — ${topUp.credits} credits added.` : "You're subscribed — your monthly credits have been added.",
+      });
+      router.refresh();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) {
+        router.push("/sign-in?next=%2Fbilling");
+        return;
+      }
+      setNotice({
+        tone: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. If you were charged, your credits will appear within a few minutes.",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function cancel() {
+    setBusy({ kind: "cancel" });
+    setNotice(null);
+    try {
+      await postJson("/api/billing/cancel", {});
+      setConfirmCancel(false);
+      setNotice({ tone: "success", text: "Your plan won't renew. Your credits stay in your account." });
+      router.refresh();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) {
+        router.push("/sign-in?next=%2Fbilling");
+        return;
+      }
+      setNotice({ tone: "error", text: error instanceof Error ? error.message : "Couldn't cancel. Please try again." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-12">
+      {notice ? (
+        <div
+          role={notice.tone === "error" ? "alert" : "status"}
+          className={`flex items-start gap-3 border p-4 text-sm ${
+            notice.tone === "success" ? "border-[#2f5d3a]/30 bg-[#2f5d3a]/5 text-[#2f5d3a]" : "border-[#9b2c2c]/30 bg-[#9b2c2c]/5 text-[#9b2c2c]"
+          }`}
+        >
+          {notice.tone === "success" ? <CheckCircle2 aria-hidden className="size-5 shrink-0" /> : <AlertCircle aria-hidden className="size-5 shrink-0" />}
+          <p>{notice.text}</p>
+        </div>
+      ) : null}
+
+      {!paymentsEnabled ? (
+        <p role="status" className="border border-champagne/40 bg-cream/60 p-4 text-sm text-obsidian">
+          Online payments are being set up. You can still use your free credits.
+        </p>
+      ) : null}
+
+      {/* Balance + top-up */}
+      <section aria-labelledby="balance-heading" className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+        <div className={`border p-6 sm:p-8 ${low ? "border-champagne-deep/40 bg-cream/60" : "border-obsidian/10 bg-white"}`}>
+          <h2 id="balance-heading" className="eyebrow text-ink-muted">
+            Your credits
+          </h2>
+          <p className="mt-3 flex items-baseline gap-3">
+            <span className="font-display text-6xl leading-none text-obsidian">{shownBalance}</span>
+            <span className="text-sm text-ink-muted">{shownBalance === 1 ? "photo left" : "photos left"}</span>
+          </p>
+          {low ? (
+            <p className="mt-4 flex items-center gap-2 text-sm text-champagne-deep">
+              <AlertCircle aria-hidden className="size-4" />
+              {shownBalance === 0 ? "You're out of credits. Top up or choose a plan to keep creating." : "Running low — top up so you don't run out."}
+            </p>
+          ) : (
+            <p className="mt-4 text-sm text-ink-muted">1 credit = 1 photo. Failed photos are refunded automatically.</p>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between border border-obsidian/10 bg-white p-6 sm:p-8">
+          <div>
+            <h2 className="eyebrow text-ink-muted">Top up</h2>
+            <p className="mt-3 font-display text-3xl text-obsidian">
+              {topUp.credits} credits <span className="text-ink-muted">· {inr.format(topUp.priceInr)}</span>
+            </p>
+            <p className="mt-1 text-sm text-ink-muted">One-time payment. Never expires.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => buy({ kind: "topup" })}
+            disabled={!paymentsEnabled || !!busy}
+            className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark mt-6 min-h-12 gap-2 font-medium disabled:opacity-40`}
+          >
+            {busy?.kind === "topup" ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : <Plus aria-hidden className="size-4" />}
+            Add {topUp.credits} credits
+          </button>
+        </div>
+      </section>
+
+      {/* Current plan */}
+      {subscription ? (
+        <section aria-labelledby="plan-heading" className="border border-obsidian/10 bg-white p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="plan-heading" className="eyebrow text-ink-muted">
+                Your plan
+              </h2>
+              <p className="mt-2 font-display text-3xl text-obsidian">{subscription.planName}</p>
+              <p className="mt-1 text-sm text-ink-muted">
+                {subscription.creditsPerMonth} credits every month · {inr.format(subscription.priceInr)}/month
+              </p>
+              <p className="mt-2 text-sm text-obsidian">
+                {STATUS_LABEL[subscription.status] ?? subscription.status}
+                {subscription.currentEnd
+                  ? subscription.cancelAtPeriodEnd
+                    ? ` · ends ${dateFormat.format(new Date(subscription.currentEnd))}`
+                    : ` · renews ${dateFormat.format(new Date(subscription.currentEnd))}`
+                  : null}
+              </p>
+            </div>
+            {!subscription.cancelAtPeriodEnd ? (
+              confirmCancel ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-ink-muted">Stop renewing?</span>
+                  <button
+                    type="button"
+                    onClick={cancel}
+                    disabled={!!busy}
+                    className={`${buttonVariants({ size: "sm" })} cta-dark gap-2`}
+                  >
+                    {busy?.kind === "cancel" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : null}
+                    Yes, cancel
+                  </button>
+                  <button type="button" onClick={() => setConfirmCancel(false)} className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}>
+                    Keep plan
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancel(true)}
+                  disabled={!paymentsEnabled || !!busy}
+                  className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}
+                >
+                  Cancel plan
+                </button>
+              )
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Plans */}
+      <section aria-labelledby="plans-heading">
+        <h2 id="plans-heading" className="font-display text-3xl text-obsidian">
+          {subscription ? "Plans" : "Choose a monthly plan"}
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over. Cancel anytime.</p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {plans.map((plan) => {
+            const current = subscription?.planId === plan.id;
+            const highlighted = highlightPlan ? highlightPlan === plan.id : plan.recommended;
+            const working = busy?.kind === "subscription" && busy.planId === plan.id;
+            return (
+              <article
+                key={plan.id}
+                aria-labelledby={`plan-${plan.id}`}
+                className={`flex flex-col border p-6 ${highlighted ? "border-obsidian bg-obsidian text-ivory on-dark" : "border-obsidian/10 bg-white text-obsidian"}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 id={`plan-${plan.id}`} className="font-display text-2xl">
+                    {plan.name}
+                  </h3>
+                  {plan.recommended ? (
+                    <span className={`eyebrow text-[0.6rem] ${highlighted ? "text-champagne" : "text-champagne-deep"}`}>Popular</span>
+                  ) : null}
+                </div>
+                <p className="mt-4 font-display text-4xl leading-none">
+                  {inr.format(plan.priceInr)}
+                  <span className={`ml-1 font-sans text-sm ${highlighted ? "text-taupe" : "text-ink-muted"}`}>/month</span>
+                </p>
+                <p className={`mt-2 flex items-center gap-2 text-sm ${highlighted ? "text-taupe" : "text-ink-muted"}`}>
+                  <Coins aria-hidden className="size-4" />
+                  {plan.creditsPerMonth} photos / month
+                </p>
+                <ul className="mt-5 flex-1 space-y-2 text-sm">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex gap-2">
+                      <Check aria-hidden className={`mt-0.5 size-4 shrink-0 ${highlighted ? "text-champagne" : "text-champagne-deep"}`} />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => buy({ kind: "subscription", planId: plan.id })}
+                  disabled={!paymentsEnabled || !!busy || !!subscription}
+                  className={`${buttonVariants({ size: "lg", fullWidth: true })} ${highlighted ? "cta-light" : "cta-outline-dark"} mt-6 min-h-12 gap-2 font-medium disabled:opacity-40`}
+                >
+                  {working ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : null}
+                  {current ? "Current plan" : `Choose ${plan.name}`}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+        {subscription && !subscription.cancelAtPeriodEnd ? (
+          <p className="mt-3 text-xs text-ink-muted">To switch plans, cancel your current plan first.</p>
+        ) : null}
+        <p className="mt-6 text-xs text-ink-muted">Payments are processed securely by Razorpay (UPI, cards, netbanking).</p>
+      </section>
+    </div>
+  );
+}

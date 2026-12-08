@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import type { GenerateContentParameters, GenerateContentResponse } from "@google/genai";
-import { MAX_UPLOAD_BYTES, validateUpload, type AgentConfig } from "./config";
+import { loadAgentConfig, MAX_UPLOAD_BYTES, validateUpload, type AgentConfig } from "./config";
 import { AgentError } from "./errors";
 import { analyseJewellery, assertGeneratable } from "./jewellery-analyzer";
 import { runJewelleryAgent, streamJewelleryAgent, type AgentDependencies } from "./jewellery-agent";
 import { summariseReport } from "./quality-verifier";
+import { getStyle, PHOTOGRAPHY_STYLES, STYLE_IDS } from "./photography-styles";
+import { plannerSystemPrompt } from "./photography-planner";
 import type { JewelleryAnalysis, PhotographyPlan, QualityReport } from "./schemas";
-import { generateJewelleryImage, type ImageGenerationClient } from "@/lib/gemini/image-generator";
+import { buildGenerationPrompt, generateJewelleryImage, type ImageGenerationClient } from "@/lib/gemini/image-generator";
 import { orderByHealth, resetModelHealth } from "@/lib/gemini/model-health";
 import type { StructuredRunner } from "@/lib/gemini/vision-model";
 
@@ -26,7 +28,11 @@ const config: AgentConfig = {
   imageTimeoutMs: 1000,
   maxRetries: 0,
   visionFallbackModels: [],
+  visionHedgeAfterMs: 1_000,
   imageFallbackModels: [],
+  imageSize: "2K",
+  // Most graph tests exercise the full pipeline including the quality check.
+  features: { qualityCheck: true },
   // No retry waits in unit tests unless a test opts in.
   retryBudgetMs: { analysis: 0, planning: 0, generation: 0, verification: 0 },
 };
@@ -76,6 +82,7 @@ function report(failing: Array<keyof QualityReport["checks"]> = []): QualityRepo
       realisticAnatomy: check("realisticAnatomy"),
       appropriateClothing: check("appropriateClothing"),
       commercialQuality: check("commercialQuality"),
+      styleMatch: check("styleMatch"),
     },
     confidence: "medium",
     summary: "Looks good.",
@@ -167,7 +174,7 @@ describe("jewellery analysis", () => {
 });
 
 describe("image generation", () => {
-  it("requests one 4:5 2K image with the reference and returns the final (non-thought) image", async () => {
+  it("requests one 4:5 image at the configured size with the reference and returns the final (non-thought) image", async () => {
     const client = imageClient(
       imageResponse([
         { thought: true, inlineData: { mimeType: "image/png", data: Buffer.from("draft").toString("base64") } },
@@ -176,7 +183,7 @@ describe("image generation", () => {
       ]),
     );
     const { image, prompt } = await generateJewelleryImage(
-      { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, model: "image-test", timeoutMs: 1000, maxRetries: 0 },
+      { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, style: getStyle(), model: "image-test", timeoutMs: 1000, imageSize: "2K", maxRetries: 0 },
       client,
     );
 
@@ -200,7 +207,7 @@ describe("image generation", () => {
     } as unknown as GenerateContentResponse);
     await assertAgentError(
       generateJewelleryImage(
-        { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, model: "m", timeoutMs: 1000, maxRetries: 0 },
+        { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, style: getStyle(), model: "m", timeoutMs: 1000, maxRetries: 0 },
         client,
       ),
       "generation_blocked",
@@ -225,7 +232,7 @@ describe("image model fallback", () => {
     };
     return { client, models };
   }
-  const base = { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, timeoutMs: 1000, maxRetries: 0 };
+  const base = { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, style: getStyle(), timeoutMs: 1000, maxRetries: 0 };
 
   it("falls back once when the primary model is overloaded", async () => {
     const { client, models } = flaky(503);
@@ -280,12 +287,78 @@ describe("image model fallback", () => {
   });
 });
 
+describe("photography styles", () => {
+  it("defines six styles, with Signature Product Studio as the only no-model style", () => {
+    assert.equal(STYLE_IDS.length, 6);
+    assert.deepEqual(
+      STYLE_IDS.filter((id) => !PHOTOGRAPHY_STYLES[id].withModel),
+      ["signature_studio"],
+    );
+    assert.equal(getStyle().id, "modern_elegant");
+  });
+
+  it("puts the chosen style's art direction into the planner and image prompts", () => {
+    const royal = getStyle("royal_rajasthan");
+    assert.match(plannerSystemPrompt(royal), /Royal Rajasthan/);
+    assert.match(plannerSystemPrompt(royal), /Model-wearing rules/);
+    const prompt = buildGenerationPrompt(analysis, plan, royal);
+    assert.match(prompt, /PHOTOGRAPHY STYLE\nStyle: Royal Rajasthan/);
+    assert.match(prompt, /worn by an adult Indian model/);
+    assert.match(prompt, /Do not redesign/);
+  });
+
+  it("uses product-only rules for Signature Product Studio", () => {
+    const studio = getStyle("signature_studio");
+    assert.match(plannerSystemPrompt(studio), /Product-only rules/);
+    assert.doesNotMatch(plannerSystemPrompt(studio), /Model-wearing rules/);
+    const prompt = buildGenerationPrompt(analysis, plan, studio);
+    assert.match(prompt, /NO person, model, mannequin, hands or any body part/);
+    assert.doesNotMatch(prompt, /worn by an adult Indian model/);
+    assert.doesNotMatch(prompt, /^- (Model styling|Wardrobe):/m, "no model lines in the plan");
+    assert.doesNotMatch(prompt, /\n\n\n/, "no stray blank lines");
+  });
+
+  it("passes the chosen style through the whole agent run", async () => {
+    const seen: string[] = [];
+    const capture = <T,>(value: T): StructuredRunner<T> => ({
+      async invoke(messages) {
+        seen.push(String(messages[0].content));
+        return value;
+      },
+    });
+    const client = imageClient(
+      imageResponse([{ inlineData: { mimeType: "image/png", data: Buffer.from("img").toString("base64") } }]),
+    );
+    const result = await runJewelleryAgent(
+      { data: PNG, mimeType: "image/png" },
+      {
+        config,
+        style: "cinematic_luxury",
+        deps: { analysisModel: capture(analysis), planningModel: capture(plan), verificationModel: capture(report()), imageClient: client },
+      },
+    );
+    assert.equal(result.style.id, "cinematic_luxury");
+    assert.match(seen[1], /Cinematic High Jewellery/, "planner system prompt");
+    assert.match(seen[2], /style/i, "verifier system prompt");
+    const parts = (client.requests[0].contents as Array<{ parts: Array<{ text?: string }> }>)[0].parts;
+    assert.match(parts[0].text ?? "", /Style: Cinematic High Jewellery/);
+  });
+});
+
 describe("quality verification", () => {
   it("derives status from individual checks", () => {
     assert.equal(summariseReport(report()).status, "passed");
     const result = summariseReport(report(["metalColour", "closeFraming"]));
     assert.equal(result.status, "needs_review");
     assert.deepEqual(result.failedChecks, ["metalColour", "closeFraming"]);
+  });
+
+  it("ignores model-only checks for product-only styles, but not style or quality", () => {
+    const studio = getStyle("signature_studio");
+    const modelChecks = report(["correctBodyArea", "realisticAnatomy", "appropriateClothing"]);
+    assert.equal(summariseReport(modelChecks, studio).status, "passed");
+    assert.equal(summariseReport(modelChecks, getStyle("modern_elegant")).status, "needs_review");
+    assert.deepEqual(summariseReport(report(["styleMatch"]), studio).failedChecks, ["styleMatch"]);
   });
 });
 
@@ -392,11 +465,63 @@ describe("jewellery agent graph", () => {
     assert.equal(result.image.data.toString(), "img");
   });
 
+  it("skips the quality check (no model call, no verifying step) when the feature flag is off", async () => {
+    let verifierCalls = 0;
+    const d = deps({
+      verificationModel: runner<QualityReport>(() => {
+        verifierCalls += 1;
+        throw new Error("should not be called");
+      }),
+    });
+    const events = [];
+    for await (const event of streamJewelleryAgent(
+      { data: PNG, mimeType: "image/png" },
+      { config: { ...config, features: { qualityCheck: false } }, deps: d },
+    )) {
+      events.push(event);
+    }
+    assert.equal(verifierCalls, 0);
+    assert.ok(!events.some((e) => e.type === "progress" && e.step === "verifying"));
+    const complete = events.at(-1);
+    assert.equal(complete?.type, "complete");
+    if (complete?.type === "complete") {
+      assert.equal(complete.result.status, "skipped");
+      assert.equal(complete.result.image.data.toString(), "img");
+    }
+  });
+
   it("propagates typed step failures", async () => {
     const d = deps({ imageClient: imageClient(imageResponse([{ text: "no image" }])) });
     await assertAgentError(
       runJewelleryAgent({ data: PNG, mimeType: "image/png" }, { config, deps: d }),
       "generation_failed",
     );
+  });
+});
+
+describe("agent config flags", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it("defaults to fast settings: 1K images and the quality check off", () => {
+    process.env.GEMINI_API_KEY = "k";
+    delete process.env.GEMINI_IMAGE_SIZE;
+    delete process.env.GEHNAFRAME_FEATURE_QUALITY_CHECK;
+    const loaded = loadAgentConfig();
+    assert.equal(loaded.imageSize, "1K");
+    assert.equal(loaded.features.qualityCheck, false);
+  });
+
+  it("reads image size and the quality-check flag from the environment", () => {
+    process.env.GEMINI_API_KEY = "k";
+    process.env.GEMINI_IMAGE_SIZE = "2k";
+    process.env.GEHNAFRAME_FEATURE_QUALITY_CHECK = "true";
+    const loaded = loadAgentConfig();
+    assert.equal(loaded.imageSize, "2K");
+    assert.equal(loaded.features.qualityCheck, true);
+    process.env.GEMINI_IMAGE_SIZE = "8K";
+    assert.equal(loadAgentConfig().imageSize, "1K");
   });
 });

@@ -69,11 +69,13 @@ export const PhotographyPlanSchema = z.object({
   modelStyling: z
     .string()
     .describe(
-      "Adult Indian model styling relevant to the visible frame: skin tone, hair, makeup, nails, pose. No full portrait.",
+      "Adult Indian model styling relevant to the visible frame: skin tone, hair, makeup, nails, pose. No full portrait. For product-only styles: 'None — product-only shot'.",
     ),
   bodyArea: z
     .string()
-    .describe("Exact body area shown in the frame and how the piece sits on it."),
+    .describe(
+      "Exact body area shown in the frame and how the piece sits on it; for product-only styles, how the piece is placed on the surface.",
+    ),
   cameraAngle: z.string().describe("Camera angle, e.g. 'slight 20-degree side angle, eye level with the piece'."),
   cameraDistance: z
     .string()
@@ -84,7 +86,7 @@ export const PhotographyPlanSchema = z.object({
   wardrobe: z
     .string()
     .describe(
-      "Clothing visible in frame, appropriate and elegant, never revealing; complementing but not competing with the jewellery.",
+      "Clothing visible in frame, appropriate and elegant, never revealing; complementing but not competing with the jewellery. 'None' for product-only styles.",
     ),
   background: z.string().describe("Background and set."),
   lighting: z
@@ -120,6 +122,7 @@ export const QUALITY_CHECK_KEYS = [
   "realisticAnatomy",
   "appropriateClothing",
   "commercialQuality",
+  "styleMatch",
 ] as const;
 export type QualityCheckKey = (typeof QUALITY_CHECK_KEYS)[number];
 
@@ -148,6 +151,9 @@ export const QualityReportSchema = z.object({
     commercialQuality: CheckSchema.describe(
       "Does it meet premium commercial jewellery photography standards (no CGI look, no plastic skin, no fake sparkle)?",
     ),
+    styleMatch: CheckSchema.describe(
+      "Does the photograph deliver the chosen photography style (palette, set, lighting, mood) while keeping the jewellery the hero?",
+    ),
   }),
   confidence: z
     .enum(["low", "medium", "high"])
@@ -162,7 +168,8 @@ export type QualityReport = z.infer<typeof QualityReportSchema>;
  * needs_review — at least one check failed; inspect manually.
  * unverified   — image generated, but the quality check itself could not run.
  */
-export type GenerationStatus = "passed" | "needs_review" | "unverified";
+/** "skipped" = the quality check feature flag is off. */
+export type GenerationStatus = "passed" | "needs_review" | "unverified" | "skipped";
 
 export interface ImageInput {
   /** Raw image bytes. */

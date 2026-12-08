@@ -1,6 +1,7 @@
 export type AgentErrorCode =
   | "config_error"
   | "invalid_upload"
+  | "invalid_style"
   | "unsupported_file_type"
   | "file_too_large"
   | "not_jewellery"

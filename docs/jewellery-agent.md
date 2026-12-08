@@ -37,11 +37,12 @@ with a friendly message.
 | `GEMINI_API_KEY` | yes | — |
 | `GEMINI_IMAGE_MODEL` | no | `gemini-3.1-flash-image` |
 | `GEMINI_VISION_MODEL` | no | `gemini-3.8-flash` |
-| `GEMINI_VISION_FALLBACK_MODELS` | no | `gemini-3.5-flash,gemini-3.1-pro-preview` (comma list; empty disables) |
+| `GEMINI_VISION_FALLBACK_MODELS` | no | `gemini-3.5-flash,gemini-3-flash-preview,gemini-3.1-pro-preview` (comma list; empty disables) |
 | `GEMINI_IMAGE_FALLBACK_MODELS` | no | `gemini-nano-banana-2.1,gemini-3-pro-image` (comma list; empty disables) |
 | `GEHNAFRAME_MIN_CONFIDENCE` | no | `0.6` |
 | `GEHNAFRAME_MAX_RETRIES` | no | `2` |
-| `GEHNAFRAME_VISION_TIMEOUT_MS` | no | `45000` |
+| `GEHNAFRAME_VISION_TIMEOUT_MS` | no | `60000` — per model call |
+| `GEHNAFRAME_VISION_HEDGE_AFTER_MS` | no | `12000` — start the next vision model in parallel if the current one is silent this long |
 | `GEHNAFRAME_IMAGE_TIMEOUT_MS` | no | `120000` |
 | `GEHNAFRAME_VISION_RETRY_BUDGET_MS` | no | `60000` — how long analysis/planning keep retrying while Google is overloaded |
 | `GEHNAFRAME_IMAGE_RETRY_BUDGET_MS` | no | `120000` — same, for image generation |
@@ -78,3 +79,32 @@ npm test          # unit tests, all AI calls mocked
 npm run typecheck
 npm run lint
 ```
+
+## Style preview pictures (/create)
+
+Each style card in `/create` shows a small example picture from `src/assets/styles/<style-id>.webp`
+(registered in `src/content/style-previews.ts`). They are original images generated from text prompts only —
+no reference or third-party photos. To regenerate after changing a style's art direction:
+
+```bash
+npm run previews:styles                    # all six
+npm run previews:styles -- quiet_luxury    # just one
+```
+
+Review each image before committing it. Images are resized to 640×800 WebP (~25–85 KB).
+
+## Speed settings (feature flags)
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `GEMINI_IMAGE_SIZE` | `1K` | `1K` ≈ 928×1152 (fastest; lowest size every image model supports), `2K` ≈ 1856×2304 (recommended for production), `4K` max detail. `512` is rejected by some models (they're skipped). |
+| `GEHNAFRAME_FEATURE_QUALITY_CHECK` | `false` | `true` runs the AI quality review after each photo (adds a vision call). When off, results report `status: "skipped"` and no "verifying" step is streamed. |
+
+## Billing: plans, credits, Razorpay, admin
+
+- **Credits**: 1 photo = `BILLING_CREDITS_PER_IMAGE` credits, reserved atomically when a run starts and refunded automatically if no photo is delivered. New accounts receive `BILLING_SIGNUP_CREDITS` once. Ledger: `credit_ledger` (append-only, idempotency keys) + `credit_accounts` (cached balance), updated in one MongoDB transaction.
+- **Plans** (`BILLING_{STARTER,GROWTH,STUDIO}_{PRICE_INR,CREDITS}`): Razorpay monthly subscriptions. Razorpay plan ids are created automatically for each price and cached in `razorpay_plans`, so changing a price in `.env` only affects new subscribers. Credits are added on every `subscription.charged` payment and roll over.
+- **Top-ups** (`BILLING_TOPUP_*`): Razorpay orders. Credits are added on the checkout callback (signature verified) and again idempotently by the `order.paid` webhook.
+- **Low credits**: banner in /create, /billing and /account at ≤ `BILLING_LOW_CREDIT_THRESHOLD`; one reminder email (max once/day) when a photo takes the balance to the threshold.
+- **Razorpay setup**: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; add a webhook to `https://<your-domain>/api/billing/webhook` with `RAZORPAY_WEBHOOK_SECRET` and events `order.paid`, `payment.captured`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`, `subscription.paused`, `subscription.resumed`. Without keys the billing page shows "payments being set up" and free credits still work.
+- **Admin** (`/admin`): verified emails in `ADMIN_EMAILS`. Search users, view credits/photos/plan, add or remove credits (with note), block/unblock (blocked users are signed out everywhere and can't sign in). Every action is written to `admin_audit`.

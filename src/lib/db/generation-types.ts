@@ -20,6 +20,8 @@ export type GenerationStart = {
   /** Sanitised original file name, for display only (never used as a storage key). */
   fileName: string;
   original: StoredImage;
+  /** Photography style the user chose (see photography-styles.ts). */
+  style: string;
 };
 
 export type GenerationOutcome = {

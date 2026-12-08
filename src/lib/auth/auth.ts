@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins";
 import { after } from "next/server";
 import { db, mongoClient } from "@/lib/db/mongodb";
 import { isGoogleAuthConfigured, serverEnv } from "@/lib/env";
@@ -85,8 +86,15 @@ export const auth = betterAuth({
   // (Better Auth enables rate limiting in production only.)
   rateLimit: { storage: "database" },
 
-  // Must stay last: lets Server Actions set auth cookies through next/headers.
-  plugins: [nextCookies()],
+  plugins: [
+    // Adds `role`, `banned`, `banReason`, `banExpires` to users and refuses new
+    // sessions for blocked users. Blocking itself is done from /admin.
+    admin({
+      bannedUserMessage: "Your account has been suspended. Please contact support if you think this is a mistake.",
+    }),
+    // Must stay last: lets Server Actions set auth cookies through next/headers.
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

@@ -189,51 +189,8 @@ export type Testimonial = {
 export const testimonials: Testimonial[] = [];
 
 /* ------------------------------------------------------------- Pricing */
-
-export type Plan = {
-  id: "starter" | "growth" | "studio";
-  name: string;
-  audience: string;
-  /** Monthly price in INR. `null` until confirmed — renders "Pricing coming soon". */
-  priceInr: number | null;
-  /** Image credits per month. `null` until confirmed. */
-  creditsPerMonth: number | null;
-  /** Confirmed inclusions only. Leave empty until finalised. */
-  features: string[];
-  recommended?: boolean;
-};
-
-/**
- * Pricing is NOT finalised. Do not add numbers or features here until the
- * business has confirmed them; the UI handles `null` gracefully.
- */
-export const plans: Plan[] = [
-  {
-    id: "starter",
-    name: "Starter",
-    audience: "For independent sellers presenting their first collections.",
-    priceInr: null,
-    creditsPerMonth: null,
-    features: [],
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    audience: "For online stores refreshing product imagery regularly.",
-    priceInr: null,
-    creditsPerMonth: null,
-    features: [],
-    recommended: true,
-  },
-  {
-    id: "studio",
-    name: "Brand / Studio",
-    audience: "For jewellery brands with larger catalogues and campaigns.",
-    priceInr: null,
-    creditsPerMonth: null,
-    features: [],
-  },
-];
+// Plan names and copy live in ./plans.ts; prices and credits come from env
+// (see src/lib/billing/config.ts).
 
 /* ----------------------------------------------------------------- FAQ */
 
@@ -248,7 +205,7 @@ export const faqs: Faq[] = [
   {
     question: "How does AI jewellery photography work?",
     answer:
-      "First, the AI studies your photo to identify the type of jewellery, its metal, stones and design details. It then plans a suitable photograph — where the piece is worn, camera distance, lighting, wardrobe and background — and generates a new image using your photo as the product reference. An automated check then reviews the result, and you can compare it with your original before downloading.",
+      "First, the AI studies your photo to identify the type of jewellery, its metal, stones and design details. It then plans a suitable photograph — where the piece is worn, camera distance, lighting, wardrobe and background — and generates a new image using your photo as the product reference. You can then compare it with your original before downloading.",
   },
   {
     question: "What jewellery types are supported?",
@@ -273,7 +230,7 @@ export const faqs: Faq[] = [
   {
     question: "How do image credits work?",
     answer:
-      "GehnaFrame plans will be based on image credits. Prices, credit allowances and how credits are used are still being finalised, and will be published on this page before paid plans launch.",
+      "Each photo you create uses one image credit. New accounts get free credits to try GehnaFrame. Monthly plans add a fresh batch of credits every month, and you can buy a top-up pack whenever you run low. If a photo can't be created, its credit is returned automatically.",
   },
 ];
 

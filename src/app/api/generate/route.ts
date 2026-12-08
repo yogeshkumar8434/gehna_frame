@@ -1,4 +1,5 @@
 import { getRequestSession } from "@/lib/auth/session";
+import { creditGate } from "@/lib/billing/credit-gate";
 import { generationRecorder } from "@/lib/db/generations";
 import { imageStore } from "@/lib/storage/s3";
 import { createGenerateHandler } from "./handler";
@@ -15,4 +16,5 @@ export const POST = createGenerateHandler({
   },
   recorder: generationRecorder,
   store: imageStore,
+  credits: creditGate(),
 });

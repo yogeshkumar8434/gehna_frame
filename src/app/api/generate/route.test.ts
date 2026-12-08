@@ -6,7 +6,7 @@ import type { AgentEvent, AgentResult, streamJewelleryAgent } from "@/lib/agent/
 import type { GenerationFailure, GenerationRecorder, GenerationStart, StoredImage } from "@/lib/db/generation-types";
 import { tinyPng } from "@/lib/storage/test-images";
 import { StorageError, type ImageStore } from "@/lib/storage/types";
-import { createGenerateHandler, MAX_ACTIVE_RUNS, type GenerateDeps } from "./handler";
+import { createGenerateHandler, MAX_ACTIVE_RUNS, type CreditGate, type GenerateDeps } from "./handler";
 
 // No real Gemini, S3 or MongoDB calls: the agent, store and recorder are fakes.
 process.env.GEMINI_API_KEY ??= "test-key";
@@ -76,6 +76,7 @@ function resultFor(image: Buffer): AgentResult {
     status: "passed",
     analysis: { jewelleryType: "solitaire ring" },
     plan: {},
+    style: { id: "modern_elegant", name: "Modern Elegant" },
     finalPrompt: "prompt",
     image: { data: image, mimeType: "image/png", model: "image-model" },
     verification: { status: "passed", failedChecks: [] },
@@ -287,5 +288,127 @@ describe("POST /api/generate — S3 flow", () => {
     assert.equal(response.status, 503);
     assert.equal(objects.size, 0, "original removed too");
     assert.equal(log.failed[0].failure.code, "storage_unavailable");
+  });
+});
+
+describe("POST /api/generate — photography style", () => {
+  function uploadWithStyle(style?: string) {
+    const form = new FormData();
+    form.append("image", pngFile());
+    if (style !== undefined) form.append("style", style);
+    return new Request("http://localhost/api/generate", { method: "POST", body: form });
+  }
+
+  function recordingAgent(seen: Array<string | undefined>) {
+    const inner = fakeAgent();
+    return ((reference: Parameters<typeof streamJewelleryAgent>[0], options?: Parameters<typeof streamJewelleryAgent>[1]) => {
+      seen.push(options?.style);
+      return inner(reference, options);
+    }) as typeof streamJewelleryAgent;
+  }
+
+  it("passes the chosen style to the agent and records it", async () => {
+    const seen: Array<string | undefined> = [];
+    const { POST, log } = setup({ runAgent: recordingAgent(seen) });
+    const response = await POST(uploadWithStyle("royal_rajasthan"));
+    assert.equal(response.status, 200);
+    assert.deepEqual(seen, ["royal_rajasthan"]);
+    assert.equal(log.started[0].style, "royal_rajasthan");
+  });
+
+  it("defaults to Modern Elegant when no style is sent", async () => {
+    const seen: Array<string | undefined> = [];
+    const { POST, log } = setup({ runAgent: recordingAgent(seen) });
+    assert.equal((await POST(uploadWithStyle())).status, 200);
+    assert.deepEqual(seen, ["modern_elegant"]);
+    assert.equal(log.started[0].style, "modern_elegant");
+  });
+
+  it("rejects an unknown style before storing anything", async () => {
+    const { POST, objects, log } = setup();
+    const response = await POST(uploadWithStyle("vaporwave"));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).errorCode, "invalid_style");
+    assert.equal(objects.size, 0);
+    assert.equal(log.started.length, 0);
+  });
+});
+
+/** In-memory credit gate with the same contract as the MongoDB one. */
+function fakeCredits(start: number, cost = 1) {
+  const state = { balance: start, charged: new Set<string>(), refunded: new Set<string>() };
+  const credits: CreditGate = {
+    cost,
+    async balance() {
+      return state.balance;
+    },
+    async charge(_userId, generationId) {
+      if (state.charged.has(generationId)) return { ok: true, balance: state.balance };
+      if (state.balance < cost) return { ok: false, balance: state.balance };
+      state.balance -= cost;
+      state.charged.add(generationId);
+      return { ok: true, balance: state.balance };
+    },
+    async refund(_userId, generationId) {
+      if (!state.charged.has(generationId) || state.refunded.has(generationId)) return null;
+      state.balance += cost;
+      state.refunded.add(generationId);
+      return state.balance;
+    },
+  };
+  return { credits, state };
+}
+
+describe("POST /api/generate — credits", () => {
+  it("returns 402 with the balance and stores nothing when the user has no credits", async () => {
+    const { credits } = fakeCredits(0);
+    const { POST, objects, log } = setup({ credits });
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 402);
+    const body = await response.json();
+    assert.equal(body.errorCode, "insufficient_credits");
+    assert.equal(body.balance, 0);
+    assert.equal(objects.size, 0);
+    assert.equal(log.started.length, 0);
+  });
+
+  it("charges one photo and reports the new balance on success", async () => {
+    const { credits, state } = fakeCredits(5);
+    const { POST } = setup({ credits });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(state.balance, 4);
+    const image = events.find((e) => e.type === "image");
+    const complete = events.find((e) => e.type === "complete");
+    assert.deepEqual(image?.credits, { balance: 4 });
+    assert.deepEqual(complete?.credits, { balance: 4 });
+  });
+
+  it("refunds the credit when no photo is delivered", async () => {
+    const { credits, state } = fakeCredits(2);
+    const { POST } = setup({
+      credits,
+      runAgent: fakeAgent({ failBeforeImage: new AgentError("generation_failed", "Image generation failed.", 502) }),
+    });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(state.balance, 2);
+    const error = events.find((e) => e.type === "error");
+    assert.deepEqual(error?.credits, { balance: 2 });
+  });
+
+  it("refuses the run if credits ran out between the check and the charge", async () => {
+    const { credits, state } = fakeCredits(1);
+    const racing: CreditGate = {
+      ...credits,
+      cost: 1,
+      async charge(userId, generationId) {
+        state.balance = 0; // another tab spent the last credit
+        return credits.charge(userId, generationId);
+      },
+    };
+    const { POST, objects, log } = setup({ credits: racing });
+    const response = await POST(upload(pngFile()));
+    assert.equal(response.status, 402);
+    assert.equal(objects.size, 0, "the stored original is removed");
+    assert.equal(log.failed[0]?.failure.code, "insufficient_credits");
   });
 });

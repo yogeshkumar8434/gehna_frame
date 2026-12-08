@@ -35,6 +35,12 @@ const ServerEnvSchema = z.object({
   RESEND_API_KEY: optional,
   /** Verified sender, e.g. "GehnaFrame <no-reply@your-domain.com>". */
   EMAIL_FROM: optional,
+  /** Razorpay payments (https://dashboard.razorpay.com → Account & Settings → API keys / Webhooks). */
+  RAZORPAY_KEY_ID: optional,
+  RAZORPAY_KEY_SECRET: optional,
+  RAZORPAY_WEBHOOK_SECRET: optional,
+  /** Comma-separated emails allowed into /admin (signed in + verified email). */
+  ADMIN_EMAILS: optional,
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -56,4 +62,19 @@ export function serverEnv(): ServerEnv {
 export function isGoogleAuthConfigured(): boolean {
   const env = serverEnv();
   return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
+
+export function isRazorpayConfigured(): boolean {
+  const env = serverEnv();
+  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+}
+
+/** Lower-cased admin emails from ADMIN_EMAILS. */
+export function adminEmails(): Set<string> {
+  return new Set(
+    (serverEnv().ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
+  );
 }

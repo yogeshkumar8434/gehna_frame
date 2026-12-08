@@ -1,0 +1,102 @@
+/**
+ * Plans, prices and credit rules — all configurable through environment
+ * variables so they can change without a code release. No server-only imports,
+ * so it can be unit-tested; never import it from a Client Component (pass the
+ * resolved values down as props instead).
+ *
+ * Prices are whole rupees (INR). Razorpay amounts are in paise (× 100).
+ */
+import { PLAN_COPY, type PlanId } from "@/content/plans";
+
+export type { PlanId };
+export const PLAN_IDS: PlanId[] = ["starter", "growth", "studio"];
+
+export type BillingPlan = {
+  id: PlanId;
+  name: string;
+  audience: string;
+  features: string[];
+  /** Monthly price in INR. */
+  priceInr: number;
+  /** Credits added on every successful monthly payment. */
+  creditsPerMonth: number;
+  recommended: boolean;
+};
+
+export type TopUpPack = { priceInr: number; credits: number };
+
+export type BillingConfig = {
+  currency: "INR";
+  plans: BillingPlan[];
+  topUp: TopUpPack;
+  /** Free credits every new account starts with. */
+  signupCredits: number;
+  /** Credits charged per generated photo (refunded if no photo is delivered). */
+  creditsPerImage: number;
+  /** At or below this balance the user is reminded to top up. */
+  lowCreditThreshold: number;
+};
+
+/** Placeholder defaults — override with the env variables named below. */
+const DEFAULT_PLANS: Record<PlanId, { priceInr: number; credits: number }> = {
+  starter: { priceInr: 999, credits: 40 },
+  growth: { priceInr: 2499, credits: 120 },
+  studio: { priceInr: 5999, credits: 320 },
+};
+
+type Env = Record<string, string | undefined>;
+
+function intEnv(env: Env, name: string, fallback: number, min = 0): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min) {
+    throw new Error(`${name} must be a whole number ≥ ${min}.`);
+  }
+  return value;
+}
+
+/**
+ * Env variables (all optional):
+ *   BILLING_STARTER_PRICE_INR / BILLING_STARTER_CREDITS
+ *   BILLING_GROWTH_PRICE_INR  / BILLING_GROWTH_CREDITS
+ *   BILLING_STUDIO_PRICE_INR  / BILLING_STUDIO_CREDITS
+ *   BILLING_TOPUP_PRICE_INR   / BILLING_TOPUP_CREDITS
+ *   BILLING_SIGNUP_CREDITS, BILLING_CREDITS_PER_IMAGE, BILLING_LOW_CREDIT_THRESHOLD
+ */
+export function loadBillingConfig(env: Env = process.env): BillingConfig {
+  const plans = PLAN_IDS.map((id): BillingPlan => {
+    const copy = PLAN_COPY.find((plan) => plan.id === id)!;
+    const key = id.toUpperCase();
+    return {
+      id,
+      name: copy.name,
+      audience: copy.audience,
+      features: copy.features,
+      // Razorpay's minimum charge is ₹1.
+      priceInr: intEnv(env, `BILLING_${key}_PRICE_INR`, DEFAULT_PLANS[id].priceInr, 1),
+      creditsPerMonth: intEnv(env, `BILLING_${key}_CREDITS`, DEFAULT_PLANS[id].credits, 1),
+      recommended: !!copy.recommended,
+    };
+  });
+  return {
+    currency: "INR",
+    plans,
+    topUp: {
+      priceInr: intEnv(env, "BILLING_TOPUP_PRICE_INR", 299, 1),
+      credits: intEnv(env, "BILLING_TOPUP_CREDITS", 10, 1),
+    },
+    signupCredits: intEnv(env, "BILLING_SIGNUP_CREDITS", 3),
+    creditsPerImage: intEnv(env, "BILLING_CREDITS_PER_IMAGE", 1, 1),
+    lowCreditThreshold: intEnv(env, "BILLING_LOW_CREDIT_THRESHOLD", 3),
+  };
+}
+
+export function findPlan(config: BillingConfig, id: unknown): BillingPlan | undefined {
+  return config.plans.find((plan) => plan.id === id);
+}
+
+/** True when the balance crossed from above the threshold to at/below it. */
+export function crossedLowThreshold(before: number, after: number, threshold: number): boolean {
+  return before > threshold && after <= threshold;
+}

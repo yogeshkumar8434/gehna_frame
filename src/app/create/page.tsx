@@ -1,330 +1,406 @@
 "use client";
 
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { buttonVariants } from "@heroui/styles";
+import { AlertCircle, ArrowRight, Coins, Loader2 } from "lucide-react";
+import {
+  DEFAULT_STYLE_ID,
+  PHOTOGRAPHY_STYLES,
+  type StyleId,
+} from "@/lib/agent/photography-styles";
+import {
+  checkUpload,
+  downloadFileName,
+  readEvents,
+  type AgentStep,
+  type QualityStatus,
+} from "@/components/create/generate-client";
+import { ResultPanel, type Result } from "@/components/create/ResultPanel";
+import { StylePicker } from "@/components/create/StylePicker";
+import { UploadDrop } from "@/components/create/UploadDrop";
 
-type GeneratedImage = {
-  /** Short-lived (15 min) presigned preview URL of the stored image. */
-  image: string;
-  /** Always-fresh, ownership-checked download link (redirects to a new presigned URL). */
-  downloadUrl: string;
-  mimeType: string;
-  /** Jewellery type detected by the agent, e.g. "jhumka earrings". */
-  jewelleryType?: string;
-};
+const FALLBACK_ERROR =
+  "Something went wrong while creating your photo. Please try again.";
 
-const MAX_BYTES = 8 * 1024 * 1024;
-const ACCEPT = "image/jpeg,image/png,image/webp";
-
-function isAllowed(file: File) {
-  if (file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/webp") {
-    return true;
-  }
-  const name = file.name.toLowerCase();
-  return (
-    name.endsWith(".jpg") ||
-    name.endsWith(".jpeg") ||
-    name.endsWith(".png") ||
-    name.endsWith(".webp")
-  );
-}
-
-type AgentStep = "analysing" | "planning" | "generating" | "verifying";
-
-const STEP_LABELS: Record<AgentStep, string> = {
-  analysing: "Analysing your jewellery…",
-  planning: "Planning the photoshoot…",
-  generating: "Generating the model photo…",
-  verifying: "Checking quality…",
-};
-
-type Quality = { status: "passed" | "needs_review" | "unverified"; summary?: string };
-
-type StreamEvent =
-  | { type: "progress"; step: AgentStep }
-  | { type: "retrying"; step: AgentStep; attempt: number; delayMs: number }
-  | { type: "analysis"; jewellery: { jewelleryType?: string } }
-  | { type: "plan" }
-  | { type: "image"; generationId: string; image: string; downloadUrl: string; mimeType: string }
-  | { type: "complete"; status: Quality["status"]; verification?: { summary?: string } }
-  | { type: "error"; error?: string };
-
-/** Read newline-delimited JSON events from the streaming API response. */
-async function* readEvents(response: Response): AsyncGenerator<StreamEvent> {
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) if (line.trim()) yield JSON.parse(line) as StreamEvent;
-  }
-  if (buffer.trim()) yield JSON.parse(buffer) as StreamEvent;
-}
-
-function extensionFor(mimeType: string) {
-  if (mimeType === "image/jpeg") return "jpg";
-  if (mimeType === "image/webp") return "webp";
-  return "png";
-}
-
-export default function Home() {
+export default function CreatePage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [generated, setGenerated] = useState<GeneratedImage | null>(null);
-  /** True while the request stream is open (including quality checking). */
+  const [style, setStyle] = useState<StyleId>(DEFAULT_STYLE_ID);
+  /** True while the request stream is open (including the quality check). */
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<AgentStep | null>(null);
-  /** Set while Google is overloaded and the agent is waiting to retry. */
   const [retrying, setRetrying] = useState(false);
-  const [quality, setQuality] = useState<Quality | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [quality, setQuality] = useState<QualityStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Credit balance (null until loaded, or when billing is unavailable). */
+  const [credits, setCredits] = useState<{
+    balance: number;
+    low: number;
+    cost: number;
+  } | null>(null);
 
+  const abort = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const stylesRef = useRef<HTMLElement>(null);
+
+  // Release the local preview when it changes or the page unmounts.
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
+  // Load the credit balance once.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/billing/summary", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          summary: {
+            balance: number;
+            lowCreditThreshold: number;
+            creditsPerImage: number;
+          } | null,
+        ) => {
+          if (summary)
+            setCredits({
+              balance: summary.balance,
+              low: summary.lowCreditThreshold,
+              cost: summary.creditsPerImage,
+            });
+        },
+      )
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  const updateBalance = (balance: unknown) => {
+    if (typeof balance === "number")
+      setCredits((current) => (current ? { ...current, balance } : current));
+  };
+
+  // Cancel an in-flight run when leaving the page.
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // Warn before closing the tab mid-generation.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
   function selectFile(next: File | undefined) {
-    setError(null);
     if (!next) return;
-
-    if (!isAllowed(next)) {
-      setError("Use a JPG, PNG, or WebP image.");
+    const problem = checkUpload(next);
+    if (problem) {
+      setError(problem);
       return;
     }
-
-    if (next.size > MAX_BYTES) {
-      setError("Image must be 8 MB or smaller.");
-      return;
-    }
-
-    setPreviewUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return URL.createObjectURL(next);
-    });
+    setError(null);
+    setPreviewUrl(URL.createObjectURL(next));
     setFile(next);
-    setGenerated(null);
+    setResult(null);
+    setQuality(null);
+  }
+
+  function scrollTo(element: HTMLElement | null) {
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    element?.scrollIntoView({
+      behavior: reduce ? "auto" : "smooth",
+      block: "start",
+    });
   }
 
   async function generate() {
     if (!file || busy) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    const chosenStyle = style;
 
     setBusy(true);
     setError(null);
-    setGenerated(null);
+    setResult(null);
     setQuality(null);
+    setRetrying(false);
     setStep("analysing");
+    // On small screens the progress panel sits below the controls.
+    if (window.matchMedia("(max-width: 1023px)").matches)
+      scrollTo(resultRef.current);
 
     try {
       const body = new FormData();
       body.append("image", file);
+      body.append("style", chosenStyle);
 
       const response = await fetch("/api/generate", {
         method: "POST",
         body,
         headers: { Accept: "application/x-ndjson" },
+        signal: controller.signal,
       });
 
       if (response.status === 401) {
-        // Session expired or signed out in another tab.
         router.replace("/sign-in?next=%2Fcreate");
         return;
       }
       if (!response.ok || !response.body) {
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error || "Image generation failed.");
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+          balance?: number;
+        } | null;
+        updateBalance(payload?.balance);
+        throw new Error(payload?.error || FALLBACK_ERROR);
       }
 
       let jewelleryType: string | undefined;
       let gotImage = false;
       for await (const event of readEvents(response)) {
-        if (event.type === "progress") {
-          setStep(event.step);
-          setRetrying(false);
-        } else if (event.type === "retrying") setRetrying(true);
-        else if (event.type === "analysis") jewelleryType = event.jewellery.jewelleryType;
-        else if (event.type === "image") {
-          gotImage = true;
-          // Show the photo immediately; quality verification continues in the background.
-          setGenerated({
-            image: event.image,
-            downloadUrl: `/api/generations/${encodeURIComponent(event.generationId)}/image?download=1`,
-            mimeType: event.mimeType,
-            jewelleryType,
-          });
-        } else if (event.type === "complete") {
-          setQuality({ status: event.status, summary: event.verification?.summary });
-        } else if (event.type === "error") {
-          if (gotImage) setQuality({ status: "unverified", summary: event.error });
-          else throw new Error(event.error || "Image generation failed.");
+        switch (event.type) {
+          case "progress":
+            setStep(event.step);
+            setRetrying(false);
+            break;
+          case "retrying":
+            setRetrying(true);
+            break;
+          case "analysis":
+            jewelleryType = event.jewellery.jewelleryType;
+            break;
+          case "image":
+            gotImage = true;
+            updateBalance(event.credits?.balance);
+            // Show the photo straight away; the quality check finishes in the background.
+            setResult({
+              image: event.image,
+              // Always-fresh, ownership-checked link (the preview URL expires after 15 minutes).
+              downloadUrl: `/api/generations/${encodeURIComponent(event.generationId)}/image?download=1`,
+              downloadName: downloadFileName(jewelleryType, event.mimeType),
+              jewelleryType,
+              style: chosenStyle,
+            });
+            break;
+          case "complete":
+            setQuality(event.status);
+            updateBalance(event.credits?.balance);
+            break;
+          case "error":
+            updateBalance(event.credits?.balance);
+            if (gotImage) setQuality("unverified");
+            else throw new Error(event.error || FALLBACK_ERROR);
+            break;
         }
       }
-      if (!gotImage) throw new Error("Image generation failed.");
+      if (!gotImage) throw new Error(FALLBACK_ERROR);
     } catch (err) {
-      setGenerated(null);
-      setError(err instanceof Error ? err.message : "Image generation failed.");
+      if (controller.signal.aborted) return;
+      setResult(null);
+      setError(
+        err instanceof TypeError
+          ? "Connection lost. Check your internet and try again."
+          : err instanceof Error
+            ? err.message
+            : FALLBACK_ERROR,
+      );
     } finally {
+      if (abort.current === controller) abort.current = null;
       setBusy(false);
       setStep(null);
       setRetrying(false);
     }
   }
 
-  const loading = busy && !generated;
-  const checking = busy && !!generated;
+  function tryAnotherStyle() {
+    setResult(null);
+    setQuality(null);
+    scrollTo(stylesRef.current);
+  }
 
-  const slug =
-    generated?.jewelleryType
-      ?.toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "jewellery";
-  const downloadName = `gehnaframe-${slug}.${extensionFor(generated?.mimeType ?? "image/png")}`;
+  function startOver() {
+    setFile(null);
+    setPreviewUrl(null);
+    setResult(null);
+    setQuality(null);
+    setError(null);
+    window.scrollTo({ top: 0 });
+  }
+
+  const outOfCredits = credits !== null && credits.balance < credits.cost;
+  const lowCredits =
+    credits !== null && !outOfCredits && credits.balance <= credits.low;
+  const ready = !!file && !busy && !outOfCredits;
+  const uploadError = error && !file ? error : null;
 
   return (
-    <div className="min-h-full bg-stone-50 text-stone-900">
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6">
-        <header className="max-w-2xl">
-          <p className="text-sm font-medium tracking-wide text-amber-800">GehnaFrame</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Model wearing demo
+    <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="eyebrow text-champagne-deep">Studio</p>
+          <h1 className="mt-3 font-display text-4xl leading-[1.05] text-obsidian sm:text-5xl">
+            Create a photoshoot
           </h1>
-          <p className="mt-3 text-base leading-7 text-stone-600">
-            Upload one jewellery photo. GehnaFrame detects the piece, plans the shot,
-            and generates a single photorealistic close-up of an adult model wearing it.
+          <p className="mt-3 text-base text-ink-muted">
+            Add a photo, pick a look, and we&apos;ll do the rest.
           </p>
-        </header>
+        </div>
+        {credits ? (
+          <NextLink
+            href="/billing"
+            className="inline-flex items-center gap-2 rounded-full border border-obsidian/15 bg-white px-4 py-2 text-sm text-obsidian hover:border-obsidian/40"
+          >
+            <Coins aria-hidden className="size-4 text-champagne-deep" />
+            <span className="font-medium tabular-nums">
+              {credits.balance}
+            </span>{" "}
+            {credits.balance === 1 ? "credit" : "credits"}
+            <span className="text-ink-muted">· Add</span>
+          </NextLink>
+        ) : null}
+      </header>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <label className="flex min-h-52 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-8 text-center hover:border-amber-700">
-              <input
-                type="file"
-                accept={ACCEPT}
-                className="sr-only"
-                onChange={(event) => selectFile(event.target.files?.[0])}
-              />
-              <span className="text-sm font-medium text-stone-800">
-                {file ? "Replace jewellery photo" : "Upload jewellery photo"}
-              </span>
-              <span className="mt-1 text-sm text-stone-500">JPG, PNG, or WebP, up to 8 MB</span>
-              {file ? (
-                <span className="mt-3 max-w-full truncate text-sm text-amber-900">{file.name}</span>
-              ) : null}
-            </label>
+      {outOfCredits || lowCredits ? (
+        <div
+          role="status"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-champagne-deep/30 bg-cream/70 px-4 py-3 text-sm text-obsidian"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle aria-hidden className="size-4 text-champagne-deep" />
+            {outOfCredits
+              ? "You're out of credits. Add credits to create more photos."
+              : `Only ${credits!.balance} ${credits!.balance === 1 ? "credit" : "credits"} left.`}
+          </span>
+          <NextLink
+            href="/billing"
+            className="font-medium underline underline-offset-4"
+          >
+            {outOfCredits ? "Get credits" : "Top up"}
+          </NextLink>
+        </div>
+      ) : null}
 
-            <div className="flex flex-col gap-5">
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-14">
+        <div className="space-y-10">
+          <Step number={1} title="Your jewellery">
+            <UploadDrop
+              previewUrl={previewUrl}
+              fileName={file?.name}
+              disabled={busy}
+              onFile={selectFile}
+            />
+            {uploadError ? (
+              <p role="alert" className="mt-2 text-sm text-[#9b2c2c]">
+                {uploadError}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-ink-muted">
+                Best results: one piece, in focus, good light.
+              </p>
+            )}
+          </Step>
+
+          <Step number={2} title="Choose a style" ref={stylesRef}>
+            <StylePicker value={style} onChange={setStyle} disabled={busy} />
+          </Step>
+
+          <Step number={3} title="Create">
+            {outOfCredits && !busy ? (
+              <NextLink
+                href="/billing"
+                className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-14 gap-2 text-base font-medium`}
+              >
+                <Coins aria-hidden className="size-4" />
+                Get credits to create
+              </NextLink>
+            ) : (
               <button
                 type="button"
                 onClick={generate}
-                disabled={!file || busy}
-                className="inline-flex h-11 items-center justify-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-stone-300"
+                disabled={!ready}
+                className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-14 gap-2 text-base font-medium disabled:cursor-not-allowed disabled:opacity-40`}
               >
-                {loading ? "Generating image…" : checking ? "Checking quality…" : "Generate Image"}
+                {busy ? (
+                  <>
+                    <Loader2
+                      aria-hidden
+                      className="size-4 motion-safe:animate-spin"
+                    />
+                    {result ? "Checking quality…" : "Creating your photo…"}
+                  </>
+                ) : (
+                  <>
+                    Create{" "}
+                    {PHOTOGRAPHY_STYLES[style].withModel ? "model" : "product"}{" "}
+                    photo
+                    <ArrowRight aria-hidden className="size-4" />
+                  </>
+                )}
               </button>
+            )}
+            <p className="mt-2 text-center text-xs text-ink-muted">
+              {!file
+                ? "Add a photo first"
+                : credits
+                  ? `Uses ${credits.cost} ${credits.cost === 1 ? "credit" : "credits"} · refunded if it fails · about a minute`
+                  : "Takes about a minute"}
+            </p>
+          </Step>
+        </div>
 
-              {error ? (
-                <p role="alert" className="text-sm leading-6 text-red-700">
-                  {error}
-                </p>
-              ) : (
-                <p className="text-sm leading-6 text-stone-500">
-                  Generation uses the jewellery photo as a reference and returns one 4:5 image.
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
+        <aside
+          ref={resultRef}
+          aria-label="Your photo"
+          className="scroll-mt-6 lg:sticky lg:top-6 lg:self-start"
+        >
+          <ResultPanel
+            style={result?.style ?? style}
+            previewUrl={previewUrl}
+            busy={busy}
+            step={step}
+            retrying={retrying}
+            result={result}
+            quality={quality}
+            error={file ? error : null}
+            onRetry={generate}
+            onTryAnotherStyle={tryAnotherStyle}
+            onStartOver={startOver}
+          />
+        </aside>
+      </div>
+    </main>
+  );
+}
 
-        <section className="grid gap-4 md:grid-cols-2">
-          <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-            <figcaption className="border-b border-stone-200 px-4 py-3 text-sm font-medium">
-              Original
-            </figcaption>
-            <div className="flex aspect-[4/5] items-center justify-center bg-stone-100">
-              {previewUrl ? (
-                // Blob previews are local object URLs, so a plain img is the right fit.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewUrl}
-                  alt="Uploaded jewellery"
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <p className="px-6 text-center text-sm text-stone-500">
-                  Your jewellery photo will appear here.
-                </p>
-              )}
-            </div>
-          </figure>
-
-          <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-            <figcaption className="flex items-center justify-between gap-3 border-b border-stone-200 px-4 py-3">
-              <span className="text-sm font-medium">
-                Generated
-                {checking ? (
-                  <span className="ml-2 text-xs font-normal text-stone-500">Checking quality…</span>
-                ) : quality ? (
-                  <span
-                    title={quality.summary}
-                    className={`ml-2 rounded px-1.5 py-0.5 text-xs font-normal ${
-                      quality.status === "passed"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-amber-50 text-amber-900"
-                    }`}
-                  >
-                    {quality.status === "passed"
-                      ? "Quality check passed"
-                      : quality.status === "needs_review"
-                        ? "Needs review"
-                        : "Not verified"}
-                  </span>
-                ) : null}
-              </span>
-              {generated ? (
-                <a
-                  href={generated.downloadUrl}
-                  download={downloadName}
-                  className="rounded-md bg-stone-900 px-3 py-1.5 text-xs font-medium text-white"
-                >
-                  Download
-                </a>
-              ) : null}
-            </figcaption>
-            <div className="flex aspect-[4/5] items-center justify-center bg-stone-100">
-              {loading ? (
-                <div className="flex flex-col items-center gap-3 px-6 text-center">
-                  <span className="h-8 w-8 animate-spin rounded-full border-2 border-stone-300 border-t-stone-800" />
-                  <p className="text-sm font-medium text-stone-700">
-                    {step ? STEP_LABELS[step] : "Starting…"}
-                  </p>
-                  <p className="text-xs text-stone-500">
-                    {retrying
-                      ? "Our AI provider is busy — still trying, please keep this page open."
-                      : "Usually 30–60 seconds."}
-                  </p>
-                </div>
-              ) : generated ? (
-                // The result is a data URL returned by the API.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={generated.image}
-                  alt={`Generated model wearing the ${generated.jewelleryType ?? "jewellery"}`}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <p className="px-6 text-center text-sm text-stone-500">
-                  The model-wearing image will appear beside the original.
-                </p>
-              )}
-            </div>
-          </figure>
-        </section>
-      </main>
-    </div>
+function Step({
+  number,
+  title,
+  children,
+  ref,
+}: {
+  number: number;
+  title: string;
+  children: ReactNode;
+  ref?: Ref<HTMLElement>;
+}) {
+  const id = `step-${number}`;
+  return (
+    <section ref={ref} aria-labelledby={id} className="scroll-mt-6">
+      <h2 id={id} className="mb-4 flex items-center gap-3 text-obsidian">
+        <span className="grid size-7 place-items-center rounded-full bg-obsidian text-xs font-semibold text-ivory">
+          {number}
+        </span>
+        <span className="font-display text-2xl leading-none">{title}</span>
+      </h2>
+      {children}
+    </section>
   );
 }

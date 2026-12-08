@@ -11,6 +11,7 @@ export function buildReport(result: AgentResult, source?: string) {
     createdAt: new Date().toISOString(),
     source,
     models: result.models,
+    style: { id: result.style.id, name: result.style.name },
     jewellery: result.analysis,
     photographyPlan: result.plan,
     finalPrompt: result.finalPrompt,

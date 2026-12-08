@@ -4,6 +4,7 @@ import { loadAgentConfig, MAX_UPLOAD_BYTES, validateUpload, type AllowedMimeType
 import { AgentError, toAgentError } from "@/lib/agent/errors";
 import { streamJewelleryAgent, type AgentResult } from "@/lib/agent/jewellery-agent";
 import { buildReport, saveRunArtifacts } from "@/lib/agent/report";
+import { DEFAULT_STYLE_ID, isStyleId, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import type { GeneratedImage, ImageInput } from "@/lib/agent/schemas";
 import type { GenerationFailure, GenerationOutcome, GenerationRecorder } from "@/lib/db/generation-types";
 import { verifiedImageMime } from "@/lib/storage/image-integrity";
@@ -21,7 +22,29 @@ export type GenerateDeps = {
   store: ImageStore;
   /** The existing LangChain agent (overridable in tests). */
   runAgent?: typeof streamJewelleryAgent;
+  /** Credit billing. When omitted, generation is free (tests / local tools). */
+  credits?: CreditGate;
 };
+
+/**
+ * Credits for photos. Charged once the run is recorded (before any AI call) and
+ * refunded automatically when no photo is delivered.
+ */
+export type CreditGate = {
+  /** Credits one photo costs. */
+  cost: number;
+  balance(userId: string): Promise<number>;
+  /** Atomically spend `cost`; `ok: false` when the balance is too low. Idempotent per generation. */
+  charge(userId: string, generationId: string): Promise<{ ok: boolean; balance: number }>;
+  /** Give the credits back. Idempotent; returns the new balance, or null if nothing was charged. */
+  refund(userId: string, generationId: string): Promise<number | null>;
+};
+
+const OUT_OF_CREDITS = "You're out of credits. Add credits to keep creating.";
+
+function outOfCredits(balance: number) {
+  return json({ status: "error", error: OUT_OF_CREDITS, errorCode: "insufficient_credits", balance }, 402);
+}
 
 /** In-progress runs allowed per user at once. */
 export const MAX_ACTIVE_RUNS = 2;
@@ -111,7 +134,10 @@ type Run = {
   originalKey: string;
   fileName: string;
   reference: ImageInput;
+  style: StyleId;
   signal: AbortSignal;
+  /** Balance after this run was charged (undefined when billing is off). */
+  balance?: number;
 };
 
 /** What gets recorded in MongoDB on success: metadata only, never image bytes. */
@@ -127,7 +153,20 @@ function outcomeFor(result: AgentResult): GenerationOutcome {
   };
 }
 
-export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent }: GenerateDeps) {
+export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits }: GenerateDeps) {
+  /** Refund a run that delivered no photo. Never throws; returns the new balance if known. */
+  async function refundQuietly(run: Run): Promise<number | undefined> {
+    if (!credits || run.balance === undefined) return undefined;
+    try {
+      return (await credits.refund(run.userId, run.generationId)) ?? undefined;
+    } catch (error) {
+      console.error(`[api/generate] refund failed for generation ${run.generationId}:`, error instanceof Error ? error.message : error);
+      return undefined;
+    }
+  }
+
+  const creditsInfo = (run: Run) => (run.balance === undefined ? {} : { credits: { balance: run.balance } });
+
   /** Validate, upload and record the generated image; return short-lived URLs for it. */
   async function storeGenerated(run: Run, image: GeneratedImage, jewelleryType?: string): Promise<StoredGenerated> {
     // Trust the bytes, not the provider's declared type, and refuse truncated output.
@@ -181,7 +220,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     let jewelleryType: string | undefined;
     let generated: StoredGenerated | undefined;
     try {
-      for await (const event of runAgent(run.reference, { signal: run.signal })) {
+      for await (const event of runAgent(run.reference, { signal: run.signal, style: run.style })) {
         switch (event.type) {
           case "progress":
           case "retrying":
@@ -204,13 +243,14 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
               downloadUrl: generated.downloadUrl,
               mimeType: generated.mimeType,
               model: event.image.model,
+              ...creditsInfo(run),
             });
             break;
           case "complete": {
             generated ??= await storeGenerated(run, event.result.image, jewelleryType);
             const body = await completeBody(run, event.result, generated);
             await recorder.succeeded(run.generationId, outcomeFor(event.result));
-            return body;
+            return { ...body, ...creditsInfo(run) };
           }
         }
       }
@@ -218,6 +258,11 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     } catch (error) {
       const imagesDeleted = generated ? false : await deleteQuietly(store, [run.originalKey], run.generationId);
       await recorder.failed(run.generationId, failureFor(error, run.signal, jewelleryType), { imagesDeleted });
+      // No photo delivered → no charge.
+      if (!generated) {
+        const balance = await refundQuietly(run);
+        if (balance !== undefined) run.balance = balance;
+      }
       throw error;
     }
   }
@@ -242,7 +287,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         try {
           send({ type: "complete", ...(await execute(run, send)) });
         } catch (error) {
-          if (!run.signal.aborted) send({ type: "error", ...publicError(error).body });
+          if (!run.signal.aborted) send({ type: "error", ...publicError(error).body, ...creditsInfo(run) });
         } finally {
           controller.close();
         }
@@ -255,8 +300,9 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
 
   /**
    * POST /api/generate — multipart/form-data with one `image` field
-   * (JPEG, PNG or WebP, ≤ 8 MB, verified from the file contents). Other form
-   * fields are ignored; the agent detects the jewellery type itself.
+   * (JPEG, PNG or WebP, ≤ 8 MB, verified from the file contents) and an
+   * optional `style` field (one of STYLE_IDS; default "modern_elegant"). The
+   * agent detects the jewellery type itself; other fields are ignored.
    *
    * Requires a signed-in user (401). The original and generated images are
    * stored privately in S3 under the user's id; MongoDB keeps only their keys.
@@ -281,6 +327,17 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     const declaredLength = Number(request.headers.get("content-length"));
     if (declaredLength > MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES) {
       return json(errorBody(new AgentError("file_too_large", `Image must be ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB or smaller.`, 413)), 413);
+    }
+
+    // Cheap early check so an empty balance doesn't upload anything.
+    if (credits) {
+      try {
+        const balance = await credits.balance(user.userId);
+        if (balance < credits.cost) return outOfCredits(balance);
+      } catch (error) {
+        console.error("[api/generate] credit check failed:", error instanceof Error ? error.message : error);
+        return json({ status: "error", error: "We couldn't check your credits. Please try again.", errorCode: "billing_unavailable" }, 503);
+      }
     }
 
     try {
@@ -309,6 +366,16 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     const file = files[0];
     const fileName = cleanFileName(file.name);
 
+    const styleField = form.get("style");
+    const style: StyleId | null =
+      styleField === null || styleField === "" ? DEFAULT_STYLE_ID : isStyleId(styleField) ? styleField : null;
+    if (!style) {
+      return json(
+        errorBody(new AgentError("invalid_style", `Choose a valid photography style (${STYLE_IDS.join(", ")}).`, 400)),
+        400,
+      );
+    }
+
     let reference: ImageInput & { mimeType: AllowedMimeType };
     try {
       loadAgentConfig();
@@ -334,6 +401,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         userId: user.userId,
         fileName,
         original: { key: originalKey, mimeType: reference.mimeType, bytes: reference.data.length },
+        style,
       });
     } catch (error) {
       console.error("[api/generate] could not create generation record:", error instanceof Error ? error.message : error);
@@ -341,7 +409,28 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
 
-    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, signal: request.signal };
+    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, signal: request.signal };
+
+    // Reserve the credits atomically (a concurrent run may have spent them since the early check).
+    if (credits) {
+      let charged: { ok: boolean; balance: number };
+      try {
+        charged = await credits.charge(user.userId, generationId);
+      } catch (error) {
+        console.error("[api/generate] credit charge failed:", error instanceof Error ? error.message : error);
+        await recorder.failed(generationId, { status: "failed", code: "billing_unavailable", message: "Credit charge failed." }, {
+          imagesDeleted: await deleteQuietly(store, [originalKey], generationId),
+        });
+        return json({ status: "error", error: "We couldn't check your credits. Please try again.", errorCode: "billing_unavailable" }, 503);
+      }
+      if (!charged.ok) {
+        await recorder.failed(generationId, { status: "failed", code: "insufficient_credits", message: OUT_OF_CREDITS }, {
+          imagesDeleted: await deleteQuietly(store, [originalKey], generationId),
+        });
+        return outOfCredits(charged.balance);
+      }
+      run.balance = charged.balance;
+    }
 
     if (request.headers.get("accept")?.includes(NDJSON)) {
       return streamResponse(run);

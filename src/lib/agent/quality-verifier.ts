@@ -1,4 +1,5 @@
 import { AgentError, toAgentError } from "./errors";
+import { styleBrief, type PhotographyStyle } from "./photography-styles";
 import {
   QUALITY_CHECK_KEYS,
   QualityReportSchema,
@@ -17,12 +18,14 @@ import {
 } from "@/lib/gemini/vision-model";
 
 export const VERIFIER_SYSTEM_PROMPT = `You are a strict quality-control reviewer for a premium jewellery e-commerce studio.
-You compare a GENERATED model-wearing photograph against the ORIGINAL product reference photo.
+You compare a GENERATED photograph against the ORIGINAL product reference photo, and check it against the photography style the client chose.
 
 Be sceptical and specific:
 - Compare the jewellery itself part by part: silhouette, motifs, settings, gemstone colours, visible count and arrangement, metal colour/finish, proportions relative to the body.
 - A check passes only if you see positive evidence. If a detail cannot be verified from the images, fail it or explain the uncertainty in the reason.
 - Judge anatomy (fingers, ears, wrists, neck), skin realism, clothing appropriateness and overall commercial quality honestly.
+- styleMatch: does the photo clearly deliver the chosen style's palette, set, lighting and mood? Fail it if the style is generic or wrong, or if the style overwhelms the jewellery.
+- For PRODUCT-ONLY styles: any person, hand or body part in the frame fails commercialQuality and styleMatch; mark correctBodyArea, realisticAnatomy and appropriateClothing as pass with reason "Not applicable — product-only shot".
 - Your confidence reflects how well you can see the details, not how good the image is. Visual review is not a guarantee of exact product accuracy.`;
 
 export interface VerificationResult {
@@ -37,6 +40,7 @@ export async function verifyGeneratedImage(
   reference: ImageInput,
   generated: GeneratedImage,
   analysis: JewelleryAnalysis,
+  style: PhotographyStyle,
   runner: StructuredRunner<QualityReport>,
   options?: InvokeOptions,
 ): Promise<VerificationResult> {
@@ -46,7 +50,7 @@ export async function verifyGeneratedImage(
       buildMessages(VERIFIER_SYSTEM_PROMPT, [
         {
           type: "text",
-          text: `Expected product (from analysis of the reference): ${analysis.jewelleryType}; metal: ${analysis.metalColour}; gemstones: ${analysis.gemstoneDetails}; design: ${analysis.designDetails}; should be worn on: ${analysis.wornOnBodyArea}.\n\nIMAGE 1 — ORIGINAL product reference:`,
+          text: `Expected product (from analysis of the reference): ${analysis.jewelleryType}; metal: ${analysis.metalColour}; gemstones: ${analysis.gemstoneDetails}; design: ${analysis.designDetails}; ${style.withModel ? `should be worn on: ${analysis.wornOnBodyArea}` : "PRODUCT-ONLY shot: no person or body part should appear"}.\n\nChosen photography style:\n${styleBrief(style)}\n\nIMAGE 1 — ORIGINAL product reference:`,
         },
         imagePart(reference),
         { type: "text", text: "IMAGE 2 — GENERATED photograph to evaluate:" },
@@ -67,15 +71,19 @@ export async function verifyGeneratedImage(
       parsed.error.issues,
     );
   }
-  return summariseReport(parsed.data);
+  return summariseReport(parsed.data, style);
 }
+
+/** Checks about the model that do not apply to product-only styles. */
+const MODEL_ONLY_CHECKS: readonly QualityCheckKey[] = ["correctBodyArea", "realisticAnatomy", "appropriateClothing"];
 
 /**
  * Status is derived deterministically from the individual checks — the model
  * does not get to declare an overall pass on its own.
  */
-export function summariseReport(report: QualityReport): VerificationResult {
-  const failedChecks = QUALITY_CHECK_KEYS.filter((key) => !report.checks[key].pass);
+export function summariseReport(report: QualityReport, style?: PhotographyStyle): VerificationResult {
+  const applicable = QUALITY_CHECK_KEYS.filter((key) => style?.withModel !== false || !MODEL_ONLY_CHECKS.includes(key));
+  const failedChecks = applicable.filter((key) => !report.checks[key].pass);
   return {
     status: failedChecks.length === 0 ? "passed" : "needs_review",
     report,

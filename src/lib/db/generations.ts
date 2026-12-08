@@ -31,7 +31,7 @@ export const generationRecorder: GenerationRecorder = {
     });
   },
 
-  async start({ userId, fileName, original }) {
+  async start({ userId, fileName, original, style }) {
     await ensureIndexes();
     const now = new Date();
     const { insertedId } = await generations().insertOne({
@@ -40,7 +40,7 @@ export const generationRecorder: GenerationRecorder = {
       status: "processing",
       jewelleryType: null,
       models: { vision: null, image: null },
-      input: { fileName, mimeType: original.mimeType, bytes: original.bytes },
+      input: { fileName, mimeType: original.mimeType, bytes: original.bytes, style },
       originalImageKey: original.key,
       generatedImageKey: null,
       output: null,

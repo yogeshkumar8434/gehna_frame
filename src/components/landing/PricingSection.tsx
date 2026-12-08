@@ -1,10 +1,11 @@
-import { plans } from "@/content/landing";
-import { site } from "@/content/site";
+import { loadBillingConfig } from "@/lib/billing/config";
 import { PlanCard } from "./PlanCard";
 import { Container, Reveal, SectionHeading } from "./primitives";
 
 export function PricingSection() {
-  const anyPriced = plans.some((p) => p.priceInr != null);
+  // Read at build/render time on the server from BILLING_* env variables.
+  const { plans, topUp, signupCredits } = loadBillingConfig();
+  const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
   return (
     <section
@@ -23,11 +24,7 @@ export function PricingSection() {
               Beautiful jewellery photography, <em className="text-champagne-deep">made accessible.</em>
             </>
           }
-          description={
-            anyPriced
-              ? "Simple plans based on image credits."
-              : "Plans will be based on image credits. Final prices and credit allowances will be published here before paid plans launch — until then, you can start creating today."
-          }
+          description={`One credit = one photo. Start with ${signupCredits} free credits, then pick a monthly plan.`}
         />
 
         <Reveal
@@ -36,9 +33,13 @@ export function PricingSection() {
           className="mx-auto mt-16 grid max-w-xl gap-6 sm:mt-20 lg:max-w-6xl lg:grid-cols-3 lg:items-stretch lg:gap-0 lg:[&>*+*]:-ml-px"
         >
           {plans.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} ctaHref={site.links.create} />
+            <PlanCard key={plan.id} plan={plan} ctaHref={`/billing?plan=${plan.id}`} />
           ))}
         </Reveal>
+
+        <p className="mx-auto mt-14 max-w-xl text-center text-sm text-ink-muted">
+          Need a few more? Top up anytime: {topUp.credits} credits for {inr.format(topUp.priceInr)}. Unused credits never expire.
+        </p>
       </Container>
     </section>
   );

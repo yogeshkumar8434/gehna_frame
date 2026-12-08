@@ -1,7 +1,10 @@
 /**
  * Run the full GehnaFrame jewellery photography agent from the command line.
  *
- *   npm run test:agent -- ./test-images/necklace.jpg [--out ./output]
+ *   npm run test:agent -- ./test-images/necklace.jpg [--style royal_rajasthan] [--out ./output]
+ *
+ * Styles: modern_elegant (default), royal_rajasthan, bridal_heritage,
+ * cinematic_luxury, quiet_luxury, signature_studio (no model).
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +12,7 @@ import { loadAgentConfig, validateUpload } from "../src/lib/agent/config";
 import { AgentError, toAgentError } from "../src/lib/agent/errors";
 import { runJewelleryAgent } from "../src/lib/agent/jewellery-agent";
 import { DEFAULT_OUTPUT_DIR, saveRunArtifacts } from "../src/lib/agent/report";
+import { DEFAULT_STYLE_ID, isStyleId, STYLE_IDS, type StyleId } from "../src/lib/agent/photography-styles";
 
 function parseArgs(argv: string[]) {
   const args = [...argv];
@@ -18,13 +22,24 @@ function parseArgs(argv: string[]) {
     outputDir = path.resolve(args[outIndex + 1] ?? DEFAULT_OUTPUT_DIR);
     args.splice(outIndex, 2);
   }
-  return { imagePath: args[0], outputDir };
+  let style: StyleId = DEFAULT_STYLE_ID;
+  const styleIndex = args.indexOf("--style");
+  if (styleIndex !== -1) {
+    const value = args[styleIndex + 1];
+    if (!isStyleId(value)) {
+      console.error(`Unknown style "${value ?? ""}". Choose one of: ${STYLE_IDS.join(", ")}`);
+      process.exit(2);
+    }
+    style = value;
+    args.splice(styleIndex, 2);
+  }
+  return { imagePath: args[0], outputDir, style };
 }
 
 async function main() {
-  const { imagePath, outputDir } = parseArgs(process.argv.slice(2));
+  const { imagePath, outputDir, style } = parseArgs(process.argv.slice(2));
   if (!imagePath) {
-    console.error("Usage: npm run test:agent -- <path-to-jewellery-image> [--out <dir>]");
+    console.error(`Usage: npm run test:agent -- <path-to-jewellery-image> [--style <${STYLE_IDS.join("|")}>] [--out <dir>]`);
     process.exit(2);
   }
 
@@ -39,9 +54,10 @@ async function main() {
     fallbacks.length ? `${primary} (fallbacks: ${fallbacks.join(", ")})` : primary;
   console.log(`  vision model: ${withFallbacks(config.visionModel, config.visionFallbackModels)}`);
   console.log(`  image model:  ${withFallbacks(config.imageModel, config.imageFallbackModels)}`);
+  console.log(`  style:        ${style}`);
   console.log(`Running analyse → plan → generate → verify …`);
 
-  const result = await runJewelleryAgent({ data, mimeType }, { config });
+  const result = await runJewelleryAgent({ data, mimeType }, { config, style });
   const { imagePath: savedImage, reportPath } = await saveRunArtifacts(result, {
     source: absolute,
     outputDir,
@@ -65,10 +81,13 @@ async function main() {
   console.log(`Report: ${reportPath}`);
 }
 
-main().catch((error: unknown) => {
-  const agentError = error instanceof AgentError ? error : toAgentError(error, "generation_failed", "Agent run");
-  console.error(`\n${agentError.httpStatus === 422 ? "REJECTED" : "ERROR"} [${agentError.code}]: ${agentError.message}`);
-  const analysis = (agentError.details as { analysis?: unknown } | undefined)?.analysis;
-  if (analysis) console.error(JSON.stringify(analysis, null, 2));
-  process.exit(1);
-});
+main()
+  // Outputs are saved; don't wait for idle network connections to close.
+  .then(() => process.exit(0))
+  .catch((error: unknown) => {
+    const agentError = error instanceof AgentError ? error : toAgentError(error, "generation_failed", "Agent run");
+    console.error(`\n${agentError.httpStatus === 422 ? "REJECTED" : "ERROR"} [${agentError.code}]: ${agentError.message}`);
+    const analysis = (agentError.details as { analysis?: unknown } | undefined)?.analysis;
+    if (analysis) console.error(JSON.stringify(analysis, null, 2));
+    process.exit(1);
+  });
