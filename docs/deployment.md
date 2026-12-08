@@ -6,12 +6,23 @@ pushed to **GHCR**; the Lightsail host only pulls and runs them, so `next build`
 never consumes server memory.
 
 ```
-git push main ──► GitHub Actions: lint · typecheck · test · docker build ──► ghcr.io/<owner>/<repo>:sha-<git sha>
-                                                                                     │  (immutable)
-Coolify (Lightsail) ◄── you pick a tag ──────────────────────────────────────────────┘
+git push main ─► CI (GitHub runner): lint · typecheck · tests · docker build · smoke test · config check
+                                   │ all green
+                                   ▼
+                  ghcr.io/yogeshkumar8434/gehna_frame:sha-<40-char git sha>   (immutable, private)
+                                   │
+   you run "Deploy" (manual, approval) or change the tag in Coolify
+                                   ▼
+                  Coolify on Lightsail: docker pull + run   (no npm, no build)
 ```
 
-Nothing here deploys automatically. You choose which image tag Coolify runs.
+Nothing deploys automatically. You choose which image tag Coolify runs.
+
+> **Why the first Coolify deploy failed:** the application was created from the
+> Git repository, so Coolify built it *on the server* with the **Railpack** build
+> pack (`npm install` → out of memory on 2 GB). Changing the build pack is not
+> enough — create the app as a **Docker Image** resource (§4). That resource type
+> only pulls a finished image; it never runs `npm` or `docker build` on the host.
 
 ---
 
@@ -23,7 +34,8 @@ Nothing here deploys automatically. You choose which image tag Coolify runs.
 | `.dockerignore` | Keeps `.env*`, `.git`, `node_modules`, `.next`, `output/`, docs and scripts out of the build context. |
 | `next.config.ts` | `output: "standalone"`, `deploymentId` (= git SHA, version-skew protection during container swaps), `X-Accel-Buffering: no` on `/api/generate` (streamed progress). |
 | `src/app/api/health/route.ts` | `GET`/`HEAD /api/health` → `{"status":"ok","release":"<git sha>","uptimeSeconds":n}`. No database or external calls, so a provider outage never restarts a healthy container. |
-| `.github/workflows/ci.yml` | CI + image build/push + container smoke test. |
+| `.github/workflows/ci.yml` | Checks → image build → smoke test → build-time config check → push to GHCR (push only on `main`/`v*` tags, only if everything passed). |
+| `.github/workflows/deploy.yml` | **Manual** deploy/rollback: you enter a commit SHA; it checks CI passed and the image exists, waits for approval, points Coolify at `sha-<SHA>`, triggers the deploy and waits until `/api/health` reports that SHA. |
 
 ### Secrets are never in the image
 
@@ -83,70 +95,136 @@ These are inlined or prerendered by `next build`, so they are baked into the ima
 
 ## 3. CI and immutable releases
 
-`.github/workflows/ci.yml`:
+`.github/workflows/ci.yml` (GitHub-hosted `ubuntu-latest`; nothing runs on Lightsail):
 
-| Trigger | Runs | Pushes |
-| --- | --- | --- |
-| Pull request | `npm ci` → `next typegen` → lint → typecheck → tests → `npm audit` (report) → Docker build → container smoke test | nothing |
-| Push to `main` | same | `ghcr.io/<owner>/<repo>:sha-<40-char git sha>` |
-| Tag `v1.2.3` | same | `:sha-<sha>` **and** `:v1.2.3` |
+| Step | What it proves |
+| --- | --- |
+| `npm ci` → `next typegen` → lint → typecheck → tests | Code quality. Tests use fakes only — no secrets needed in CI. |
+| `npm audit` (report only) | Known vulnerable dependencies are surfaced as warnings. |
+| Build image (`linux/amd64`, loaded locally, **not pushed**) | The Dockerfile builds with no secrets. |
+| Smoke test | Container starts with **no app env**, `/api/health` returns `ok` with this commit's SHA, `/` renders, runs as user `nextjs`, no secret variable / `.env` file / build placeholder inside the image. |
+| Verify build-time public configuration | The prerendered page uses the expected `NEXT_PUBLIC_SITE_URL`; the `NEXT_PUBLIC_*`/`BILLING_*` values baked into the image are printed in the run summary, with a warning if any price is still a code default. |
+| Push to GHCR | **Only on push to `main` or a `v*.*.*` tag, and only after every step above passed.** Tags: `sha-<full sha>` (+ `v1.2.3` for release tags). No `latest`. SBOM + provenance attached. |
 
-- No `latest` tag is produced, on purpose: Coolify always runs an explicit, immutable tag.
-- The smoke test starts the built image **with no application env**, waits for `/api/health`, checks the release id, loads `/`, verifies the container runs as `nextjs`, and fails if a secret variable or the build placeholder is in the image.
-- Images carry SBOM + provenance attestations (pushed builds).
-- Build cache: GitHub Actions cache (`type=gha`), so rebuilds are fast.
+**Least-privilege publishing:** the workflow default is `contents: read`; only the
+image job gets `packages: write`, and it authenticates with the run's short-lived
+`GITHUB_TOKEN` (no personal token stored in GitHub). The deploy workflow only has
+`packages: read`.
 
 **One-time GitHub setup**
-1. Settings → Actions → General → Workflow permissions: allow read/write for `GITHUB_TOKEN` *or* rely on the job-level `packages: write` (already declared).
-2. Settings → Secrets and variables → Actions → **Variables**: add `NEXT_PUBLIC_SITE_URL` and the `BILLING_*` values.
-3. After the first push, open the package (GitHub → Packages → `<repo>`), keep it **private**, and under *Manage Actions access* make sure this repository has write access.
-4. Don't add a GHCR retention/cleanup policy that deletes recent `sha-*` versions — they are your rollback points.
+1. Settings → Secrets and variables → Actions → **Variables** (not secrets): `NEXT_PUBLIC_SITE_URL=https://gehnaframe.in` and the `BILLING_*` values from §2b.
+2. After the first successful push: your profile → **Packages** → `gehna_frame` → Package settings → keep visibility **Private**; under *Manage Actions access* confirm `gehna_frame` has **Write** (it does automatically for the repo that first pushed).
+3. Do not add a cleanup policy that deletes recent `sha-*` versions — they are your rollback points.
+4. Settings → **Environments** → New environment `production` → **Required reviewers**: you. Add the Coolify secrets there (§4, step 7).
 
-**Cutting a release**
-```bash
-git tag v1.0.0 && git push origin v1.0.0     # optional human-friendly tag
-```
-Find the exact tag in the workflow run summary or GitHub → Packages.
+Optional human-friendly release tag: `git tag v1.0.0 && git push origin v1.0.0`.
 
 ---
 
-## 4. Deploying the prebuilt image with Coolify
+## 4. Coolify setup (exact steps)
 
-> Do this from the Coolify dashboard. Nothing in this repository talks to Coolify.
+> All of this is done by you in the Coolify dashboard / on the server. Nothing in this
+> repository changes live infrastructure on its own.
 
-**Server preparation (Lightsail, 2 GB)**
-- Coolify's own services use a large share of 2 GB. Add swap (2 GB) before installing, and keep the app container limited (below).
-- Attach a **static IP** (needed for the MongoDB Atlas IP access list).
-- Lightsail firewall: SSH from your IP only; 80/443 open (restrict to Cloudflare IP ranges once DNS is proxied).
-- Registry access for a private GHCR package: on the server, log Docker in once with a GitHub token that has only `read:packages`:
-  `echo <token> | docker login ghcr.io -u <github-user> --password-stdin`
+### 4.0 Remove the Railpack application
+Open the failed application → **Settings/Danger zone → Delete** (or just stop it).
+Keep a copy of any environment variables you already entered. It must not be
+redeployed: every deploy would run `npm install` on the server again.
 
-**Create the application**
-1. Project → New resource → **Docker Image** (existing image).
-2. Image: `ghcr.io/<owner>/<repo>`, tag: `sha-<git sha>` from CI (never `latest`).
-3. Ports exposed: `3000`. Domain: `https://gehnaframe.in`.
-4. Environment variables: add every runtime variable from §2a as **runtime** variables (not build variables); mark secrets as secret. Leave `BILLING_*` and `NEXT_PUBLIC_SITE_URL` unset (they come from the image).
-5. Health check: path `/api/health`, port `3000`, expected `200`. (The image also has a Docker `HEALTHCHECK`.)
-6. Resource limits: memory ≈ `900m` (and keep `NODE_OPTIONS=--max-old-space-size=640`, the image default). Raise both together on a bigger host.
-7. Give the container a generous stop/grace period if your Coolify version offers it: a photo can take a few minutes and Next.js finishes in-flight requests on `SIGTERM`.
-8. Deploy, then check: `curl -s https://gehnaframe.in/api/health` → `"release"` equals the SHA you chose.
+### 4.1 Prepare the 2 GB server (once, over SSH)
+```bash
+# 2 GB swap so Coolify + the app survive memory spikes
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+sudo sysctl vm.swappiness=10 && echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+# reclaim space from the failed builds
+docker builder prune -af
+```
+Also: attach a Lightsail **static IP** (for the Atlas IP access list); Lightsail firewall → SSH only from your IP, 80/443 open.
 
-**Cloudflare notes**
-- SSL mode Full (strict). Bypass cache for `/api/*`.
-- Add a WAF skip rule for `/api/billing/webhook` so Razorpay's webhook isn't challenged.
-- Cloudflare closes proxied connections that send nothing for ~100 s; long generation steps can hit that (see "Known issues").
+### 4.2 Let Coolify pull the private GHCR image
+1. GitHub → Settings → Developer settings → **Personal access tokens (classic)** → new token, scope **`read:packages` only**, sensible expiry. (Fine-grained tokens can't read GHCR packages yet.)
+2. Coolify → **Registries** (sidebar, or Servers → *your server* → Registries) → add:
+   - Registry: `ghcr.io`
+   - Username: `yogeshkumar8434`
+   - Password: the `read:packages` token
+   Coolify runs `docker login` for the server user it uses for Docker.
+   *Alternative:* SSH in as that same user (normally `root`) and run
+   `echo <token> | docker login ghcr.io -u yogeshkumar8434 --password-stdin`.
+3. Check it: on the server, `docker pull ghcr.io/yogeshkumar8434/gehna_frame:sha-<sha>` must succeed.
+   Docker stores this credential encoded (not encrypted) in `~/.docker/config.json` — that's why the token is read-only.
+
+### 4.3 Create the application as a **Docker Image**
+Project → *production* environment → **+ New** → **Docker Image** (not "Public/Private Repository", not "Dockerfile"):
+| Field | Value |
+| --- | --- |
+| Image Name | `ghcr.io/yogeshkumar8434/gehna_frame` |
+| Tag | `sha-<40-char SHA>` from the latest green CI run (Actions → CI → *Image pushed* summary). Never empty (empty = `latest`, which doesn't exist). |
+| Ports Exposes | `3000` |
+| Domains | `https://gehnaframe.in` (add `https://www.gehnaframe.in` if used) |
+
+### 4.4 Health check & resources
+- **Health check**: enabled, path `/api/health`, port `3000`, method GET, expected `200`, interval 30 s, start period 30 s. With a passing health check Coolify starts the new container and only then switches traffic, so a broken image doesn't take the old one down.
+- **Resource limits**: memory `900m` (keep `NODE_OPTIONS=--max-old-space-size=640`, the image default; raise both together on a bigger host). CPU: leave unlimited.
+- If your Coolify version has *Custom Docker Options*, `--stop-timeout 120` gives in-flight generations time to finish when a container is replaced.
+
+### 4.5 Runtime environment variables
+Application → **Environment Variables**. Add every variable from §2a. For each one:
+- leave **"Build Variable" unchecked** (there is no build here; they are only injected when the container starts),
+- **lock/mark as secret** everything that is a key, password or URI with credentials.
+
+Do **not** add `BILLING_*`, `NEXT_PUBLIC_SITE_URL`, `DEPLOYMENT_VERSION`, `HOSTNAME`, `PORT` or `NODE_ENV` — they come from the image (§2b/§2c).
+
+Use **"Developer view"** to paste many at once, e.g. (values are placeholders):
+```
+MONGODB_URI=<atlas srv uri>
+MONGODB_DB=gehnaframe
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+BETTER_AUTH_URL=https://gehnaframe.in
+GEMINI_API_KEY=<key>
+GEMINI_IMAGE_SIZE=1K
+AWS_REGION=ap-southeast-2
+AWS_S3_BUCKET=<bucket>
+AWS_ACCESS_KEY_ID=<iam user key id>
+AWS_SECRET_ACCESS_KEY=<iam user secret>
+RESEND_API_KEY=<key>
+EMAIL_FROM=GehnaFrame <noreply@gehnaframe.in>
+RAZORPAY_KEY_ID=<key id>
+RAZORPAY_KEY_SECRET=<secret>
+RAZORPAY_WEBHOOK_SECRET=<secret>
+ADMIN_EMAILS=<your admin email>
+GOOGLE_CLIENT_ID=<optional>
+GOOGLE_CLIENT_SECRET=<optional>
+```
+
+### 4.6 First deploy (manual)
+Click **Deploy**. Logs should show only *pulling image* → *starting container* → *healthy* — **no `npm`, no Railpack, no build**. Then:
+```bash
+curl -s https://gehnaframe.in/api/health
+# {"status":"ok","release":"<the SHA you chose>","uptimeSeconds":…}
+```
+Then sign up, generate one image, and open `/billing` to confirm Mongo, S3, Gemini, Resend and Razorpay all work with the runtime env.
+
+### 4.7 Optional: deploy from GitHub with approval
+Once 4.6 works manually you can use **Actions → Deploy → Run workflow** (enter a SHA):
+1. Coolify → Settings → Advanced → **API access: Enabled**.
+2. Coolify → **Keys & Tokens → API tokens** → new token, permissions **write + deploy**, scoped to this application only if your version allows.
+3. GitHub → Settings → Environments → `production` → secrets `COOLIFY_URL` (e.g. `https://coolify.example.com`, must be reachable from GitHub), `COOLIFY_API_TOKEN`, `COOLIFY_APP_UUID` (from the app's URL / Coolify API).
+The workflow checks CI passed for that SHA and the image exists, waits for your approval, sets the app's image tag to `sha-<SHA>`, triggers the deploy, and waits until `/api/health` reports the new SHA. Coolify's own "auto deploy" / webhooks stay **off**.
 
 ---
 
 ## 5. Rollback
 
-Every deploy is an immutable `sha-…` tag, so rolling back is choosing an older tag:
+Every release is an immutable `sha-…` tag that stays in GHCR, so rollback = run an older tag:
 
-1. Find the previous good tag (GitHub → Packages → versions, or an earlier CI run summary).
-2. Coolify → the application → change the image **tag** to that `sha-…` → **Redeploy**.
-3. Verify `/api/health` reports the old SHA.
+- **Dashboard:** application → General → change **Tag** to the previous `sha-…` → **Deploy**.
+- **GitHub:** Actions → Deploy → Run workflow with the previous SHA.
+- Check `curl -s https://gehnaframe.in/api/health` shows the old SHA.
 
-Coolify can also keep recently-used images on the host for its built-in rollback list; GHCR remains the durable source of every release. Database changes in this codebase are additive (new collections/fields only), so rolling the app back does not require a database rollback.
+Find previous SHAs in Actions → CI run summaries (or GitHub → Packages → `gehna_frame` → versions). Keep a short note of the last known-good SHA after every successful deploy.
+Database changes in this codebase are additive (new collections/fields only), so rolling the app back does not need a database rollback.
 
 ---
 

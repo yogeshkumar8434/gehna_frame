@@ -1,7 +1,8 @@
 # CI + immutable release images for GehnaFrame.
 #
-#   pull_request → lint, typecheck, tests, Docker build (not pushed)
-#   push to main → same, then push ghcr.io/<owner>/<repo>:sha-<full git sha>
+#   pull_request → lint, typecheck, tests, Docker build + smoke test (not pushed)
+#   push to main → same, then (only if all passed) push
+#                  ghcr.io/<owner>/<repo>:sha-<full git sha>
 #   tag v*.*.*   → same, plus :v1.2.3 tag
 #
 # Images are built here on GitHub-hosted runners, never on the Lightsail host.
@@ -89,22 +90,20 @@ jobs:
             type=sha,format=long
             type=semver,pattern=v{{version}}
 
-      - name: Build (and push on main / tags)
-        id: build
+      # 1) Build for linux/amd64 (the Lightsail CPU) and load into the runner's
+      #    Docker so it can be tested. Nothing is published yet.
+      - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
-          # PRs load the image locally for the smoke test instead of pushing.
-          load: ${{ github.event_name == 'pull_request' }}
+          load: true
+          push: false
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          # Attestations need a registry push (the local "docker" exporter can't hold them).
-          provenance: ${{ github.event_name != 'pull_request' }}
-          sbom: ${{ github.event_name != 'pull_request' }}
           build-args: |
             DEPLOYMENT_VERSION=${{ github.sha }}
             NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
@@ -120,8 +119,8 @@ jobs:
             BILLING_CREDITS_PER_IMAGE=${{ vars.BILLING_CREDITS_PER_IMAGE }}
             BILLING_LOW_CREDIT_THRESHOLD=${{ vars.BILLING_LOW_CREDIT_THRESHOLD }}
 
-      # Start the image with NO application env: the server must boot, answer
-      # /api/health and render the landing page, and contain no secrets.
+      # 2) Start the image with NO application env: it must boot, answer
+      #    /api/health and render the landing page, and contain no secrets.
       - name: Smoke-test the image
         env:
           IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
@@ -131,22 +130,76 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/api/health -o health.json; then break; fi
             sleep 1
           done
-          cat health.json
+          cat health.json; echo
           grep -q '"status":"ok"' health.json
           grep -q '"release":"${{ github.sha }}"' health.json
-          curl -fsS -o /dev/null -w "landing %{http_code}\n" http://127.0.0.1:3000/
+          curl -fsS -o landing.html -w "landing %{http_code}\n" http://127.0.0.1:3000/
           test "$(docker inspect -f '{{.Config.User}}' smoke)" = "nextjs"
           if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' smoke \
-               | grep -E '^(MONGODB_URI|BETTER_AUTH_SECRET|GEMINI_API_KEY|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|RESEND_API_KEY|AWS_SECRET_ACCESS_KEY|GOOGLE_CLIENT_SECRET)='; then
-            echo "::error::A secret is baked into the image environment"; exit 1
+               | grep -E '^(MONGODB_URI|BETTER_AUTH_SECRET|BETTER_AUTH_URL|GEMINI_API_KEY|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|RESEND_API_KEY|GOOGLE_CLIENT_SECRET)='; then
+            echo "::error::A runtime secret is baked into the image environment"; exit 1
           fi
           if docker run --rm --entrypoint sh "$IMAGE" -c "find /app -type f \\( -name '*.js' -o -name '*.json' -o -name '*.html' -o -name '*.rsc' \\) -not -path '*/node_modules/*' | xargs grep -l 'build-placeholder' 2>/dev/null" | grep -q .; then
             echo "::error::Build-time placeholder found in the runtime image"; exit 1
+          fi
+          if docker run --rm --entrypoint sh "$IMAGE" -c "find /app -maxdepth 3 -name '.env*' | grep -q ."; then
+            echo "::error::An .env file was copied into the image"; exit 1
+          fi
+
+      # 3) Build-time public values (NEXT_PUBLIC_*, BILLING_*) are frozen into
+      #    the image, so check them on their own: the prerendered page must use
+      #    the expected site URL, and the image env must carry the same values.
+      - name: Verify build-time public configuration
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          EXPECTED_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+        run: |
+          grep -q "$EXPECTED_SITE_URL" landing.html \
+            || { echo "::error::Landing page does not reference NEXT_PUBLIC_SITE_URL=$EXPECTED_SITE_URL"; exit 1; }
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" \
+            | grep -E '^(NEXT_PUBLIC_[A-Z_]+|BILLING_[A-Z_]+|DEPLOYMENT_VERSION)=' | sort > public-env.txt
+          {
+            echo "### Build-time public configuration"
+            echo '```'; cat public-env.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          unset_vars=$(grep -E '^BILLING_[A-Z_]+=$' public-env.txt | cut -d= -f1 | tr '\n' ' ')
+          if [ -n "$unset_vars" ]; then
+            echo "::warning::Using code-default (placeholder) prices for: $unset_vars— set repository Variables before launch"
           fi
 
       - name: Container logs
         if: always()
         run: docker logs smoke 2>&1 | tail -50 || true
+
+      # 4) Publish only after every check above passed (main and v* tags only).
+      #    Layers come from the cache, so this re-uses the tested build.
+      - name: Push image to GHCR
+        id: build
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: true
+          sbom: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          build-args: |
+            DEPLOYMENT_VERSION=${{ github.sha }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+            BILLING_STARTER_PRICE_INR=${{ vars.BILLING_STARTER_PRICE_INR }}
+            BILLING_STARTER_CREDITS=${{ vars.BILLING_STARTER_CREDITS }}
+            BILLING_GROWTH_PRICE_INR=${{ vars.BILLING_GROWTH_PRICE_INR }}
+            BILLING_GROWTH_CREDITS=${{ vars.BILLING_GROWTH_CREDITS }}
+            BILLING_STUDIO_PRICE_INR=${{ vars.BILLING_STUDIO_PRICE_INR }}
+            BILLING_STUDIO_CREDITS=${{ vars.BILLING_STUDIO_CREDITS }}
+            BILLING_TOPUP_PRICE_INR=${{ vars.BILLING_TOPUP_PRICE_INR }}
+            BILLING_TOPUP_CREDITS=${{ vars.BILLING_TOPUP_CREDITS }}
+            BILLING_SIGNUP_CREDITS=${{ vars.BILLING_SIGNUP_CREDITS }}
+            BILLING_CREDITS_PER_IMAGE=${{ vars.BILLING_CREDITS_PER_IMAGE }}
+            BILLING_LOW_CREDIT_THRESHOLD=${{ vars.BILLING_LOW_CREDIT_THRESHOLD }}
 
       - name: Release summary
         if: github.event_name != 'pull_request'
