@@ -15,7 +15,7 @@ function remindLowCredits(userId: string, balance: number) {
       if (!(await claimLowCreditReminder(userId))) return;
       const user = await users().findOne({ _id: new ObjectId(userId) }, { projection: { email: 1 } });
       if (!user?.email) return;
-      const base = serverEnv().BETTER_AUTH_URL ?? "http://localhost:3000";
+      const base = serverEnv().BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
       await sendEmail(
         actionEmail({
           to: user.email,
@@ -24,7 +24,9 @@ function remindLowCredits(userId: string, balance: number) {
             balance === 0
               ? "You've used all your image credits. Add credits to keep creating photoshoots."
               : `You have ${balance} image credit${balance === 1 ? "" : "s"} left. Top up now so your next photoshoot isn't interrupted.`,
-          action: "Add credits",
+          preheader: "Top up to keep your photoshoots going.",
+          heading: balance === 0 ? "You're out of credits" : "Your credits are running low",
+          action: "Add Credits",
           url: new URL("/billing", base).toString(),
           outro: "You're receiving this because your GehnaFrame credit balance is low.",
         }),

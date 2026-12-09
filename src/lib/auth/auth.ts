@@ -11,9 +11,9 @@ import { actionEmail, sendEmail } from "./email";
 
 const env = serverEnv();
 
-if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && (!env.RESEND_API_KEY || !env.EMAIL_FROM)) {
-  // Sign-up verification and password-reset emails cannot be delivered without these.
-  console.error("[auth] RESEND_API_KEY and EMAIL_FROM are not set: verification and password-reset emails will fail.");
+if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && !env.RESEND_API_KEY) {
+  // Sign-up verification and password-reset emails cannot be delivered without it.
+  console.error("[auth] RESEND_API_KEY is not set: verification and password-reset emails will fail.");
 }
 
 /**
@@ -31,7 +31,9 @@ function sendLater(email: Parameters<typeof sendEmail>[0]) {
 
 export const auth = betterAuth({
   appName: "GehnaFrame",
-  baseURL: env.BETTER_AUTH_URL,
+  // Links in emails are built from this. NEXT_PUBLIC_SITE_URL is baked in at build
+  // time, so links still point at https://gehnaframe.in if BETTER_AUTH_URL is unset.
+  baseURL: env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, ""),
   secret: env.BETTER_AUTH_SECRET,
   // Passing the client enables transactions (Atlas clusters are replica sets).
   // The adapter creates the indexes Better Auth needs on its own collections.
@@ -49,8 +51,11 @@ export const auth = betterAuth({
         actionEmail({
           to: user.email,
           subject: "Reset your GehnaFrame password",
-          intro: "We received a request to reset the password for your GehnaFrame account.",
-          action: "Choose a new password",
+          preheader: "Use this link within 1 hour to choose a new password.",
+          heading: "Reset your password",
+          name: user.name,
+          intro: "We received a request to reset the password for your GehnaFrame account. Choose a new one with the button below.",
+          action: "Reset Password",
           url,
           outro: "This link expires in 1 hour. If you didn't ask for a reset, you can ignore this email — your password won't change.",
         }),
@@ -68,9 +73,12 @@ export const auth = betterAuth({
       sendLater(
         actionEmail({
           to: user.email,
-          subject: "Verify your email for GehnaFrame",
-          intro: "Confirm this email address to finish creating your GehnaFrame account.",
-          action: "Verify email",
+          subject: "Verify your email address for GehnaFrame",
+          preheader: "One click to confirm your email and start creating jewellery photoshoots.",
+          heading: "Confirm your email",
+          name: user.name,
+          intro: "Welcome to GehnaFrame. Please confirm this is your email address to activate your account and start turning phone photos into studio-quality jewellery photographs.",
+          action: "Verify Email Address",
           url,
           outro: "This link expires in 1 hour. If you didn't create an account, you can ignore this email.",
         }),

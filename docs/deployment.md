@@ -66,7 +66,8 @@ Nothing deploys automatically. You choose which image tag Coolify runs.
 | `GEMINI_API_KEY` | **required** | `src/lib/agent/config.ts`, `src/lib/agent/errors.ts` | Generation returns a config error without it. |
 | `AWS_REGION`, `AWS_S3_BUCKET` | **required** | `src/lib/env.ts` → `src/lib/storage/s3.ts` | e.g. `ap-southeast-2`. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | **required on Lightsail** | AWS SDK default credential chain (not app code) | Lightsail has no instance IAM roles. Use a dedicated IAM user (policy in §6). Do **not** set `AWS_PROFILE` in production. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | **required in production** | `src/lib/auth/email.ts` | Without them, sign-up verification and password-reset emails throw in production. |
+| `RESEND_API_KEY` | **required in production** | `src/lib/auth/email.ts` | Without it, sign-up verification, password-reset and contact emails fail in production (logged at startup). |
+| `EMAIL_FROM` | recommended | `src/lib/auth/email.ts` | `GehnaFrame <hello@gehnaframe.in>` (also the default). The domain must be verified in Resend — see *Transactional email* below. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | required for payments | `src/lib/env.ts` | Without them `/billing` shows "payments being set up". |
 | `RAZORPAY_WEBHOOK_SECRET` | required for payments | `src/lib/env.ts` | Webhook URL: `https://gehnaframe.in/api/billing/webhook`. |
 | `ADMIN_EMAILS` | required for `/admin` | `src/lib/env.ts` | Comma-separated verified emails. |
@@ -192,7 +193,7 @@ AWS_S3_BUCKET=<bucket>
 AWS_ACCESS_KEY_ID=<iam user key id>
 AWS_SECRET_ACCESS_KEY=<iam user secret>
 RESEND_API_KEY=<key>
-EMAIL_FROM=GehnaFrame <noreply@gehnaframe.in>
+EMAIL_FROM=GehnaFrame <hello@gehnaframe.in>
 RAZORPAY_KEY_ID=<key id>
 RAZORPAY_KEY_SECRET=<secret>
 RAZORPAY_WEBHOOK_SECRET=<secret>
@@ -273,3 +274,29 @@ From the production-readiness review; none block building the image, but fix bef
 4. **Client IP behind Cloudflare** for auth rate limiting → configure Better Auth to use `cf-connecting-ip` and restrict the origin to Cloudflare.
 5. **Security headers** (HSTS, CSP, frame-ancestors, Referrer-Policy) are not set yet.
 6. **No global generation concurrency limit** (only 2 per user) — important on a 2 GB host.
+
+## Transactional email (Resend + existing Zoho Mail)
+
+Verification, password-reset, low-credit and contact emails are sent through Resend's API from
+`GehnaFrame <hello@gehnaframe.in>`. Zoho Mail keeps handling the hello@ mailbox (receiving and replies).
+
+Why Resend rather than Zoho SMTP: Zoho's free plan has no SMTP access and paid plans have low per-day
+send limits meant for people, not applications. Resend is built for app email and its bounce handling runs on a
+separate subdomain, so it does not touch Zoho's records.
+
+1. Resend → Domains → Add `gehnaframe.in` (pick the region closest to users, e.g. Tokyo `ap-northeast-1`).
+2. Add exactly the records Resend shows in Cloudflare DNS, all **DNS only** (grey cloud). They look like:
+
+   | Type | Name | Value | Purpose |
+   |---|---|---|---|
+   | TXT | `resend._domainkey` | `p=MIGf…` (from Resend) | DKIM signature |
+   | MX | `send` | `feedback-smtp.<region>.amazonses.com`, priority 10 | Bounce handling (Return-Path) |
+   | TXT | `send` | `v=spf1 include:amazonses.com ~all` | SPF for the `send` subdomain |
+
+3. **Do not change** the existing root records: `MX @ mx.zoho.in / mx2 / mx3`, `TXT @ v=spf1 include:zoho.in ~all`,
+   `TXT zmail._domainkey`, and the Zoho verification TXT. Resend's SPF lives on `send.gehnaframe.in`, so there is no
+   second SPF record on the root domain (a domain must have only one `v=spf1` record).
+4. Recommended: add DMARC, which Gmail and Yahoo expect from senders: `TXT _dmarc` → `v=DMARC1; p=none; rua=mailto:hello@gehnaframe.in`.
+   Tighten to `p=quarantine` after a few weeks of clean reports.
+5. Wait for Resend to show the domain as **Verified**, create an API key with *Sending access* for this domain only,
+   and set `RESEND_API_KEY` in Coolify.

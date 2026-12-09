@@ -5,6 +5,7 @@ import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/client";
+import { ResendVerification } from "./ResendVerification";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PASSWORD_MIN, SubmitButton } from "./fields";
 import { GoogleButton } from "./GoogleButton";
@@ -42,8 +43,10 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
     return (
       <div className="flex flex-col gap-5">
         <FormMessage status="success" title="Check your inbox.">
-          If {sentTo} can be used for a new account, we&apos;ve sent a verification link to it. The link expires in 1 hour.
+          If {sentTo} can be used for a new account, we&apos;ve sent a verification link to it from hello@gehnaframe.in. The
+          link expires in 1 hour. Can&apos;t find it? Check your spam or promotions folder.
         </FormMessage>
+        <ResendVerification email={sentTo} />
         <p className="text-sm leading-relaxed text-ink-muted">
           Already verified?{" "}
           <NextLink href="/sign-in" className="font-medium text-obsidian underline-offset-4 hover:underline">
