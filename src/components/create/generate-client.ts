@@ -15,7 +15,9 @@ export type StreamEvent =
   | { type: "plan" }
   | { type: "image"; generationId: string; image: string; downloadUrl?: string; mimeType: string; credits?: { balance: number } }
   | { type: "complete"; status: QualityStatus; verification?: { summary?: string }; credits?: { balance: number } }
-  | { type: "error"; error?: string; credits?: { balance: number } };
+  | { type: "error"; error?: string; credits?: { balance: number } }
+  /** Keep-alive sent while the server works; nothing to do. */
+  | { type: "heartbeat" };
 
 /** Returns a friendly problem with the file, or null when it can be uploaded. */
 export function checkUpload(file: File): string | null {

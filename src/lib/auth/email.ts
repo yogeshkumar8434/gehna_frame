@@ -1,7 +1,7 @@
 import "server-only";
 import { serverEnv } from "@/lib/env";
 
-type Email = { to: string; subject: string; text: string; html: string };
+type Email = { to: string; subject: string; text: string; html: string; /** Where replies go (e.g. a contact-form sender). */ replyTo?: string };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
@@ -26,7 +26,14 @@ export async function sendEmail(email: Email): Promise<void> {
   const response = await fetch(RESEND_ENDPOINT, {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: EMAIL_FROM, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+    body: JSON.stringify({
+      from: EMAIL_FROM,
+      to: [email.to],
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
+      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
@@ -36,7 +43,7 @@ export async function sendEmail(email: Email): Promise<void> {
   }
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 

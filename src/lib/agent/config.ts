@@ -93,16 +93,19 @@ export function loadAgentConfig(): AgentConfig {
       // A stronger (slower) model as last resort, never a lite one, to protect quality.
       "gemini-3.1-pro-preview",
     ]),
-    imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image",
+    // The established, generally-available model first: newer models are often
+    // saturated right after launch. Newer models are fallbacks, never lite ones.
+    imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
     imageFallbackModels: listEnv("GEMINI_IMAGE_FALLBACK_MODELS", [
+      "gemini-3.1-flash-image",
       "gemini-nano-banana-2.1",
-      // Highest-quality image model; no lite models, to protect output quality.
-      "gemini-3-pro-image",
     ]),
     minConfidence: numberEnv("GEHNAFRAME_MIN_CONFIDENCE", 0.6),
     visionTimeoutMs: numberEnv("GEHNAFRAME_VISION_TIMEOUT_MS", 60_000),
     visionHedgeAfterMs: numberEnv("GEHNAFRAME_VISION_HEDGE_AFTER_MS", 12_000),
-    imageTimeoutMs: numberEnv("GEHNAFRAME_IMAGE_TIMEOUT_MS", 120_000),
+    // Per model attempt. A healthy model answers in ~5–20s; past this the next
+    // model in the chain is tried, all within the generation budget below.
+    imageTimeoutMs: numberEnv("GEHNAFRAME_IMAGE_TIMEOUT_MS", 50_000),
     imageSize: imageSizeEnv(),
     features: {
       qualityCheck: booleanEnv("GEHNAFRAME_FEATURE_QUALITY_CHECK", false),
@@ -111,7 +114,7 @@ export function loadAgentConfig(): AgentConfig {
     retryBudgetMs: {
       analysis: numberEnv("GEHNAFRAME_VISION_RETRY_BUDGET_MS", 60_000),
       planning: numberEnv("GEHNAFRAME_VISION_RETRY_BUDGET_MS", 60_000),
-      generation: numberEnv("GEHNAFRAME_IMAGE_RETRY_BUDGET_MS", 120_000),
+      generation: numberEnv("GEHNAFRAME_IMAGE_RETRY_BUDGET_MS", 150_000),
       // The image is already on screen by then, so don't hold the user long.
       verification: numberEnv("GEHNAFRAME_VERIFY_RETRY_BUDGET_MS", 30_000),
     },

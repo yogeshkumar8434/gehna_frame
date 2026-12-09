@@ -11,6 +11,7 @@ export type PlanCardData = {
   id: PlanId;
   name: string;
   audience: string;
+  idealFor: string;
   features: string[];
   priceInr: number;
   creditsPerMonth: number;
@@ -18,10 +19,17 @@ export type PlanCardData = {
 };
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const inrPaise = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
 
-/** One monthly pricing plan. */
-export function PlanCard({ plan, ctaHref }: { plan: PlanCardData; ctaHref: string }) {
+/** One monthly pricing plan. `savings` is the whole-percent saving per photo vs the entry plan. */
+export function PlanCard({ plan, ctaHref, savings }: { plan: PlanCardData; ctaHref: string; savings: number | null }) {
   const featured = plan.recommended;
+  const muted = featured ? "text-taupe" : "text-ink-muted";
 
   return (
     <Card
@@ -32,6 +40,12 @@ export function PlanCard({ plan, ctaHref }: { plan: PlanCardData; ctaHref: strin
           : "border border-obsidian/12 bg-ivory text-obsidian"
       }`}
     >
+      {featured ? (
+        <span className="absolute -top-3 left-8 bg-champagne px-3 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-obsidian uppercase sm:left-10 lg:top-3">
+          Most popular
+        </span>
+      ) : null}
+
       <Card.Header className="flex flex-col items-start gap-0 p-0">
         <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <Card.Title
@@ -40,29 +54,31 @@ export function PlanCard({ plan, ctaHref }: { plan: PlanCardData; ctaHref: strin
           >
             {plan.name}
           </Card.Title>
-          {featured ? (
-            <Chip
-              size="sm"
-              className="rounded-none border border-champagne/60 bg-transparent px-2.5 text-[0.625rem] font-semibold tracking-[0.18em] text-champagne uppercase"
-            >
-              Recommended
-            </Chip>
-          ) : null}
         </div>
-        <Card.Description className={`mt-4 min-h-12 text-[0.95rem] leading-relaxed ${featured ? "text-taupe" : "text-ink-muted"}`}>
-          {plan.audience}
-        </Card.Description>
+        <Card.Description className={`mt-4 min-h-12 text-[0.95rem] leading-relaxed ${muted}`}>{plan.audience}</Card.Description>
       </Card.Header>
 
       <Card.Content className="mt-8 flex flex-1 flex-col p-0">
         <div className={`border-y py-6 ${featured ? "border-ivory/15" : "border-obsidian/12"}`}>
           <p className="font-display text-[2.75rem] leading-none font-medium">
             {inr.format(plan.priceInr)}
-            <span className={`ml-2 font-sans text-sm ${featured ? "text-taupe" : "text-ink-muted"}`}>/ month</span>
+            <span className={`ml-2 font-sans text-sm ${muted}`}>/ month</span>
           </p>
-          <p className={`mt-3 text-sm ${featured ? "text-taupe" : "text-ink-muted"}`}>
-            {plan.creditsPerMonth.toLocaleString("en-IN")} photos every month
-            <span className="opacity-80"> · ≈ {inr.format(plan.priceInr / plan.creditsPerMonth)} per photo</span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[0.95rem] font-medium">{plan.creditsPerMonth.toLocaleString("en-IN")} photos every month</p>
+            {savings ? (
+              <Chip
+                size="sm"
+                className={`rounded-none border px-2.5 text-[0.625rem] font-semibold tracking-[0.16em] uppercase ${
+                  featured ? "border-champagne/60 bg-transparent text-champagne" : "border-champagne-deep/40 bg-transparent text-champagne-deep"
+                }`}
+              >
+                Save {savings}% per photo
+              </Chip>
+            ) : null}
+          </div>
+          <p className={`mt-1 text-sm ${muted}`}>
+            ≈ {inrPaise.format(plan.priceInr / plan.creditsPerMonth)} per photo · {plan.idealFor}
           </p>
         </div>
 
@@ -82,6 +98,8 @@ export function PlanCard({ plan, ctaHref }: { plan: PlanCardData; ctaHref: strin
         <NextLink
           href={ctaHref}
           aria-describedby={`plan-${plan.id}`}
+          data-umami-event="choose-plan"
+          data-umami-event-plan={plan.id}
           className={`${buttonVariants({ variant: "primary", size: "lg", fullWidth: true })} min-h-12 font-medium ${
             featured ? "cta-light" : "cta-outline-dark"
           }`}

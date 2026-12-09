@@ -263,6 +263,68 @@ describe("image model fallback", () => {
     assert.deepEqual(orderByHealth(["primary", "backup"], Date.now() + 10 * 60_000), ["primary", "backup"]);
   });
 
+  it("moves to the next model when a model times out, and cools it down", async () => {
+    const models: string[] = [];
+    const client: ImageGenerationClient = {
+      async generateContent(params) {
+        models.push(params.model);
+        if (params.model === "primary") throw Object.assign(new Error("Request timed out"), { name: "TimeoutError" });
+        return ok;
+      },
+    };
+    const { image } = await generateJewelleryImage({ ...base, model: "primary", fallbackModels: ["backup"] }, client);
+    assert.deepEqual(models, ["primary", "backup"]);
+    assert.equal(image.model, "backup");
+    assert.deepEqual(orderByHealth(["primary", "backup"]), ["backup", "primary"]);
+  });
+
+  it("tries the next model when a model returns no image (IMAGE_OTHER)", async () => {
+    const models: string[] = [];
+    const client: ImageGenerationClient = {
+      async generateContent(params) {
+        models.push(params.model);
+        if (params.model === "primary") {
+          return { candidates: [{ finishReason: "IMAGE_OTHER", content: { parts: [] } }] } as unknown as GenerateContentResponse;
+        }
+        return ok;
+      },
+    };
+    const { image } = await generateJewelleryImage({ ...base, model: "primary", fallbackModels: ["backup"] }, client);
+    assert.deepEqual(models, ["primary", "backup"]);
+    assert.equal(image.model, "backup");
+  });
+
+  it("stops at a safety block instead of trying other models", async () => {
+    const models: string[] = [];
+    const client: ImageGenerationClient = {
+      async generateContent(params) {
+        models.push(params.model);
+        return { candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }] } as unknown as GenerateContentResponse;
+      },
+    };
+    await assertAgentError(
+      generateJewelleryImage({ ...base, model: "primary", fallbackModels: ["backup"] }, client),
+      "generation_blocked",
+    );
+    assert.deepEqual(models, ["primary"]);
+  });
+
+  it("does not fall back after the user cancels", async () => {
+    const controller = new AbortController();
+    const models: string[] = [];
+    const client: ImageGenerationClient = {
+      async generateContent(params) {
+        models.push(params.model);
+        controller.abort();
+        throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+      },
+    };
+    await assert.rejects(
+      generateJewelleryImage({ ...base, model: "primary", fallbackModels: ["backup"], signal: controller.signal }, client),
+    );
+    assert.deepEqual(models, ["primary"]);
+  });
+
   it("moves to the next model when a model rejects the 2K setting", async () => {
     const models: string[] = [];
     const client: ImageGenerationClient = {

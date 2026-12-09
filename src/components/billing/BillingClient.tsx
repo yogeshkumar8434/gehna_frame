@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "@/lib/analytics";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "@heroui/styles";
@@ -92,6 +93,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
         ...outcome.response,
       });
       setShownBalance(updated);
+      trackEvent(next.kind === "topup" ? "purchase-topup" : "purchase-plan", next.kind === "topup" ? {} : { plan: next.planId });
       setNotice({
         tone: "success",
         text: next.kind === "topup" ? `Payment received — ${topUp.credits} credits added.` : "You're subscribed — your monthly credits have been added.",

@@ -33,7 +33,8 @@ export class AgentError extends Error {
   }
 }
 
-function isTimeout(error: unknown): boolean {
+/** The request ran out of time (our timeout or the SDK's), not a user cancel. */
+export function isTimeout(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
     error.name === "TimeoutError" ||

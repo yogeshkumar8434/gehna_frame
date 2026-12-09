@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "@/lib/analytics";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
@@ -179,6 +180,7 @@ export default function CreatePage() {
             break;
           case "image":
             gotImage = true;
+            trackEvent("photo-generated", { style: chosenStyle });
             updateBalance(event.credits?.balance);
             // Show the photo straight away; the quality check finishes in the background.
             setResult({

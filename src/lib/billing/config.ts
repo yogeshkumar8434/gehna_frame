@@ -15,6 +15,7 @@ export type BillingPlan = {
   id: PlanId;
   name: string;
   audience: string;
+  idealFor: string;
   features: string[];
   /** Monthly price in INR. */
   priceInr: number;
@@ -37,11 +38,14 @@ export type BillingConfig = {
   lowCreditThreshold: number;
 };
 
-/** Placeholder defaults — override with the env variables named below. */
+/**
+ * Launch defaults — override with the env variables named below.
+ * Per photo: Starter ≈ ₹20, Growth ≈ ₹16.7, Studio ≈ ₹15.4; top-up ≈ ₹24.9.
+ */
 const DEFAULT_PLANS: Record<PlanId, { priceInr: number; credits: number }> = {
-  starter: { priceInr: 999, credits: 40 },
-  growth: { priceInr: 2499, credits: 120 },
-  studio: { priceInr: 5999, credits: 320 },
+  starter: { priceInr: 499, credits: 25 },
+  growth: { priceInr: 1499, credits: 90 },
+  studio: { priceInr: 3999, credits: 260 },
 };
 
 type Env = Record<string, string | undefined>;
@@ -72,6 +76,7 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig {
       id,
       name: copy.name,
       audience: copy.audience,
+      idealFor: copy.idealFor,
       features: copy.features,
       // Razorpay's minimum charge is ₹1.
       priceInr: intEnv(env, `BILLING_${key}_PRICE_INR`, DEFAULT_PLANS[id].priceInr, 1),
@@ -83,13 +88,30 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig {
     currency: "INR",
     plans,
     topUp: {
-      priceInr: intEnv(env, "BILLING_TOPUP_PRICE_INR", 299, 1),
-      credits: intEnv(env, "BILLING_TOPUP_CREDITS", 10, 1),
+      priceInr: intEnv(env, "BILLING_TOPUP_PRICE_INR", 199, 1),
+      credits: intEnv(env, "BILLING_TOPUP_CREDITS", 8, 1),
     },
     signupCredits: intEnv(env, "BILLING_SIGNUP_CREDITS", 3),
     creditsPerImage: intEnv(env, "BILLING_CREDITS_PER_IMAGE", 1, 1),
     lowCreditThreshold: intEnv(env, "BILLING_LOW_CREDIT_THRESHOLD", 3),
   };
+}
+
+/** Price of one photo on a plan, in INR (unrounded). */
+export function pricePerPhoto(plan: Pick<BillingPlan, "priceInr" | "creditsPerMonth">): number {
+  return plan.priceInr / plan.creditsPerMonth;
+}
+
+/**
+ * Whole-percent saving per photo compared with `baseline` (normally the
+ * cheapest plan), or null when there is no real saving to advertise.
+ */
+export function savingsPercent(
+  plan: Pick<BillingPlan, "priceInr" | "creditsPerMonth">,
+  baseline: Pick<BillingPlan, "priceInr" | "creditsPerMonth">,
+): number | null {
+  const saving = Math.floor((1 - pricePerPhoto(plan) / pricePerPhoto(baseline)) * 100);
+  return saving >= 1 ? saving : null;
 }
 
 export function findPlan(config: BillingConfig, id: unknown): BillingPlan | undefined {

@@ -16,20 +16,20 @@ export function BeforeAfterComparison() {
                 From ordinary photos to <em className="text-champagne-deep">extraordinary</em> presentation.
               </>
             }
-            description="See how your jewellery can be presented in a beautiful professional photoshoot."
+            description="Five pieces photographed on shop counters and workbenches — and what GehnaFrame made of each one, in five different styles."
           />
           <Reveal delay={0.15} className="mt-10 hidden lg:block">
             <ol className="space-y-5 border-l border-obsidian/15 pl-6 text-[0.95rem] leading-relaxed text-ink-muted">
               <li>
                 <span className="font-medium text-obsidian">Before</span> — the photo that was uploaded: a
-                quick shot taken by hand.
+                quick phone shot, clutter and all.
               </li>
               <li>
                 <span className="font-medium text-obsidian">After</span> — the image GehnaFrame generated
-                from it: framed, lit and styled around the piece.
+                from it, unretouched: framed, lit and styled around the piece.
               </li>
             </ol>
-            <CtaLink href={site.links.create} className="mt-10">
+            <CtaLink href={site.links.create} className="mt-10" data-umami-event="cta-create" data-umami-event-location="comparison">
               Try it with your jewellery
             </CtaLink>
           </Reveal>
@@ -41,7 +41,7 @@ export function BeforeAfterComparison() {
             <OutputCaption>Real GehnaFrame result from the photo shown as “Before”</OutputCaption>
             <p className="text-xs text-ink-muted">Drag, swipe or use the arrow keys.</p>
           </div>
-          <CtaLink href={site.links.create} fullWidth className="mt-8 lg:hidden">
+          <CtaLink href={site.links.create} fullWidth className="mt-8 lg:hidden" data-umami-event="cta-create" data-umami-event-location="comparison">
             Try it with your jewellery
           </CtaLink>
         </Reveal>

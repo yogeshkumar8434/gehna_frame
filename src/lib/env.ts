@@ -20,7 +20,10 @@ const ServerEnvSchema = z.object({
   MONGODB_DB: optional,
   BETTER_AUTH_SECRET: z.string().trim().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   /** Public origin of the app, e.g. http://localhost:3000 or https://gehnaframe.com. */
-  BETTER_AUTH_URL: optional.pipe(z.url().optional()),
+  // Trailing slashes would produce "https://site//api/auth/..." links, so drop them.
+  BETTER_AUTH_URL: optional.pipe(z.url().optional()).transform((url) => url?.replace(/\/+$/, "")),
+  /** Better Auth Infrastructure dashboard key (optional; enables the dash() plugin). */
+  BETTER_AUTH_API_KEY: optional,
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   /** S3 image storage. Credentials come from the AWS SDK default provider chain, not from here. */
@@ -35,6 +38,8 @@ const ServerEnvSchema = z.object({
   RESEND_API_KEY: optional,
   /** Verified sender, e.g. "GehnaFrame <no-reply@your-domain.com>". */
   EMAIL_FROM: optional,
+  /** Inbox that receives contact-form messages (defaults to the public site email). */
+  CONTACT_INBOX: optional.pipe(z.email().optional()),
   /** Razorpay payments (https://dashboard.razorpay.com → Account & Settings → API keys / Webhooks). */
   RAZORPAY_KEY_ID: optional,
   RAZORPAY_KEY_SECRET: optional,

@@ -136,7 +136,7 @@ jobs:
           curl -fsS -o landing.html -w "landing %{http_code}\n" http://127.0.0.1:3000/
           test "$(docker inspect -f '{{.Config.User}}' smoke)" = "nextjs"
           if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' smoke \
-               | grep -E '^(MONGODB_URI|BETTER_AUTH_SECRET|BETTER_AUTH_URL|GEMINI_API_KEY|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|RESEND_API_KEY|GOOGLE_CLIENT_SECRET)='; then
+               | grep -E '^(MONGODB_URI|BETTER_AUTH_SECRET|BETTER_AUTH_API_KEY|BETTER_AUTH_URL|GEMINI_API_KEY|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|RESEND_API_KEY|GOOGLE_CLIENT_SECRET)='; then
             echo "::error::A runtime secret is baked into the image environment"; exit 1
           fi
           if docker run --rm --entrypoint sh "$IMAGE" -c "find /app -type f \\( -name '*.js' -o -name '*.json' -o -name '*.html' -o -name '*.rsc' \\) -not -path '*/node_modules/*' | xargs grep -l 'build-placeholder' 2>/dev/null" | grep -q .; then

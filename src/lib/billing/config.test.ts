@@ -1,22 +1,30 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createHmac } from "node:crypto";
-import { crossedLowThreshold, findPlan, loadBillingConfig } from "./config";
+import { crossedLowThreshold, findPlan, loadBillingConfig, savingsPercent } from "./config";
 import { verifyOrderPayment, verifySubscriptionPayment, verifyWebhook } from "./razorpay";
 
 describe("billing config", () => {
   it("has three plans and a top-up pack with placeholder defaults", () => {
     const config = loadBillingConfig({});
     assert.deepEqual(config.plans.map((p) => [p.id, p.priceInr, p.creditsPerMonth]), [
-      ["starter", 999, 40],
-      ["growth", 2499, 120],
-      ["studio", 5999, 320],
+      ["starter", 499, 25],
+      ["growth", 1499, 90],
+      ["studio", 3999, 260],
     ]);
-    assert.deepEqual(config.topUp, { priceInr: 299, credits: 10 });
+    assert.deepEqual(config.topUp, { priceInr: 199, credits: 8 });
     assert.equal(config.signupCredits, 3);
     assert.equal(config.creditsPerImage, 1);
     assert.equal(config.lowCreditThreshold, 3);
     assert.equal(config.plans.filter((p) => p.recommended).length, 1);
+  });
+
+  it("gets cheaper per photo on bigger plans, and never advertises a fake saving", () => {
+    const [starter, growth, studio] = loadBillingConfig({}).plans;
+    assert.equal(savingsPercent(starter, starter), null);
+    assert.equal(savingsPercent(growth, starter), 16);
+    assert.equal(savingsPercent(studio, starter), 22);
+    assert.equal(savingsPercent({ priceInr: 600, creditsPerMonth: 25 }, starter), null);
   });
 
   it("reads every number from the environment", () => {

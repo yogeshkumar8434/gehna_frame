@@ -9,7 +9,7 @@ export type SiteLinks = {
   create: string;
   /** Better Auth sign-in page. */
   signIn: string;
-  /** e.g. "mailto:hello@your-domain" — hidden while null. */
+  /** Contact page — hidden while null. */
   contact: string | null;
   /** e.g. "/privacy" — hidden while null. */
   privacy: string | null;
@@ -20,8 +20,8 @@ export type SiteLinks = {
 const links: SiteLinks = {
   create: "/create",
   signIn: "/sign-in",
-  contact: null,
-  privacy: null,
+  contact: "/contact",
+  privacy: "/privacy",
   terms: null,
 };
 
@@ -34,7 +34,20 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   /** Static so pages can be fully prerendered (Cache Components). Update yearly. */
   copyrightYear: 2026,
+  /** Public contact address (shown on the site; contact-form messages go here). */
+  email: "hello@gehnaframe.in",
   links,
+  analytics: {
+    /**
+     * Umami Cloud (cookieless, no personal data). The website ID is public — it
+     * is visible in the page source anyway. Override with
+     * NEXT_PUBLIC_UMAMI_WEBSITE_ID; set it to an empty value to turn tracking off.
+     */
+    umamiWebsiteId: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ?? "83d9beeb-30bb-481c-bbf3-fbb8611ebe01",
+    umamiScriptUrl: "https://cloud.umami.is/script.js",
+    /** Only these hostnames are counted, so local and CI runs never pollute the stats. */
+    domains: ["gehnaframe.in", "www.gehnaframe.in"],
+  },
 };
 
 export type NavItem = { label: string; href: `#${string}` };

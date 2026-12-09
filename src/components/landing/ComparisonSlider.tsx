@@ -80,13 +80,13 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
               setPosition(50);
             }
           }}
-          className="mb-6 rounded-none border border-obsidian/15 bg-transparent p-1"
+          className="mb-6 flex w-full flex-wrap rounded-none border border-obsidian/15 bg-transparent p-1"
         >
           {pairs.map((p) => (
             <ToggleButton
               key={p.id}
               id={p.id}
-              className="min-h-11 rounded-none px-5 text-[0.8125rem] font-medium tracking-[0.06em] data-[selected=true]:bg-obsidian data-[selected=true]:text-ivory"
+              className="min-h-11 flex-auto rounded-none px-4 text-[0.8125rem] font-medium tracking-[0.06em] data-[selected=true]:bg-obsidian data-[selected=true]:text-ivory"
             >
               {p.label}
             </ToggleButton>
@@ -132,8 +132,13 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
         <span className="pointer-events-none absolute top-4 left-4 bg-obsidian/75 px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-ivory uppercase backdrop-blur-sm">
           Before
         </span>
-        <span className="pointer-events-none absolute top-4 right-4 bg-ivory/90 px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-obsidian uppercase backdrop-blur-sm">
-          After
+        <span className="pointer-events-none absolute top-4 right-4 flex flex-col items-end gap-1">
+          <span className="bg-champagne px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-obsidian uppercase">
+            After
+          </span>
+          <span className="bg-obsidian/70 px-2 py-0.5 text-[0.625rem] font-medium text-ivory backdrop-blur-sm">
+            {pair.style}
+          </span>
         </span>
 
         {/* Divider + handle */}

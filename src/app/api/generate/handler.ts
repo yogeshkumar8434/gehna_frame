@@ -52,6 +52,8 @@ export const MAX_ACTIVE_RUNS = 2;
 const MULTIPART_OVERHEAD_BYTES = 512 * 1024;
 
 const NDJSON = "application/x-ndjson";
+/** Keep-alive interval for the progress stream (well under Cloudflare's ~100s idle limit). */
+const HEARTBEAT_MS = 15_000;
 
 type ErrorPayload = { status: "rejected" | "error"; error: string; errorCode: string; jewellery?: unknown };
 
@@ -278,17 +280,31 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
    *   {"type":"image","generationId":"…","image":"<presigned URL>","downloadUrl":"<presigned URL>","mimeType":"image/png","model":"…"}
    *   {"type":"complete", …full report}
    *   {"type":"error","status":"rejected"|"error","error":"…","errorCode":"…"}
+   *   {"type":"heartbeat"}   (every 15s while working; clients ignore it)
    */
   function streamResponse(run: Run) {
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
-        const send = (event: object) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        let open = true;
+        const send = (event: object) => {
+          if (!open) return;
+          try {
+            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          } catch {
+            open = false; // the client went away; the run is cancelled via run.signal
+          }
+        };
+        // Proxies (Cloudflare: ~100s) drop connections that stay silent. Image
+        // generation can be quiet for longer, so send a tiny line regularly.
+        const heartbeat = setInterval(() => send({ type: "heartbeat" }), HEARTBEAT_MS);
         try {
           send({ type: "complete", ...(await execute(run, send)) });
         } catch (error) {
           if (!run.signal.aborted) send({ type: "error", ...publicError(error).body, ...creditsInfo(run) });
         } finally {
+          clearInterval(heartbeat);
+          open = false;
           controller.close();
         }
       },

@@ -74,8 +74,11 @@ ENV NODE_ENV=production \
 # connects during the build, so obviously-fake placeholders are supplied for
 # this single RUN step only: they are not ENV, are not in the final image, and
 # real values always come from the runtime environment.
+# BETTER_AUTH_URL is the public site URL (not a secret); setting it here only
+# silences Better Auth's "base URL not set" warning during the build.
 RUN MONGODB_URI="mongodb://build-placeholder.invalid:27017" \
     BETTER_AUTH_SECRET="build-placeholder-not-a-secret-0000000000000000" \
+    BETTER_AUTH_URL="${NEXT_PUBLIC_SITE_URL}" \
     npm run build
 
 # ---------------------------------------------------------------- runtime

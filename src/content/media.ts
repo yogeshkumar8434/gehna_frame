@@ -1,28 +1,36 @@
 import type { StaticImageData } from "next/image";
 
-import haarAfter from "@/assets/showcase/haar-necklace-after.jpg";
-import haarBefore from "@/assets/showcase/haar-necklace-before.jpg";
-import jhumkaAfter from "@/assets/showcase/jhumka-earrings-after.jpg";
-import pendantAfter from "@/assets/showcase/pendant-necklace-after.jpg";
-import pendantBefore from "@/assets/showcase/pendant-necklace-before.jpg";
-import ringAfter from "@/assets/showcase/solitaire-ring-after.jpg";
+import chokerAfter from "@/assets/showcase/choker-after.jpg";
+import chokerBefore from "@/assets/showcase/choker-before.jpg";
+import jhumkaAfter from "@/assets/showcase/jhumka-after.jpg";
+import jhumkaBefore from "@/assets/showcase/jhumka-before.jpg";
+import jhumkaRoyalAfter from "@/assets/showcase/jhumka-royal-after.jpg";
+import kadaAfter from "@/assets/showcase/kada-after.jpg";
+import kadaBefore from "@/assets/showcase/kada-before.jpg";
+import pendantAfter from "@/assets/showcase/pendant-after.jpg";
+import pendantBefore from "@/assets/showcase/pendant-before.jpg";
+import ringAfter from "@/assets/showcase/ring-after.jpg";
+import ringBefore from "@/assets/showcase/ring-before.jpg";
+import studsAfter from "@/assets/showcase/studs-after.jpg";
+import studsBefore from "@/assets/showcase/studs-before.jpg";
 
 /**
  * Image registry for the landing page.
+ *
+ * Every pair is genuine: the `after` image is the unedited output of the
+ * GehnaFrame pipeline (`npm run test:agent`) run on the `before` photo.
+ * The `before` photos are sample phone snapshots created for this site from
+ * text prompts (`npm run showcase:befores`), not customer or third-party photos.
  *
  * HOW TO REPLACE IMAGES
  * 1. Drop the new file into `src/assets/showcase/` (JPG/PNG/WebP, ~1600px long edge).
  * 2. Update the import above (static imports give automatic blur placeholders).
  * 3. Set `provenance` honestly — it controls the caption shown on the page.
- *
- * IMPORTANT: the current `before` photos were test uploads sourced from the web.
- * Replace them (and their generated `after` images) with jewellery you own or
- * have permission to use before publishing this site.
  */
 export type Provenance =
   /** Produced by the GehnaFrame agent from an uploaded photo. */
   | "gehnaframe-output"
-  /** The original photo that was uploaded to GehnaFrame. */
+  /** The photo that was uploaded to GehnaFrame. */
   | "source-upload";
 
 export type ShowcaseImage = {
@@ -31,35 +39,115 @@ export type ShowcaseImage = {
   provenance: Provenance;
 };
 
-export const showcase = {
+export type ShowcasePair = {
+  /** Short name of the piece, e.g. "Kundan choker". */
+  piece: string;
+  /** Name of the GehnaFrame style that produced the `after` (see photography-styles.ts). */
+  style: string;
+  before: ShowcaseImage;
+  after: ShowcaseImage;
+};
+
+export const showcasePairs = {
   jhumka: {
-    src: jhumkaAfter,
-    alt: "Close-up profile of a model wearing an ornate yellow-gold jhumka earring with ruby accents and pearl drops, against a softly blurred burgundy and antique-gold backdrop.",
-    provenance: "gehnaframe-output",
+    piece: "Temple jhumkas",
+    style: "Bridal Heritage",
+    before: {
+      src: jhumkaBefore,
+      alt: "Phone photo of a pair of antique-gold temple jhumka earrings held in an open palm inside a busy jewellery shop.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: jhumkaAfter,
+      alt: "The same temple jhumka, with red and green stones and pearl drops, worn by a model in a maroon and gold outfit, in warm festive light.",
+      provenance: "gehnaframe-output",
+    },
   },
-  haar: {
-    src: haarAfter,
-    alt: "A traditional Kundan haar necklace with a floral polki pendant, ruby accents and green bead drops, worn at the collarbone with an emerald silk blouse.",
-    provenance: "gehnaframe-output",
-  },
-  haarBefore: {
-    src: haarBefore,
-    alt: "Original phone photo of the same Kundan haar necklace held in a hand in a shop.",
-    provenance: "source-upload",
-  },
-  pendant: {
-    src: pendantAfter,
-    alt: "A delicate gold cloud pendant with teal gemstone raindrops resting on the collarbone, above a champagne cowl-neck top.",
-    provenance: "gehnaframe-output",
-  },
-  pendantBefore: {
-    src: pendantBefore,
-    alt: "Original phone photo of the same cloud pendant necklace hanging over a hand.",
-    provenance: "source-upload",
+  /** Same jhumka photo as above, shot in a second style (used in the hero). */
+  jhumkaRoyal: {
+    piece: "Temple jhumkas",
+    style: "Royal Rajasthan",
+    before: {
+      src: jhumkaBefore,
+      alt: "Phone photo of a pair of antique-gold temple jhumka earrings held in an open palm inside a busy jewellery shop.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: jhumkaRoyalAfter,
+      alt: "The same temple jhumka worn by a model in a gold-bordered silk saree, in warm late-afternoon light with a carved arch shadow behind.",
+      provenance: "gehnaframe-output",
+    },
   },
   ring: {
-    src: ringAfter,
-    alt: "A yellow-gold solitaire ring with an organic split-shank setting, worn on a hand resting against warm beige linen.",
-    provenance: "gehnaframe-output",
+    piece: "Solitaire ring",
+    style: "Signature Product Studio",
+    before: {
+      src: ringBefore,
+      alt: "Phone photo of a gold solitaire ring held between finger and thumb above a cluttered jeweller's workbench.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: ringAfter,
+      alt: "The same gold solitaire ring standing upright on a deep blue studio surface, lit to show the diamond and claw setting.",
+      provenance: "gehnaframe-output",
+    },
   },
-} satisfies Record<string, ShowcaseImage>;
+  choker: {
+    piece: "Kundan choker",
+    style: "Cinematic High Jewellery",
+    before: {
+      src: chokerBefore,
+      alt: "Phone photo of a kundan choker with emerald-green drops lying on a maroon velvet board on a shop counter, price tag attached.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: chokerAfter,
+      alt: "The same kundan choker worn at the collarbone with a navy velvet neckline, in dramatic low-key light.",
+      provenance: "gehnaframe-output",
+    },
+  },
+  kada: {
+    piece: "Gold kadas",
+    style: "Royal Rajasthan",
+    before: {
+      src: kadaBefore,
+      alt: "Phone photo of two engraved gold kada bangles on a scratched glass shop counter beside a calculator and receipt book.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: kadaAfter,
+      alt: "The same engraved gold kadas worn on a hennaed wrist against warm sandstone arches.",
+      provenance: "gehnaframe-output",
+    },
+  },
+  pendant: {
+    piece: "Emerald pendant",
+    style: "Quiet Luxury Lifestyle",
+    before: {
+      src: pendantBefore,
+      alt: "Phone photo of a gold chain with an emerald teardrop pendant dangling from fingers above a cluttered kitchen counter.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: pendantAfter,
+      alt: "The same emerald teardrop pendant resting on the collarbone above an open linen shirt, in soft natural light.",
+      provenance: "gehnaframe-output",
+    },
+  },
+  studs: {
+    piece: "Diamond cluster studs",
+    style: "Modern Elegant",
+    before: {
+      src: studsBefore,
+      alt: "Phone photo of diamond cluster stud earrings in a plastic pouch on an office desk.",
+      provenance: "source-upload",
+    },
+    after: {
+      src: studsAfter,
+      alt: "The same diamond cluster stud worn on the earlobe of a model in an ivory high-neck top, against a soft neutral background.",
+      provenance: "gehnaframe-output",
+    },
+  },
+} satisfies Record<string, ShowcasePair>;
+
+export type ShowcaseId = keyof typeof showcasePairs;

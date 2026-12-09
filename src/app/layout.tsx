@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope, Tiro_Devanagari_Hindi } from "next/font/google";
+import Script from "next/script";
 import { site } from "@/content/site";
 import "./globals.css";
 
@@ -71,6 +72,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <style>{`.split-parent,.invisible{visibility:visible!important}`}</style>
         </noscript>
         {children}
+        {/* Visitor analytics (Umami Cloud): production builds only, and only on the live domains. */}
+        {process.env.NODE_ENV === "production" && site.analytics.umamiWebsiteId ? (
+          <Script
+            src={site.analytics.umamiScriptUrl}
+            data-website-id={site.analytics.umamiWebsiteId}
+            data-domains={site.analytics.domains.join(",")}
+            strategy="afterInteractive"
+          />
+        ) : null}
       </body>
     </html>
   );

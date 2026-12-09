@@ -61,6 +61,7 @@ Nothing deploys automatically. You choose which image tag Coolify runs.
 | `MONGODB_DB` | optional | `src/lib/env.ts` | Defaults to `gehnaframe`. |
 | `BETTER_AUTH_SECRET` | **required** | `src/lib/env.ts` | ≥ 32 chars (`openssl rand -base64 32`). |
 | `BETTER_AUTH_URL` | **required in production** | `src/lib/env.ts` | `https://gehnaframe.in` (no trailing slash). Optional in the schema, but without it auth guesses its origin from proxy headers. |
+| `BETTER_AUTH_API_KEY` | optional | `src/lib/auth/auth.ts` | Better Auth Infrastructure dashboard key. When set, the `dash()` plugin is enabled. In the dashboard, connect `https://gehnaframe.in/api/auth` (no double slash). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | `src/lib/env.ts` | Google sign-in button appears only when both are set. Redirect URI: `https://gehnaframe.in/api/auth/callback/google`. |
 | `GEMINI_API_KEY` | **required** | `src/lib/agent/config.ts`, `src/lib/agent/errors.ts` | Generation returns a config error without it. |
 | `AWS_REGION`, `AWS_S3_BUCKET` | **required** | `src/lib/env.ts` → `src/lib/storage/s3.ts` | e.g. `ap-southeast-2`. |
@@ -84,6 +85,7 @@ These are inlined or prerendered by `next build`, so they are baked into the ima
 | Variable | Used for |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Absolute URLs in metadata (`src/content/site.ts`). Defaults to `https://gehnaframe.in`. |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | Optional. Umami Cloud website ID (defaults to the GehnaFrame site in `src/content/site.ts`; empty value disables tracking). Only counted on `gehnaframe.in`/`www.gehnaframe.in`. |
 | `BILLING_STARTER_PRICE_INR`, `BILLING_STARTER_CREDITS`, `BILLING_GROWTH_PRICE_INR`, `BILLING_GROWTH_CREDITS`, `BILLING_STUDIO_PRICE_INR`, `BILLING_STUDIO_CREDITS`, `BILLING_TOPUP_PRICE_INR`, `BILLING_TOPUP_CREDITS`, `BILLING_SIGNUP_CREDITS`, `BILLING_CREDITS_PER_IMAGE`, `BILLING_LOW_CREDIT_THRESHOLD` | Prices/credits (`src/lib/billing/config.ts`). The landing page is prerendered with them, and the Dockerfile copies the same values into the runtime environment so **displayed and charged prices always match**. **Do not override `BILLING_*` in Coolify**; change the repository Variable and release a new image. Empty = code default. |
 | `DEPLOYMENT_VERSION` | Set automatically to the git SHA by CI. Used for `deploymentId` and reported by `/api/health`. |
 
@@ -182,6 +184,7 @@ MONGODB_URI=<atlas srv uri>
 MONGODB_DB=gehnaframe
 BETTER_AUTH_SECRET=<openssl rand -base64 32>
 BETTER_AUTH_URL=https://gehnaframe.in
+BETTER_AUTH_API_KEY=<better auth dashboard key, optional>
 GEMINI_API_KEY=<key>
 GEMINI_IMAGE_SIZE=1K
 AWS_REGION=ap-southeast-2

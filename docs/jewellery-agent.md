@@ -35,17 +35,17 @@ with a friendly message.
 | Variable | Required | Default |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | yes | — |
-| `GEMINI_IMAGE_MODEL` | no | `gemini-3.1-flash-image` |
+| `GEMINI_IMAGE_MODEL` | no | `gemini-2.5-flash-image` — the established model; newer ones are often saturated |
 | `GEMINI_VISION_MODEL` | no | `gemini-3.8-flash` |
 | `GEMINI_VISION_FALLBACK_MODELS` | no | `gemini-3.5-flash,gemini-3-flash-preview,gemini-3.1-pro-preview` (comma list; empty disables) |
-| `GEMINI_IMAGE_FALLBACK_MODELS` | no | `gemini-nano-banana-2.1,gemini-3-pro-image` (comma list; empty disables) |
+| `GEMINI_IMAGE_FALLBACK_MODELS` | no | `gemini-3.1-flash-image,gemini-nano-banana-2.1` (comma list; empty disables). A model that times out or is overloaded is skipped for 2 minutes. |
 | `GEHNAFRAME_MIN_CONFIDENCE` | no | `0.6` |
 | `GEHNAFRAME_MAX_RETRIES` | no | `2` |
 | `GEHNAFRAME_VISION_TIMEOUT_MS` | no | `60000` — per model call |
 | `GEHNAFRAME_VISION_HEDGE_AFTER_MS` | no | `12000` — start the next vision model in parallel if the current one is silent this long |
-| `GEHNAFRAME_IMAGE_TIMEOUT_MS` | no | `120000` |
+| `GEHNAFRAME_IMAGE_TIMEOUT_MS` | no | `50000` — per model attempt; on timeout the next model is tried |
 | `GEHNAFRAME_VISION_RETRY_BUDGET_MS` | no | `60000` — how long analysis/planning keep retrying while Google is overloaded |
-| `GEHNAFRAME_IMAGE_RETRY_BUDGET_MS` | no | `120000` — same, for image generation |
+| `GEHNAFRAME_IMAGE_RETRY_BUDGET_MS` | no | `150000` — same, for image generation |
 | `GEHNAFRAME_VERIFY_RETRY_BUDGET_MS` | no | `30000` — same, for the quality check (image is already shown) |
 
 ## CLI

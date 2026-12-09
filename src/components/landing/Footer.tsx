@@ -58,7 +58,9 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
         <p>
           © {site.copyrightYear} {site.name}. All rights reserved.
         </p>
-        <p>AI-generated images should be checked against the original product before publishing.</p>
+        <a href={`mailto:${site.email}`} className="transition-colors hover:text-ivory">
+          {site.email}
+        </a>
       </Container>
     </footer>
   );

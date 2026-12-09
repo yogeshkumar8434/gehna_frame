@@ -139,6 +139,20 @@ export interface WebhookEventDoc {
   receivedAt: Date;
 }
 
+/** A message sent through the /contact form (kept even if the email notification fails). */
+export interface ContactMessageDoc {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+  /** Hashed client IP, only for rate limiting. */
+  ipHash: string;
+  /** Whether the notification email to the inbox was sent. */
+  emailed: boolean;
+  createdAt: Date;
+}
+
 export const generations = (): Collection<GenerationDoc> => db.collection<GenerationDoc>("generations");
 export const creditLedger = (): Collection<CreditLedgerDoc> => db.collection<CreditLedgerDoc>("credit_ledger");
 export const creditAccounts = (): Collection<CreditAccountDoc> => db.collection<CreditAccountDoc>("credit_accounts");
@@ -146,6 +160,7 @@ export const payments = (): Collection<PaymentDoc> => db.collection<PaymentDoc>(
 export const subscriptions = (): Collection<SubscriptionDoc> => db.collection<SubscriptionDoc>("subscriptions");
 export const razorpayPlans = (): Collection<RazorpayPlanDoc> => db.collection<RazorpayPlanDoc>("razorpay_plans");
 export const webhookEvents = (): Collection<WebhookEventDoc> => db.collection<WebhookEventDoc>("webhook_events");
+export const contactMessages = (): Collection<ContactMessageDoc> => db.collection<ContactMessageDoc>("contact_messages");
 
 let indexesReady: Promise<void> | undefined;
 
@@ -183,6 +198,10 @@ export function ensureIndexes(): Promise<void> {
     ]),
     // Keep processed webhook ids for 30 days (Razorpay retries for up to 24 hours).
     webhookEvents().createIndexes([{ key: { receivedAt: 1 }, name: "receivedAt_ttl", expireAfterSeconds: 30 * 24 * 3600 }]),
+    contactMessages().createIndexes([
+      { key: { createdAt: -1 }, name: "createdAt" },
+      { key: { ipHash: 1, createdAt: -1 }, name: "ipHash_createdAt" },
+    ]),
   ]).then(
     () => undefined,
     (error: unknown) => {

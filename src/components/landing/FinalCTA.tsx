@@ -38,7 +38,7 @@ export function FinalCTA() {
             <p className="mt-6 max-w-md font-display text-[1.45rem] leading-snug text-taupe italic sm:text-[1.6rem]">
               {finalCta.body}
             </p>
-            <CtaLink href={site.links.create} tone="light" className="mt-10 w-full sm:w-auto">
+            <CtaLink href={site.links.create} tone="light" className="mt-10 w-full sm:w-auto" data-umami-event="cta-create" data-umami-event-location="final">
               {finalCta.cta}
             </CtaLink>
           </Reveal>
@@ -52,15 +52,17 @@ export function FinalCTA() {
             />
             <div className="relative aspect-[4/5] overflow-hidden bg-obsidian-soft">
               <Image
-                src={finalCta.image.src}
-                alt={finalCta.image.alt}
+                src={finalCta.pair.after.src}
+                alt={finalCta.pair.after.alt}
                 placeholder="blur"
                 sizes="(min-width: 1024px) 28vw, (min-width: 640px) 24rem, 88vw"
                 className="h-full w-full object-cover"
               />
             </div>
             <figcaption className="mt-8">
-              <OutputCaption tone="dark">Generated with GehnaFrame · Solitaire ring</OutputCaption>
+              <OutputCaption tone="dark">
+                Generated with GehnaFrame · {finalCta.pair.piece} · {finalCta.pair.style}
+              </OutputCaption>
             </figcaption>
           </figure>
         </Reveal>

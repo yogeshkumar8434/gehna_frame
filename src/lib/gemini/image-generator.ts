@@ -4,7 +4,7 @@ import {
   type GenerateContentResponse,
 } from "@google/genai";
 import type { ImageSize } from "@/lib/agent/config";
-import { AgentError, isCapacityError, toAgentError } from "@/lib/agent/errors";
+import { AgentError, isCapacityError, isTimeout, toAgentError } from "@/lib/agent/errors";
 import { markAvailable, markUnavailable, orderByHealth } from "./model-health";
 import { styleBrief, type PhotographyStyle } from "@/lib/agent/photography-styles";
 import type {
@@ -120,6 +120,13 @@ function extractImage(response: GenerateContentResponse): {
  * The model rejected our output settings (e.g. "Image size 2K is not supported").
  * Try the next model rather than silently lowering the requested quality.
  */
+const POLICY_BLOCK = /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/i;
+
+/** The model answered but produced no image, for a reason other than policy. */
+function isEmptyAnswer(error: unknown): boolean {
+  return error instanceof AgentError && error.code === "generation_failed";
+}
+
 function isUnsupportedConfigError(error: unknown): boolean {
   return error instanceof Error && /not supported|unsupported/i.test(error.message);
 }
@@ -141,10 +148,13 @@ export async function generateJewelleryImage(
       return result;
     } catch (error) {
       lastError = error;
-      const capacity = isCapacityError(error);
-      if (capacity) markUnavailable(model);
+      if (request.signal?.aborted) break;
+      // A model that is overloaded OR silent past its timeout is treated the same:
+      // cool it down and move straight on to the next model in the chain.
+      const unavailable = isCapacityError(error) || isTimeout(error);
+      if (unavailable) markUnavailable(model);
       const hasNext = index < models.length - 1;
-      if (!hasNext || request.signal?.aborted || !(capacity || isUnsupportedConfigError(error))) break;
+      if (!hasNext || !(unavailable || isUnsupportedConfigError(error) || isEmptyAnswer(error))) break;
       console.warn(`[image-generator] ${model} unavailable; falling back to ${models[index + 1]}.`);
     }
   }
@@ -192,15 +202,18 @@ async function generateWithModel(
 
   const extracted = extractImage(response);
   if (!extracted) {
-    const blocked =
+    const reason =
       response.promptFeedback?.blockReasonMessage ||
       response.promptFeedback?.blockReason ||
       response.candidates?.[0]?.finishMessage ||
       response.candidates?.[0]?.finishReason;
+    // Only a policy block is final. Other empty answers (e.g. IMAGE_OTHER,
+    // NO_IMAGE) are one-off model failures, so the next model gets a turn.
+    const policyBlock = !!response.promptFeedback?.blockReason || (reason ? POLICY_BLOCK.test(String(reason)) : false);
     throw new AgentError(
-      blocked ? "generation_blocked" : "generation_failed",
-      blocked
-        ? `Gemini did not return an image (${blocked}).`
+      policyBlock ? "generation_blocked" : "generation_failed",
+      reason
+        ? `Gemini did not return an image (${reason}).`
         : "Gemini did not return an image. Try a clearer product photo.",
       502,
     );

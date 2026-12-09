@@ -3,12 +3,18 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
+import { dash } from "@better-auth/infra";
 import { after } from "next/server";
 import { db, mongoClient } from "@/lib/db/mongodb";
 import { isGoogleAuthConfigured, serverEnv } from "@/lib/env";
 import { actionEmail, sendEmail } from "./email";
 
 const env = serverEnv();
+
+if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && (!env.RESEND_API_KEY || !env.EMAIL_FROM)) {
+  // Sign-up verification and password-reset emails cannot be delivered without these.
+  console.error("[auth] RESEND_API_KEY and EMAIL_FROM are not set: verification and password-reset emails will fail.");
+}
 
 /**
  * Send after the response is flushed: the auth endpoint answers in the same
@@ -92,6 +98,9 @@ export const auth = betterAuth({
     admin({
       bannedUserMessage: "Your account has been suspended. Please contact support if you think this is a mistake.",
     }),
+    // Better Auth Infrastructure dashboard (users, sessions, analytics). Only
+    // active when a dashboard API key is configured, so local and CI runs work without it.
+    ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
     // Must stay last: lets Server Actions set auth cookies through next/headers.
     nextCookies(),
   ],

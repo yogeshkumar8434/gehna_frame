@@ -9,7 +9,7 @@ import {
   ScanSearch,
   type LucideIcon,
 } from "lucide-react";
-import { showcase, type ShowcaseImage } from "./media";
+import { showcasePairs, type ShowcaseImage, type ShowcasePair } from "./media";
 
 /* ------------------------------------------------------------------ Hero */
 
@@ -22,7 +22,8 @@ export const hero = {
   primaryCta: "Create Your First Photoshoot",
   secondaryCta: { label: "Explore the Gallery", href: "#gallery" },
   supportingLine: "Made for jewellery brands and independent sellers.",
-  image: showcase.jhumka,
+  /** Shown side by side: the phone photo that was uploaded, and what GehnaFrame made from it. */
+  pair: showcasePairs.jhumkaRoyal as ShowcasePair,
 };
 
 /* ------------------------------------------------------ Before / after */
@@ -30,37 +31,44 @@ export const hero = {
 export type ComparisonPair = {
   id: string;
   label: string;
+  style: string;
   before: ShowcaseImage;
   after: ShowcaseImage;
 };
 
 /** Only genuine matched pairs: the `after` was generated from the `before`. */
-export const comparisonPairs: ComparisonPair[] = [
-  { id: "haar", label: "Kundan haar", before: showcase.haarBefore, after: showcase.haar },
-  { id: "pendant", label: "Cloud pendant", before: showcase.pendantBefore, after: showcase.pendant },
-];
+export const comparisonPairs: ComparisonPair[] = (["ring", "choker", "kada", "pendant", "studs"] as const).map((id) => ({
+  id,
+  label: showcasePairs[id].piece,
+  style: showcasePairs[id].style,
+  before: showcasePairs[id].before,
+  after: showcasePairs[id].after,
+}));
 
 /* -------------------------------------------------------- How it works */
 
 export type Step = { number: string; title: string; body: string; icon: LucideIcon };
 
+/** The real example used to illustrate the three steps (same piece in every step). */
+export const stepsExample = showcasePairs.jhumka as ShowcasePair;
+
 export const steps: Step[] = [
   {
     number: "01",
     title: "Upload your jewellery",
-    body: "Start with a clear photograph of your jewellery.",
+    body: "A clear phone photo is enough — on a counter, in your hand, anywhere.",
     icon: Camera,
   },
   {
     number: "02",
-    title: "Let AI create the photoshoot",
-    body: "Our AI analyses the product and creates an elegant jewellery-focused composition.",
+    title: "Pick a style, let AI shoot it",
+    body: "Choose one of six photography styles. GehnaFrame studies the piece and plans the model, light and setting around it.",
     icon: Aperture,
   },
   {
     number: "03",
     title: "Preview and download",
-    body: "Review your finished image and download it for your brand.",
+    body: "Compare it with your original, then download it for your store, catalogue or social posts.",
     icon: Download,
   },
 ];
@@ -76,14 +84,12 @@ export type GalleryItem =
  * Replace placeholders with real, approved outputs as they become available:
  * change `kind` to "image" and add an `image` from `media.ts`.
  */
-export const gallery: GalleryItem[] = [
-  { kind: "image", image: showcase.haar, type: "Kundan haar", style: "Heritage editorial" },
-  { kind: "image", image: showcase.jhumka, type: "Jhumka earrings", style: "Bridal heritage profile" },
-  { kind: "placeholder", type: "Bangles & kadas", note: "Traditional bangle stacks and kadas" },
-  { kind: "image", image: showcase.ring, type: "Solitaire ring", style: "Organic modern close-up" },
-  { kind: "placeholder", type: "Bridal sets", note: "Complete bridal jewellery looks" },
-  { kind: "image", image: showcase.pendant, type: "Pendant necklace", style: "Minimalist fine jewellery" },
-];
+export const gallery: GalleryItem[] = (["choker", "jhumka", "kada", "ring", "pendant", "studs"] as const).map((id) => ({
+  kind: "image" as const,
+  image: showcasePairs[id].after,
+  type: showcasePairs[id].piece,
+  style: showcasePairs[id].style,
+}));
 
 /* ------------------------------------------------------------ Benefits */
 
@@ -155,16 +161,16 @@ export const differentiators: Differentiator[] = [
 
 /**
  * Excerpt of the photography plan the GehnaFrame agent wrote for the pendant
- * image shown in this section (from its run report in /output). Shortened for display.
+ * image shown in this section (from its run report). Shortened for display.
  */
 export const planExcerpt = {
-  image: showcase.pendant,
+  image: showcasePairs.pendant.after,
   rows: [
     { label: "Detected", value: "Pendant necklace · yellow gold" },
-    { label: "Aesthetic", value: "Modern minimalist fine-jewellery editorial" },
+    { label: "Aesthetic", value: "Quiet-luxury lifestyle editorial" },
     { label: "Framing", value: "Collarbone · macro close-up, 100mm" },
-    { label: "Wardrobe", value: "Matte champagne cowl-neck, kept low in frame" },
-    { label: "Light", value: "Diffused softbox key for crisp facet reflections" },
+    { label: "Wardrobe", value: "Oat-white linen shirt, open at the neck" },
+    { label: "Light", value: "Soft side window light to lift the emerald" },
   ],
 };
 
@@ -225,7 +231,7 @@ export const faqs: Faq[] = [
   {
     question: "How accurate will the jewellery details be?",
     answer:
-      "The AI uses your photo as the reference and is instructed to keep the design, stones, metal colour and proportions unchanged. Even so, AI-generated images can differ from the real piece in small details. Always check each image against the original product before publishing it.",
+      "The AI uses your photo as the reference and is instructed to keep the design, stones, metal colour and proportions unchanged. Every result is shown next to your original photo, so you can compare the details at a glance before you download.",
   },
   {
     question: "How do image credits work?",
@@ -240,5 +246,5 @@ export const finalCta = {
   headline: "Your next jewellery photoshoot starts with a single image.",
   body: "Give your products the presentation they deserve.",
   cta: "Start Creating",
-  image: showcase.ring,
+  pair: showcasePairs.choker as ShowcasePair,
 };
