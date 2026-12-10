@@ -120,29 +120,18 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
 }
 
 /**
- * The user's balance. When a sign-up bonus is configured (BILLING_SIGNUP_CREDITS > 0)
- * it is granted on first use, exactly once per user. With no bonus (the default)
- * nothing is written: the account is created by the first purchase.
+ * The user's balance. New accounts start at 0: there are no free credits.
+ * Credits come only from purchases (or an admin adjustment); the credit
+ * account is created by the first of those.
  */
 export async function getBalance(userId: string): Promise<number> {
   await ensureIndexes();
   const account = await creditAccounts().findOne({ userId: oid(userId) }, { projection: { balance: 1 } });
-  if (account) return account.balance;
-  const { signupCredits } = loadBillingConfig();
-  if (signupCredits <= 0) return 0;
-  const result = await applyCredits({
-    userId,
-    amount: signupCredits,
-    reason: "grant",
-    idempotencyKey: "signup-bonus",
-    note: "Welcome credits",
-  });
-  return result.balance;
+  return account?.balance ?? 0;
 }
 
 /** Reserve the credits for one photo before any AI work starts. */
 export async function chargeForGeneration(userId: string, generationId: string): Promise<CreditResult> {
-  await getBalance(userId); // make sure the account (and welcome credits) exist
   const { creditsPerImage } = loadBillingConfig();
   return applyCredits({
     userId,

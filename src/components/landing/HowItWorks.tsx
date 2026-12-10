@@ -1,8 +1,10 @@
 import Image from "next/image";
-import { Download } from "lucide-react";
+import NextLink from "next/link";
+import { ArrowRight, Download } from "lucide-react";
 import { steps, stepsExample } from "@/content/landing";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
+import { ProductDemo } from "./ProductDemo";
 import { Container, Reveal, SectionHeading } from "./primitives";
 
 /** The style picked in the example (matches the "after" photo shown in step 3). */
@@ -129,6 +131,27 @@ export function HowItWorks() {
             );
           })}
         </Reveal>
+
+        <div className="mt-24 grid items-center gap-12 border-t border-obsidian/12 pt-20 sm:mt-28 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-4">
+            <p className="eyebrow text-champagne-deep">See it in action</p>
+            <h3 className="mt-4 font-display text-[2.25rem] leading-tight font-medium sm:text-[2.6rem]">
+              From phone photo to photoshoot in about a minute.
+            </h3>
+            <p className="mt-4 leading-relaxed text-ink-muted">
+              Watch the studio at work: upload, choose a style, and GehnaFrame plans the model, light and setting around
+              your piece.
+            </p>
+            <NextLink
+              href="/how-it-works"
+              className="group mt-7 inline-flex items-center gap-2 text-sm font-medium underline decoration-champagne underline-offset-4"
+            >
+              Read the full guide
+              <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
+            </NextLink>
+          </div>
+          <ProductDemo className="lg:col-span-8" />
+        </div>
       </Container>
     </section>
   );

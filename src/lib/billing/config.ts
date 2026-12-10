@@ -30,8 +30,6 @@ export type BillingConfig = {
   currency: "INR";
   plans: BillingPlan[];
   topUp: TopUpPack;
-  /** Free credits every new account starts with (default 0: no free trial). */
-  signupCredits: number;
   /** Credits charged per generated photo (refunded if no photo is delivered). */
   creditsPerImage: number;
   /** At or below this balance the user is reminded to top up. */
@@ -66,7 +64,8 @@ function intEnv(env: Env, name: string, fallback: number, min = 0): number {
  *   BILLING_GROWTH_PRICE_INR  / BILLING_GROWTH_CREDITS
  *   BILLING_STUDIO_PRICE_INR  / BILLING_STUDIO_CREDITS
  *   BILLING_TOPUP_PRICE_INR   / BILLING_TOPUP_CREDITS
- *   BILLING_SIGNUP_CREDITS, BILLING_CREDITS_PER_IMAGE, BILLING_LOW_CREDIT_THRESHOLD
+ *   BILLING_CREDITS_PER_IMAGE, BILLING_LOW_CREDIT_THRESHOLD
+ * There are no free sign-up credits.
  */
 export function loadBillingConfig(env: Env = process.env): BillingConfig {
   const plans = PLAN_IDS.map((id): BillingPlan => {
@@ -91,7 +90,6 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig {
       priceInr: intEnv(env, "BILLING_TOPUP_PRICE_INR", 199, 1),
       credits: intEnv(env, "BILLING_TOPUP_CREDITS", 8, 1),
     },
-    signupCredits: intEnv(env, "BILLING_SIGNUP_CREDITS", 0),
     creditsPerImage: intEnv(env, "BILLING_CREDITS_PER_IMAGE", 1, 1),
     lowCreditThreshold: intEnv(env, "BILLING_LOW_CREDIT_THRESHOLD", 3),
   };

@@ -5,7 +5,8 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { Button, Drawer, useOverlayState } from "@heroui/react";
 import { ArrowRight, Menu } from "lucide-react";
 import { navItems, site } from "@/content/site";
-import { authClient } from "@/lib/auth/client";
+import { useAccount } from "@/lib/auth/use-account";
+import { AccountChip, AccountPlaceholder, Avatar, PremiumBadge } from "./AccountChip";
 import { CtaLink, Wordmark } from "./primitives";
 
 type NavbarProps = {
@@ -21,11 +22,10 @@ type NavbarProps = {
 export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const menu = useOverlayState();
-  // Shows "Account" once a session is known; "Sign In" while loading or signed out.
-  const { data: session } = authClient.useSession();
-  const account = session
-    ? { href: "/account", label: "Account" }
-    : { href: site.links.signIn, label: "Sign In" };
+  // While the session loads, a placeholder keeps the layout still (no "Sign In" flash).
+  const account = useAccount();
+  const signedIn = account.status === "signed-in";
+  const cta = signedIn ? { href: site.links.create, label: "Open Studio" } : { href: site.links.create, label: "Get Started" };
 
   useEffect(() => {
     if (variant === "solid") return;
@@ -87,16 +87,22 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         </ul>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <NextLink
-            href={account.href}
-            className={`px-3 py-2 text-[0.8125rem] font-medium tracking-[0.06em] transition-colors ${
-              solid ? "text-obsidian/80 hover:text-obsidian" : "text-ivory/80 hover:text-ivory"
-            }`}
-          >
-            {account.label}
-          </NextLink>
-          <CtaLink href={site.links.create} tone={solid ? "dark" : "light"} size="md">
-            Get Started
+          {account.status === "loading" ? (
+            <AccountPlaceholder />
+          ) : signedIn ? (
+            <AccountChip account={account} solid={solid} />
+          ) : (
+            <NextLink
+              href={site.links.signIn}
+              className={`px-3 py-2 text-[0.8125rem] font-medium tracking-[0.06em] transition-colors ${
+                solid ? "text-obsidian/80 hover:text-obsidian" : "text-ivory/80 hover:text-ivory"
+              }`}
+            >
+              Sign In
+            </NextLink>
+          )}
+          <CtaLink href={cta.href} tone={solid ? "dark" : "light"} size="md">
+            {cta.label}
           </CtaLink>
         </div>
 
@@ -148,12 +154,32 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
               </ul>
             </Drawer.Body>
             <Drawer.Footer className="flex flex-col items-stretch gap-3 px-7 pb-8">
-              <CtaLink href={site.links.create} fullWidth onClick={menu.close}>
-                Get Started
+              {signedIn ? (
+                <NextLink
+                  href="/account"
+                  onClick={menu.close}
+                  className="mb-1 flex items-center gap-3 border border-obsidian/10 bg-white p-3"
+                >
+                  <Avatar account={account} size="lg" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{account.name}</span>
+                    <span className="block truncate text-xs text-ink-muted">{account.email}</span>
+                  </span>
+                  {account.premium ? <PremiumBadge planName={account.planName} /> : null}
+                </NextLink>
+              ) : null}
+              <CtaLink href={cta.href} fullWidth onClick={menu.close}>
+                {cta.label}
               </CtaLink>
-              <CtaLink href={account.href} tone="outline-dark" fullWidth onClick={menu.close}>
-                {account.label}
-              </CtaLink>
+              {account.status === "signed-out" ? (
+                <CtaLink href={site.links.signIn} tone="outline-dark" fullWidth onClick={menu.close}>
+                  Sign In
+                </CtaLink>
+              ) : signedIn ? (
+                <CtaLink href="/account" tone="outline-dark" fullWidth onClick={menu.close}>
+                  Your account
+                </CtaLink>
+              ) : null}
             </Drawer.Footer>
           </Drawer.Dialog>
         </Drawer.Content>

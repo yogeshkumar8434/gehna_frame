@@ -166,3 +166,41 @@
     }
   }
 }
+
+/* ---------------------------------------------- Product demo (ProductDemo.tsx) */
+@keyframes demo-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+@keyframes demo-rise {
+  from { opacity: 0; transform: translateY(18%) rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes demo-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes demo-choose {
+  0%, 45% { box-shadow: 0 0 0 0 transparent; transform: none; }
+  60%, 100% { box-shadow: 0 0 0 3px var(--color-champagne); transform: scale(1.04); }
+}
+@keyframes demo-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes demo-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+@keyframes demo-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-root *,
+  .demo-root *::before,
+  .demo-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -13,7 +13,6 @@ describe("billing config", () => {
       ["studio", 3999, 260],
     ]);
     assert.deepEqual(config.topUp, { priceInr: 199, credits: 8 });
-    assert.equal(config.signupCredits, 0);
     assert.equal(config.creditsPerImage, 1);
     assert.equal(config.lowCreditThreshold, 3);
     assert.equal(config.plans.filter((p) => p.recommended).length, 1);
@@ -33,14 +32,12 @@ describe("billing config", () => {
       BILLING_GROWTH_CREDITS: "100",
       BILLING_TOPUP_PRICE_INR: "199",
       BILLING_TOPUP_CREDITS: "5",
-      BILLING_SIGNUP_CREDITS: "0",
       BILLING_CREDITS_PER_IMAGE: "2",
       BILLING_LOW_CREDIT_THRESHOLD: "5",
     });
     assert.equal(findPlan(config, "growth")?.priceInr, 1999);
     assert.equal(findPlan(config, "growth")?.creditsPerMonth, 100);
     assert.deepEqual(config.topUp, { priceInr: 199, credits: 5 });
-    assert.equal(config.signupCredits, 0);
     assert.equal(config.creditsPerImage, 2);
     assert.equal(config.lowCreditThreshold, 5);
   });

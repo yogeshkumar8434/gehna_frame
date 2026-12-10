@@ -10,6 +10,7 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
     { label: "Start creating", href: site.links.create },
     { label: "Sign in", href: site.links.signIn },
     { label: "Pricing", href: `${anchorBase}#pricing` },
+    { label: "How it works guide", href: "/how-it-works" },
   ];
   // Unpublished links (null) are hidden until the pages exist.
   const company: FooterLink[] = [

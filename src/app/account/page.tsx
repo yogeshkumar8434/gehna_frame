@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { AccountActions } from "@/components/auth/AccountActions";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
+import { PremiumBadge } from "@/components/landing/AccountChip";
 import { CtaLink } from "@/components/landing/primitives";
+import { isPremiumStatus } from "@/lib/billing/premium";
 import { requireSession } from "@/lib/auth/session";
 import { getBillingSummary } from "@/lib/billing/service";
 import { listRecentGenerations, type GenerationSummary } from "@/lib/db/generations";
@@ -67,23 +69,24 @@ async function AccountDetails() {
         <section
           aria-labelledby="credits-heading"
           className={`flex flex-wrap items-center justify-between gap-4 border p-5 ${
-            billing.balance <= billing.lowCreditThreshold ? "border-champagne-deep/30 bg-cream/60" : "border-obsidian/10"
+            billing.balance > 0 && billing.balance <= billing.lowCreditThreshold ? "border-champagne-deep/30 bg-cream/60" : "border-obsidian/10"
           }`}
         >
           <div>
-            <h2 id="credits-heading" className="eyebrow text-ink-muted">
+            <h2 id="credits-heading" className="eyebrow flex items-center gap-3 text-ink-muted">
               Credits
+              {isPremiumStatus(billing.subscription?.status) ? <PremiumBadge planName={billing.subscription?.planName} /> : null}
             </h2>
             <p className="mt-1.5">
               <span className="font-display text-3xl">{billing.balance}</span>{" "}
               <span className="text-sm text-ink-muted">
-                {billing.subscription ? `· ${billing.subscription.planName} plan` : "· no plan"}
-                {billing.balance <= billing.lowCreditThreshold ? " · running low" : ""}
+                {billing.subscription ? `· ${billing.subscription.planName} plan` : "· no plan yet"}
+                {billing.balance > 0 && billing.balance <= billing.lowCreditThreshold ? " · running low" : ""}
               </span>
             </p>
           </div>
           <CtaLink href="/billing" size="md">
-            {billing.balance <= billing.lowCreditThreshold ? "Add credits" : "Credits & plans"}
+            {billing.balance === 0 && !billing.subscription ? "Choose a plan" : billing.balance <= billing.lowCreditThreshold ? "Add credits" : "Credits & plans"}
           </CtaLink>
         </section>
       ) : null}

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  * Keep it in sync with the code (auth, storage, providers, analytics). It should
  * be reviewed by a qualified legal adviser before being relied on.
  */
-const LAST_UPDATED = "10 December 2026";
+const LAST_UPDATED = "11 December 2026";
 
 const link = "font-medium text-obsidian underline decoration-champagne underline-offset-4";
 
@@ -175,7 +175,7 @@ const sections: LegalSection[] = [
           <li>have your account, photos and personal data erased;</li>
           <li>withdraw your consent to further processing;</li>
           <li>nominate another person to exercise these rights on your behalf in the event of death or incapacity;</li>
-          <li>raise a grievance with us, and, if it is not resolved, with the Data Protection Board of India.</li>
+          <li>raise a question or complaint with us about how your data is handled.</li>
         </ul>
         <p>
           To make a request, email <MailLink subject="Privacy request" /> from the email address linked to your account, or
@@ -222,7 +222,7 @@ const sections: LegalSection[] = [
   },
   {
     id: "contact",
-    title: "Contact and grievance redressal",
+    title: "Contact us",
     body: (
       <p>
         For any question, request or complaint about this policy or your personal data, please write to{" "}
