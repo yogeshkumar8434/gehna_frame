@@ -31,6 +31,9 @@ function sendLater(email: Parameters<typeof sendEmail>[0]) {
 
 export const auth = betterAuth({
   appName: "GehnaFrame",
+  // Failed OAuth flows land on the branded sign-in page (it shows "Google sign-in
+  // didn't complete") instead of the homepage with a bare ?error= code.
+  onAPIError: { errorURL: "/sign-in" },
   // Links in emails are built from this. NEXT_PUBLIC_SITE_URL is baked in at build
   // time, so links still point at https://gehnaframe.in if BETTER_AUTH_URL is unset.
   baseURL: env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, ""),
