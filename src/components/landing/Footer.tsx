@@ -15,6 +15,7 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
   const company: FooterLink[] = [
     { label: "Contact", href: site.links.contact },
     { label: "Privacy Policy", href: site.links.privacy },
+    { label: "Refund Policy", href: site.links.refund },
     { label: "Terms of Service", href: site.links.terms },
   ].filter((l) => l.href);
 

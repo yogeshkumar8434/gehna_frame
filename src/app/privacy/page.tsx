@@ -1,213 +1,257 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { Footer } from "@/components/landing/Footer";
-import { Navbar } from "@/components/landing/Navbar";
-import { Container } from "@/components/landing/primitives";
-import { site } from "@/content/site";
+import NextLink from "next/link";
+import { LegalPage, MailLink, type LegalSection } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How GehnaFrame collects, uses and protects your personal data and the jewellery photos you upload.",
+  description:
+    "How GehnaFrame collects, uses, stores and protects your personal data and the jewellery photos you upload, and the rights you have under Indian law.",
   alternates: { canonical: "/privacy" },
 };
 
 /**
  * Plain-language privacy policy describing what the app actually does.
- * Keep it in sync with the code (auth, storage, providers, analytics) and have
- * it reviewed by a legal adviser before relying on it.
+ * Keep it in sync with the code (auth, storage, providers, analytics). It should
+ * be reviewed by a qualified legal adviser before being relied on.
  */
-const LAST_UPDATED = "9 December 2026";
+const LAST_UPDATED = "10 December 2026";
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="border-t border-obsidian/12 pt-10">
-      <h2 id={id} className="font-display text-[1.85rem] leading-tight font-medium">
-        {title}
-      </h2>
-      <div className="mt-4 space-y-4 text-[1rem] leading-relaxed text-ink-muted [&_li]:pl-1 [&_strong]:font-medium [&_strong]:text-obsidian [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
-        {children}
-      </div>
-    </section>
-  );
-}
+const link = "font-medium text-obsidian underline decoration-champagne underline-offset-4";
 
-const mail = (
-  <a href={`mailto:${site.email}`} className="font-medium text-obsidian underline decoration-champagne underline-offset-4">
-    {site.email}
-  </a>
-);
+const sections: LegalSection[] = [
+  {
+    id: "collect",
+    title: "Information we collect",
+    body: (
+      <>
+        <p>We collect only the information we need to provide and protect the service:</p>
+        <ul>
+          <li>
+            <strong>Account information</strong> — your name, email address and password (stored only as a secure,
+            one-way hash). If you choose to sign in with Google, Google shares your name, email address and profile picture
+            with us.
+          </li>
+          <li>
+            <strong>Your photos and creations</strong> — the jewellery photos you upload, the photographs we generate for
+            you, and details of each request, such as the style you selected and the AI&rsquo;s description of the piece.
+          </li>
+          <li>
+            <strong>Purchases and credits</strong> — your plan, credit balance and history, and payment references such as
+            order, payment and subscription IDs, amounts and status. Card, UPI and bank details are entered directly on our
+            payment partner Razorpay&rsquo;s secure checkout and are never seen or stored by us.
+          </li>
+          <li>
+            <strong>Security information</strong> — for each sign-in session, the IP address and browser type, used to keep
+            your account secure and detect misuse.
+          </li>
+          <li>
+            <strong>Messages</strong> — your name, email address and message when you contact us. To protect the contact form
+            from spam, we store a one-way hash of your IP address, not the address itself.
+          </li>
+          <li>
+            <strong>Website usage</strong> — anonymous, aggregated statistics such as pages viewed, referring website,
+            browser, device type and country. These are collected without cookies and do not identify you.
+          </li>
+        </ul>
+        <p>
+          We do not collect sensitive personal data such as health, biometric or government identity information, and we
+          ask that you do not upload it.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "use",
+    title: "How we use your information",
+    body: (
+      <>
+        <ul>
+          <li>To create and manage your account, verify your email address and let you reset your password.</li>
+          <li>To analyse the jewellery in your photos and generate the photographs you request, and to let you view and download them.</li>
+          <li>To process payments, add and track credits, manage subscriptions, and return credits when a photo cannot be created.</li>
+          <li>To send essential service emails, such as verification, password reset, payment and low-credit notices.</li>
+          <li>To respond to your questions and support requests.</li>
+          <li>To keep the service secure, prevent fraud and abuse, and meet our legal obligations.</li>
+          <li>To understand, in aggregate, how the website is used so that we can improve it.</li>
+        </ul>
+        <p>
+          We do not sell or rent your personal data. We do not use your photos for advertising, and we never publish your
+          uploads or generated images. They are visible only to you through your account.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "basis",
+    title: "Legal basis for processing",
+    body: (
+      <p>
+        We process your personal data under India&rsquo;s Digital Personal Data Protection Act, 2023 on the basis of the
+        consent you give when you create an account and use the service, and for legitimate uses permitted by law, such as
+        completing a purchase you request, preventing fraud and complying with legal obligations. You can withdraw your
+        consent at any time (see &ldquo;Your rights&rdquo;); this does not affect processing carried out before you withdraw it.
+      </p>
+    ),
+  },
+  {
+    id: "share",
+    title: "How we share information",
+    body: (
+      <>
+        <p>
+          We share personal data only with carefully selected service providers who process it on our behalf, under
+          contract, and only for the purposes described in this policy. They include providers of:
+        </p>
+        <ul>
+          <li>cloud hosting, secure file storage and databases;</li>
+          <li>AI image analysis and generation, which receive the photos you upload in order to create your photographs;</li>
+          <li>payment processing and subscription billing;</li>
+          <li>email delivery and account security;</li>
+          <li>privacy-friendly website analytics and network protection.</li>
+        </ul>
+        <p>
+          If you choose to sign in with Google, Google processes that sign-in under its own privacy policy. We may also
+          disclose information if required by law, court order or a government authority, or where necessary to protect the
+          rights, property or safety of our users, the public or GehnaFrame.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "transfers",
+    title: "International data transfers",
+    body: (
+      <p>
+        Some of our service providers store or process data on servers outside India. Where this happens, we choose
+        providers that apply strong security and confidentiality commitments, and we transfer data only as permitted under
+        Indian law.
+      </p>
+    ),
+  },
+  {
+    id: "retention",
+    title: "How long we keep information",
+    body: (
+      <ul>
+        <li>
+          <strong>Account data, photos and history</strong> — for as long as your account is active, so you can return to
+          your work.
+        </li>
+        <li>
+          <strong>Payment and billing records</strong> — for as long as required by tax and accounting laws.
+        </li>
+        <li>
+          <strong>Messages</strong> — for as long as needed to handle your request and any follow-up.
+        </li>
+        <li>
+          <strong>After account deletion</strong> — we delete or anonymise your personal data and images, except for records
+          we are legally required to keep.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "security",
+    title: "How we protect information",
+    body: (
+      <p>
+        All data is encrypted in transit using HTTPS. Your photos are stored privately and are shown to you only through
+        short-lived, signed links. Passwords are stored as one-way hashes, and access to our systems is restricted to what
+        is needed to run the service. No method of storage or transmission is completely secure, but we work to protect your
+        information and will act promptly, including notifying you and the authorities where required, if a security
+        incident affects your data.
+      </p>
+    ),
+  },
+  {
+    id: "rights",
+    title: "Your rights",
+    body: (
+      <>
+        <p>Subject to applicable law, you have the right to:</p>
+        <ul>
+          <li>request a summary of the personal data we hold about you and how we use it;</li>
+          <li>have inaccurate or incomplete data corrected or updated;</li>
+          <li>have your account, photos and personal data erased;</li>
+          <li>withdraw your consent to further processing;</li>
+          <li>nominate another person to exercise these rights on your behalf in the event of death or incapacity;</li>
+          <li>raise a grievance with us, and, if it is not resolved, with the Data Protection Board of India.</li>
+        </ul>
+        <p>
+          To make a request, email <MailLink subject="Privacy request" /> from the email address linked to your account, or
+          use our{" "}
+          <NextLink href="/contact" className={link}>
+            contact form
+          </NextLink>{" "}
+          and choose &ldquo;Privacy request&rdquo;. We may need to verify your identity before acting on a request.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "cookies",
+    title: "Cookies",
+    body: (
+      <p>
+        We use only essential cookies, which keep you signed in and secure your session. We do not use advertising or
+        cross-site tracking cookies, and our analytics work without cookies. The payment window provided by our payment
+        partner may set its own cookies while you complete a payment.
+      </p>
+    ),
+  },
+  {
+    id: "children",
+    title: "Children",
+    body: (
+      <p>
+        GehnaFrame is a business service intended for people aged 18 and over. We do not knowingly collect personal data
+        from children. If you believe a child has provided us with personal data, please contact us and we will delete it.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    body: (
+      <p>
+        We may update this policy from time to time as our service or the law changes. We will update the date at the top
+        of this page, and for significant changes we will notify account holders by email or within the service before the
+        changes take effect.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact and grievance redressal",
+    body: (
+      <p>
+        For any question, request or complaint about this policy or your personal data, please write to{" "}
+        <MailLink subject="Privacy" /> with the subject &ldquo;Privacy&rdquo;. We will acknowledge your message promptly and
+        aim to resolve it within 30 days. This policy is governed by the laws of India.
+      </p>
+    ),
+  },
+];
 
 export default function PrivacyPage() {
   return (
-    <>
-      <Navbar variant="solid" anchorBase="/" />
-      <main id="main" className="flex-1 bg-ivory pt-28 pb-24 sm:pt-36 sm:pb-32">
-        <Container className="max-w-3xl">
-          <p className="eyebrow flex items-center gap-3 text-champagne-deep">
-            <span aria-hidden className="h-px w-8 bg-champagne" />
-            Legal
-          </p>
-          <h1 className="mt-6 font-display text-display-md font-medium">Privacy Policy</h1>
-          <p className="mt-4 text-sm text-ink-muted">Last updated: {LAST_UPDATED}</p>
-          <p className="mt-8 text-[1.05rem] leading-relaxed text-ink-muted">
-            This policy explains what personal data {site.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects when you use{" "}
-            {site.url.replace(/^https?:\/\//, "")}, why we collect it, who we share it with and the choices you have. We
-            collect only what we need to run the service, and we never sell your data.
-          </p>
-
-          <div className="mt-12 space-y-10">
-            <Section id="collect" title="1. What we collect">
-              <ul>
-                <li>
-                  <strong>Account details</strong> — your name, email address and a securely hashed password. If you sign in
-                  with Google, we receive your name, email address and profile picture from Google.
-                </li>
-                <li>
-                  <strong>Sign-in sessions</strong> — a session cookie, plus the IP address and browser type of each session,
-                  to keep you signed in and protect your account.
-                </li>
-                <li>
-                  <strong>Photos you upload and images we create</strong> — your jewellery photos, the generated photographs,
-                  and details about each run (the style you chose and the AI&rsquo;s description of the piece).
-                </li>
-                <li>
-                  <strong>Credits and payments</strong> — your plan, credit balance and history, and payment references
-                  (order, payment and subscription IDs, amounts and status). Card, UPI and bank details are entered on
-                  Razorpay&rsquo;s checkout and are never seen or stored by us.
-                </li>
-                <li>
-                  <strong>Messages you send us</strong> — your name, email and message when you use the contact form or write
-                  to {mail}. For spam protection we store a one-way hash of your IP address with the message.
-                </li>
-                <li>
-                  <strong>Website usage</strong> — anonymous, aggregated statistics such as pages visited, referring site,
-                  browser and country. This uses no cookies and does not identify you.
-                </li>
-              </ul>
-            </Section>
-
-            <Section id="use" title="2. How we use it">
-              <ul>
-                <li>To create your account, sign you in and keep it secure (including email verification and password resets).</li>
-                <li>To analyse your photo and create the jewellery photographs you ask for, and to let you view and download them.</li>
-                <li>To process payments, add credits, manage subscriptions and refund credits when a photo can&rsquo;t be created.</li>
-                <li>To send service emails, such as verification, password reset and low-credit reminders.</li>
-                <li>To answer your questions and support requests.</li>
-                <li>To prevent abuse and fraud, and to understand how the website is used so we can improve it.</li>
-              </ul>
-              <p>
-                We do not use your photos to advertise, and we do not sell or rent your personal data. We do not publish your
-                uploads or generated images anywhere; only you can access them through your account.
-              </p>
-            </Section>
-
-            <Section id="share" title="3. Who we share it with">
-              <p>We use trusted service providers who process data on our behalf, only for the purposes above:</p>
-              <ul>
-                <li>
-                  <strong>Google (Gemini API)</strong> — your uploaded photo is sent to Google&rsquo;s Gemini models to analyse the
-                  jewellery and generate the new photograph.
-                </li>
-                <li>
-                  <strong>Amazon Web Services</strong> — secure storage of uploaded and generated images, and hosting of the
-                  application.
-                </li>
-                <li>
-                  <strong>MongoDB Atlas</strong> — our database for accounts, credits, payments records and generation history.
-                </li>
-                <li>
-                  <strong>Razorpay</strong> — payment processing and subscriptions.
-                </li>
-                <li>
-                  <strong>Resend</strong> — delivery of service emails.
-                </li>
-                <li>
-                  <strong>Better Auth Infrastructure</strong> — account security and sign-in monitoring (account and
-                  session activity).
-                </li>
-                <li>
-                  <strong>Google sign-in</strong> — only if you choose to sign in with Google.
-                </li>
-                <li>
-                  <strong>Umami</strong> — privacy-friendly, cookieless website analytics.
-                </li>
-                <li>
-                  <strong>Cloudflare</strong> — network security and fast delivery of the website.
-                </li>
-              </ul>
-              <p>
-                We may also disclose information when required by law, or to protect the rights and safety of our users and
-                {" "}{site.name}. Some providers store or process data outside India; we rely on their contractual and
-                security commitments to protect it.
-              </p>
-            </Section>
-
-            <Section id="cookies" title="4. Cookies">
-              <p>
-                We use only essential cookies needed to keep you signed in and to secure your session. We do not use
-                advertising or cross-site tracking cookies, and our analytics are cookieless. Razorpay&rsquo;s checkout window may
-                set its own cookies while you pay.
-              </p>
-            </Section>
-
-            <Section id="retention" title="5. How long we keep it">
-              <p>
-                We keep your account data, images and history while your account is active, so you can return to your work.
-                Payment records are kept for as long as tax and accounting laws require. Contact messages are kept for as long
-                as needed to deal with your request. When you ask us to delete your account, we delete or anonymise your
-                personal data and images, except what we must keep by law.
-              </p>
-            </Section>
-
-            <Section id="security" title="6. Security">
-              <p>
-                Data is encrypted in transit (HTTPS). Images are stored privately and shown to you only through short-lived,
-                signed links. Passwords are hashed, and access to our systems is restricted. No system is perfectly secure, but
-                we work to protect your information and will act promptly if something goes wrong.
-              </p>
-            </Section>
-
-            <Section id="rights" title="7. Your rights and choices">
-              <p>
-                Under India&rsquo;s Digital Personal Data Protection Act, 2023 and other applicable laws, you can ask us to:
-              </p>
-              <ul>
-                <li>tell you what personal data we hold about you and how we use it;</li>
-                <li>correct or update inaccurate data;</li>
-                <li>delete your account, photos and personal data;</li>
-                <li>withdraw consent where we rely on it (this won&rsquo;t affect what was done before).</li>
-              </ul>
-              <p>
-                Email {mail} from the address linked to your account, or use the contact form and choose
-                &ldquo;Privacy request&rdquo;. We may need to verify your identity before acting on a request. You can also cancel
-                a subscription at any time from your billing page.
-              </p>
-            </Section>
-
-            <Section id="children" title="8. Children">
-              <p>
-                {site.name} is a business tool and is not intended for anyone under 18. We do not knowingly collect personal
-                data from children; if you believe a child has given us data, please contact us and we will delete it.
-              </p>
-            </Section>
-
-            <Section id="changes" title="9. Changes to this policy">
-              <p>
-                We may update this policy as the service changes. We will change the date at the top, and for significant
-                changes we will let account holders know by email or in the app.
-              </p>
-            </Section>
-
-            <Section id="contact" title="10. Contact and grievances">
-              <p>
-                For any question, request or complaint about your personal data, write to {mail} with the subject
-                &ldquo;Privacy&rdquo;. We will acknowledge your message and respond as soon as possible.
-              </p>
-            </Section>
-          </div>
-        </Container>
-      </main>
-      <Footer anchorBase="/" />
-    </>
+    <LegalPage
+      title="Privacy Policy"
+      lastUpdated={LAST_UPDATED}
+      intro={
+        <p>
+          This Privacy Policy explains how GehnaFrame (&ldquo;GehnaFrame&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo; or
+          &ldquo;our&rdquo;) collects, uses, shares and protects your personal data when you visit our website or use our AI
+          jewellery photography service. By using GehnaFrame, you agree to the practices described here.
+        </p>
+      }
+      summary={[
+        "We collect only what we need to run the service: your account details, the photos you upload and the images we create for you.",
+        "Your photos are private to your account. We never publish them, use them for advertising or sell your data.",
+        "Payments are handled by Razorpay; we never see or store your card, UPI or bank details.",
+        "You can ask us to access, correct or delete your data at any time.",
+      ]}
+      sections={sections}
+    />
   );
 }

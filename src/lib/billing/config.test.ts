@@ -13,7 +13,7 @@ describe("billing config", () => {
       ["studio", 3999, 260],
     ]);
     assert.deepEqual(config.topUp, { priceInr: 199, credits: 8 });
-    assert.equal(config.signupCredits, 3);
+    assert.equal(config.signupCredits, 0);
     assert.equal(config.creditsPerImage, 1);
     assert.equal(config.lowCreditThreshold, 3);
     assert.equal(config.plans.filter((p) => p.recommended).length, 1);

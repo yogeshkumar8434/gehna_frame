@@ -36,7 +36,7 @@ export default function BillingPage({ searchParams }: PageProps<"/billing">) {
 }
 
 const REASON_LABEL: Record<LedgerItem["reason"], string> = {
-  grant: "Free credits",
+  grant: "Bonus credits",
   purchase: "Top-up",
   subscription: "Monthly plan",
   generation: "Photo created",

@@ -236,7 +236,12 @@ export const faqs: Faq[] = [
   {
     question: "How do image credits work?",
     answer:
-      "Each photo you create uses one image credit. New accounts get free credits to try GehnaFrame. Monthly plans add a fresh batch of credits every month, and you can buy a top-up pack whenever you run low. If a photo can't be created, its credit is returned automatically.",
+      "Each photo you create uses one image credit. Monthly plans add a fresh batch of credits every month, and you can buy a top-up pack whenever you run low. If a photo can't be created, its credit is returned automatically.",
+  },
+  {
+    question: "Can I get a refund?",
+    answer:
+      "All payments for plans and top-ups are final and non-refundable, because credits are added to your account straight away. If a photo can't be created, its credit is returned automatically, and if you're not happy with a result, contact us at hello@gehnaframe.in and our team will work with you on it. See our Cancellation & Refund Policy for full details.",
   },
 ];
 

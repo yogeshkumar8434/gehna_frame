@@ -59,6 +59,12 @@ export function PricingSection() {
                 </li>
               ))}
             </ul>
+            <p className="mt-6 text-sm text-ink-muted">
+              Plans renew monthly. All payments are final.{" "}
+              <NextLink href="/refund-policy" className="text-obsidian underline decoration-champagne underline-offset-4">
+                Cancellation &amp; Refund Policy
+              </NextLink>
+            </p>
           </div>
 
           <div className="flex flex-col justify-between gap-5 border border-obsidian/12 bg-cream p-7 lg:col-span-5">

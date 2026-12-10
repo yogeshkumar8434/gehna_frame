@@ -1,6 +1,7 @@
 "use client";
 
 import { trackEvent } from "@/lib/analytics";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "@heroui/styles";
@@ -151,7 +152,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
 
       {!paymentsEnabled ? (
         <p role="status" className="border border-champagne/40 bg-cream/60 p-4 text-sm text-obsidian">
-          Online payments are being set up. You can still use your free credits.
+          Online payments are being set up. Please check back shortly, or contact us if you need credits now.
         </p>
       ) : null}
 
@@ -253,7 +254,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
         <h2 id="plans-heading" className="font-display text-3xl text-obsidian">
           {subscription ? "Plans" : "Choose a monthly plan"}
         </h2>
-        <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over. Cancel anytime.</p>
+        <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {plans.map((plan) => {
             const current = subscription?.planId === plan.id;
@@ -305,7 +306,13 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
         {subscription && !subscription.cancelAtPeriodEnd ? (
           <p className="mt-3 text-xs text-ink-muted">To switch plans, cancel your current plan first.</p>
         ) : null}
-        <p className="mt-6 text-xs text-ink-muted">Payments are processed securely by Razorpay (UPI, cards, netbanking).</p>
+        <p className="mt-6 text-xs text-ink-muted">
+          Payments are processed securely by Razorpay (UPI, cards, netbanking). All payments are final; see our{" "}
+          <NextLink href="/refund-policy" className="underline underline-offset-2">
+            Cancellation &amp; Refund Policy
+          </NextLink>
+          .
+        </p>
       </section>
     </div>
   );

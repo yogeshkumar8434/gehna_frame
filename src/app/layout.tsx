@@ -26,33 +26,55 @@ const manrope = Manrope({
   display: "swap",
 });
 
+/** 150–160 characters: what it is, who it's for, and why click. */
+const SEO_DESCRIPTION =
+  "Turn a phone photo of your jewellery into studio-quality model and product photographs in minutes. Six luxury styles for Indian jewellery brands and sellers.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} — ${site.tagline}`,
-    template: `%s · ${site.name}`,
+    // Primary search phrase first, brand last (~55 characters).
+    default: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    template: `%s | ${site.name}`,
   },
-  description: site.description,
+  description: SEO_DESCRIPTION,
   applicationName: site.name,
   keywords: [
     "AI jewellery photography",
-    "jewellery product photos",
+    "jewellery product photography",
+    "jewellery photoshoot online",
     "jewellery model photoshoot",
+    "AI model for jewellery",
+    "jewellery photo editing",
     "Indian jewellery ecommerce",
     "jewellery catalogue images",
+    "jewelry product photos",
   ],
+  category: "technology",
+  // Let Google show large image previews (important for image search).
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
+  },
+  formatDetection: { email: false, telephone: false, address: false },
   openGraph: {
     type: "website",
     siteName: site.name,
-    title: `${site.name} — ${site.tagline}`,
-    description: site.description,
+    title: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    description: SEO_DESCRIPTION,
+    url: site.url,
     locale: "en_IN",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${site.name} — ${site.tagline}`,
-    description: site.description,
+    title: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    description: SEO_DESCRIPTION,
   },
+  // Optional HTML-tag verification for Google Search Console (DNS verification needs nothing here).
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
 export const viewport: Viewport = {

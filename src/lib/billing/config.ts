@@ -30,7 +30,7 @@ export type BillingConfig = {
   currency: "INR";
   plans: BillingPlan[];
   topUp: TopUpPack;
-  /** Free credits every new account starts with. */
+  /** Free credits every new account starts with (default 0: no free trial). */
   signupCredits: number;
   /** Credits charged per generated photo (refunded if no photo is delivered). */
   creditsPerImage: number;
@@ -91,7 +91,7 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig {
       priceInr: intEnv(env, "BILLING_TOPUP_PRICE_INR", 199, 1),
       credits: intEnv(env, "BILLING_TOPUP_CREDITS", 8, 1),
     },
-    signupCredits: intEnv(env, "BILLING_SIGNUP_CREDITS", 3),
+    signupCredits: intEnv(env, "BILLING_SIGNUP_CREDITS", 0),
     creditsPerImage: intEnv(env, "BILLING_CREDITS_PER_IMAGE", 1, 1),
     lowCreditThreshold: intEnv(env, "BILLING_LOW_CREDIT_THRESHOLD", 3),
   };
