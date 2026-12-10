@@ -1,18 +1,16 @@
 # Manual deploy / rollback of a prebuilt image to Coolify.
 #
-# Never runs automatically. Start it from GitHub → Actions → "Deploy" → Run
-# workflow, and give the full 40-character commit SHA of a build that CI already
-# verified and pushed (ghcr.io/<owner>/<repo>:sha-<sha>). Rolling back is the
-# same action with an older SHA.
+# Normal releases deploy automatically from CI (ci.yml → "deploy" job, image
+# tag "latest"). Use this to roll back or redeploy a specific build: Actions →
+# "Deploy" → Run workflow, with the full 40-character commit SHA of a build that
+# CI already verified and pushed (ghcr.io/<owner>/<repo>:sha-<sha>).
 #
-# The Lightsail server only pulls the image; nothing is built there.
+# It pins Coolify to sha-<SHA>, so automatic deploys pause until the Coolify
+# image tag is "latest" again: run this with the newest main SHA and
+# "resume_latest" ticked, or change the tag in Coolify.
 #
-# Required (Settings → Environments → "production"):
-#   secrets:   COOLIFY_URL        e.g. https://coolify.example.com (reachable from GitHub)
-#              COOLIFY_API_TOKEN  Coolify API token with "write" + "deploy" scoped to this app
-#              COOLIFY_APP_UUID   the Coolify application's UUID
-#   variables: NEXT_PUBLIC_SITE_URL (optional; default https://gehnaframe.in)
-# Add "Required reviewers" to the environment so every deploy needs approval.
+# Secrets (repository): COOLIFY_WEBHOOK, COOLIFY_TOKEN (needs write + deploy).
+# Add "Required reviewers" to the "production" environment to approve each run.
 
 name: Deploy
 
@@ -23,6 +21,10 @@ on:
         description: "Full 40-char commit SHA whose image to deploy (sha-<SHA> tag)"
         required: true
         type: string
+      resume_latest:
+        description: "Use the 'latest' tag instead of pinning (resumes automatic deploys; SHA must be the newest main build)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-production
@@ -56,6 +58,8 @@ jobs:
             --jq '[.workflow_runs[] | select(.conclusion=="success")] | length')
           [ "$conclusion" -gt 0 ] || { echo "::error::No successful CI push run for $SHA"; exit 1; }
 
+      - uses: actions/checkout@v5
+
       - name: Log in to GHCR (read-only)
         uses: docker/login-action@v3
         with:
@@ -69,45 +73,11 @@ jobs:
             || { echo "::error::$IMAGE_NAME:sha-$SHA not found in GHCR"; exit 1; }
           echo "Deploying $IMAGE_NAME:sha-$SHA"
 
-      - name: Point Coolify at the image tag
+      # Pins Coolify to sha-<SHA> (rollback), or with resume_latest back to "latest".
+      - name: Deploy and verify
         env:
-          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
-          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
-        run: |
-          set -euo pipefail
-          body=$(jq -n --arg n "$IMAGE_NAME" --arg t "sha-$SHA" \
-            '{docker_registry_image_name: $n, docker_registry_image_tag: $t}')
-          code=$(curl -sS -o resp.json -w '%{http_code}' -X PATCH \
-            -H "Authorization: Bearer $COOLIFY_API_TOKEN" -H "Content-Type: application/json" \
-            --data "$body" "$COOLIFY_URL/api/v1/applications/$COOLIFY_APP_UUID")
-          [ "$code" -lt 300 ] || { echo "::error::Coolify update failed (HTTP $code)"; jq -r '.message? // empty' resp.json; exit 1; }
-          rm -f resp.json
-
-      - name: Trigger Coolify deployment
-        env:
-          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
-          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
-        run: |
-          set -euo pipefail
-          code=$(curl -sS -o resp.json -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
-            "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID&force=false")
-          [ "$code" -lt 300 ] || { echo "::error::Coolify deploy failed (HTTP $code)"; jq -r '.message? // empty' resp.json; exit 1; }
-          jq -r '.deployments[]? | "Coolify deployment \(.deployment_uuid): \(.message)"' resp.json
-          rm -f resp.json
-
-      - name: Wait for the new release to be live
-        run: |
-          for i in $(seq 1 60); do
-            release=$(curl -fsS "$SITE_URL/api/health" 2>/dev/null | jq -r '.release // empty' || true)
-            if [ "$release" = "$SHA" ]; then
-              echo "Live: $SITE_URL is serving $SHA"
-              echo "### Deployed \`sha-$SHA\` to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "::error::$SITE_URL/api/health did not report $SHA within 10 minutes (currently: ${release:-unreachable}). Check the Coolify deployment logs; the previous container keeps serving until the new one is healthy."
-          exit 1
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+          SET_TAG: ${{ inputs.resume_latest && 'latest' || format('sha-{0}', inputs.sha) }}
+        run: bash scripts/coolify-deploy.sh

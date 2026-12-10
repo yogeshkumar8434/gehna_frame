@@ -278,7 +278,7 @@ export default function CreatePage() {
           <span className="flex items-center gap-2">
             <AlertCircle aria-hidden className="size-4 text-champagne-deep" />
             {outOfCredits
-              ? "You're out of credits. Add credits to create more photos."
+              ? "You have no credits yet. Choose a plan or top-up to start creating photos."
               : `Only ${credits!.balance} ${credits!.balance === 1 ? "credit" : "credits"} left.`}
           </span>
           <NextLink

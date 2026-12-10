@@ -75,7 +75,9 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [shownBalance, setShownBalance] = useState(balance);
 
-  const low = shownBalance <= lowCreditThreshold;
+  // An empty balance is a starting point (new accounts begin at 0), not a warning.
+  const empty = shownBalance === 0;
+  const low = !empty && shownBalance <= lowCreditThreshold;
 
   async function buy(next: Exclude<Busy, null | { kind: "cancel" }>) {
     if (busy) return;
@@ -166,10 +168,14 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
             <span className="font-display text-6xl leading-none text-obsidian">{shownBalance}</span>
             <span className="text-sm text-ink-muted">{shownBalance === 1 ? "photo left" : "photos left"}</span>
           </p>
-          {low ? (
+          {empty ? (
+            <p className="mt-4 text-sm text-ink-muted">
+              Choose a monthly plan or buy a top-up pack below to start creating. 1 credit = 1 photo.
+            </p>
+          ) : low ? (
             <p className="mt-4 flex items-center gap-2 text-sm text-champagne-deep">
               <AlertCircle aria-hidden className="size-4" />
-              {shownBalance === 0 ? "You're out of credits. Top up or choose a plan to keep creating." : "Running low — top up so you don't run out."}
+              Running low — top up so you don&apos;t run out.
             </p>
           ) : (
             <p className="mt-4 text-sm text-ink-muted">1 credit = 1 photo. Failed photos are refunded automatically.</p>

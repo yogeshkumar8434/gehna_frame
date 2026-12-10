@@ -10,13 +10,18 @@ git push main ─► CI (GitHub runner): lint · typecheck · tests · docker bu
                                    │ all green
                                    ▼
                   ghcr.io/yogeshkumar8434/gehna_frame:sha-<40-char git sha>   (immutable, private)
+                  ghcr.io/yogeshkumar8434/gehna_frame:latest                  (same image)
                                    │
-   you run "Deploy" (manual, approval) or change the tag in Coolify
+   CI "deploy" job: authenticated POST to the Coolify deploy webhook
                                    ▼
-                  Coolify on Lightsail: docker pull + run   (no npm, no build)
+                  Coolify on Lightsail: docker pull :latest + run   (no npm, no build)
+                                   │
+   CI waits for Coolify to finish, then for /api/health to report the new SHA
 ```
 
-Nothing deploys automatically. You choose which image tag Coolify runs.
+Every push to `main` that passes all checks is deployed automatically. Pull
+requests, `v*` tags and manual CI runs never deploy. Rollbacks use the manual
+"Deploy" workflow (§5).
 
 > **Why the first Coolify deploy failed:** the application was created from the
 > Git repository, so Coolify built it *on the server* with the **Railpack** build
@@ -34,8 +39,9 @@ Nothing deploys automatically. You choose which image tag Coolify runs.
 | `.dockerignore` | Keeps `.env*`, `.git`, `node_modules`, `.next`, `output/`, docs and scripts out of the build context. |
 | `next.config.ts` | `output: "standalone"`, `deploymentId` (= git SHA, version-skew protection during container swaps), `X-Accel-Buffering: no` on `/api/generate` (streamed progress). |
 | `src/app/api/health/route.ts` | `GET`/`HEAD /api/health` → `{"status":"ok","release":"<git sha>","uptimeSeconds":n}`. No database or external calls, so a provider outage never restarts a healthy container. |
-| `.github/workflows/ci.yml` | Checks → image build → smoke test → build-time config check → push to GHCR (push only on `main`/`v*` tags, only if everything passed). |
-| `.github/workflows/deploy.yml` | **Manual** deploy/rollback: you enter a commit SHA; it checks CI passed and the image exists, waits for approval, points Coolify at `sha-<SHA>`, triggers the deploy and waits until `/api/health` reports that SHA. |
+| `.github/workflows/ci.yml` | Checks → image build → smoke test → build-time config check → push `sha-<SHA>` + `latest` to GHCR (main only, only if everything passed) → **deploy job** (`scripts/coolify-deploy.sh`). Manual run with *coolify_check* tests the Coolify connection without deploying. |
+| `.github/workflows/deploy.yml` | **Manual** deploy/rollback: you enter a commit SHA; it checks CI passed and the image exists, waits for approval, pins Coolify to `sha-<SHA>` (or back to `latest` with *resume_latest*), deploys and waits until `/api/health` reports that SHA. |
+| `scripts/coolify-deploy.sh` | Shared deploy logic: validates the HTTPS webhook, checks the token can read the app, skips if the SHA is already live or Coolify is pinned to a rollback tag, POSTs the webhook with the bearer token, polls the Coolify deployment until `finished`/`failed`, then verifies `/api/health`. Never prints the token, Coolify host or app UUID. |
 
 ### Secrets are never in the image
 
@@ -210,12 +216,16 @@ curl -s https://gehnaframe.in/api/health
 ```
 Then sign up, generate one image, and open `/billing` to confirm Mongo, S3, Gemini, Resend and Razorpay all work with the runtime env.
 
-### 4.7 Optional: deploy from GitHub with approval
-Once 4.6 works manually you can use **Actions → Deploy → Run workflow** (enter a SHA):
+### 4.7 Automatic deploys from GitHub Actions
 1. Coolify → Settings → Advanced → **API access: Enabled**.
-2. Coolify → **Keys & Tokens → API tokens** → new token, permissions **write + deploy**, scoped to this application only if your version allows.
-3. GitHub → Settings → Environments → `production` → secrets `COOLIFY_URL` (e.g. `https://coolify.example.com`, must be reachable from GitHub), `COOLIFY_API_TOKEN`, `COOLIFY_APP_UUID` (from the app's URL / Coolify API).
-The workflow checks CI passed for that SHA and the image exists, waits for your approval, sets the app's image tag to `sha-<SHA>`, triggers the deploy, and waits until `/api/health` reports the new SHA. Coolify's own "auto deploy" / webhooks stay **off**.
+2. Coolify → **Keys & Tokens → API tokens** → new token with **read + write + deploy** (write is only used by the manual rollback workflow to change the tag).
+3. Coolify application → **Webhooks** → copy the *Deploy Webhook* URL (`https://<coolify>/api/v1/deploy?uuid=<app-uuid>&force=false`). It must be HTTPS and reachable from GitHub.
+4. GitHub → Settings → Secrets and variables → Actions → **Repository secrets**: `COOLIFY_WEBHOOK` (that URL) and `COOLIFY_TOKEN` (the API token).
+5. Coolify application → General → Docker image `ghcr.io/yogeshkumar8434/gehna_frame`, **tag `latest`**.
+6. **Prevent duplicate deploys:** this is a *Docker Image* application, so leave Coolify's **Auto Deploy** off and don't add GitHub/GitLab "push" webhooks or a GitHub App source to it. GitHub Actions is the only thing that triggers deploys, after the image is published. CI also skips the deploy if the SHA is already live or a newer commit is on `main`, and the shared `deploy-production` concurrency group runs one deployment at a time.
+7. Test without deploying: Actions → **CI** → Run workflow → tick **coolify_check**. It confirms the token, the application and the live release, and changes nothing.
+
+Runtime environment variables stay in Coolify and are untouched by deploys.
 
 ---
 
@@ -224,7 +234,7 @@ The workflow checks CI passed for that SHA and the image exists, waits for your 
 Every release is an immutable `sha-…` tag that stays in GHCR, so rollback = run an older tag:
 
 - **Dashboard:** application → General → change **Tag** to the previous `sha-…` → **Deploy**.
-- **GitHub:** Actions → Deploy → Run workflow with the previous SHA.
+- **GitHub:** Actions → Deploy → Run workflow with the previous SHA. This pins Coolify to that `sha-…` tag, and **automatic deploys pause** (CI logs a warning) until you resume: run Deploy with the newest `main` SHA and tick *resume_latest*, or set the tag back to `latest` in Coolify.
 - Check `curl -s https://gehnaframe.in/api/health` shows the old SHA.
 
 Find previous SHAs in Actions → CI run summaries (or GitHub → Packages → `gehna_frame` → versions). Keep a short note of the last known-good SHA after every successful deploy.

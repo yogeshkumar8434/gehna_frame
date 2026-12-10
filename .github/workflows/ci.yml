@@ -2,11 +2,14 @@
 #
 #   pull_request → lint, typecheck, tests, Docker build + smoke test (not pushed)
 #   push to main → same, then (only if all passed) push
-#                  ghcr.io/<owner>/<repo>:sha-<full git sha>
-#   tag v*.*.*   → same, plus :v1.2.3 tag
+#                  ghcr.io/<owner>/<repo>:sha-<full git sha>  (immutable)
+#                  ghcr.io/<owner>/<repo>:latest              (what Coolify runs)
+#                  and deploy it to Coolify, then verify /api/health
+#   tag v*.*.*   → same as a pull request run, plus a pushed :v1.2.3 tag (no deploy)
+#   manual run   → with "coolify_check" ticked: test Coolify access only, deploy nothing
 #
 # Images are built here on GitHub-hosted runners, never on the Lightsail host.
-# Nothing in this workflow deploys; Coolify pulls a chosen tag (docs/deployment.md).
+# Deploy secrets (repository secrets): COOLIFY_WEBHOOK, COOLIFY_TOKEN.
 #
 # Build-time configuration comes from repository *Variables* (Settings →
 # Secrets and variables → Actions → Variables), not secrets — they are public
@@ -20,6 +23,11 @@ on:
     branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      coolify_check:
+        description: "Only test the Coolify connection (no build, no deploy)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -34,6 +42,7 @@ env:
 jobs:
   verify:
     name: Lint, typecheck, test
+    if: ${{ !inputs.coolify_check }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,11 +93,13 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
-          # Immutable tags only: never deploy a moving tag like "latest".
+          # sha-<commit> is the immutable record of every release (rollbacks).
+          # latest moves with main only; Coolify deploys it.
           flavor: latest=false
           tags: |
-            type=sha,format=long
+            type=sha,format=long,priority=300
             type=semver,pattern=v{{version}}
+            type=raw,value=latest,priority=50,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       # 1) Build for linux/amd64 (the Lightsail CPU) and load into the runner's
       #    Docker so it can be tested. Nothing is published yet.
@@ -211,3 +222,85 @@ jobs:
             echo '```'
             echo "Digest: \`${{ steps.build.outputs.digest }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to production (Coolify)
+    needs: image
+    # Only for pushes to main: never for pull requests, tags or manual runs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Shared with deploy.yml: one production deployment at a time, never cancelled
+    # half-way. A newer queued deploy replaces an older one that hasn't started.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # If main has moved on, the newer commit's own run deploys; don't race it.
+      - name: Skip if a newer commit is on main
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::main is now at $head; that commit's run will deploy it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GHCR (read-only)
+        if: steps.current.outputs.skip == 'false'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Coolify pulls :latest, so it must be exactly the image this run tested.
+      - name: Check latest is this commit's image
+        if: steps.current.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
+          sha_digest=$(digest "$IMAGE_NAME:sha-$SHA")
+          latest_digest=$(digest "$IMAGE_NAME:latest")
+          echo "sha-$SHA → $sha_digest"
+          echo "latest → $latest_digest"
+          [ "$sha_digest" = "$latest_digest" ] || { echo "::error::latest does not point at sha-$SHA"; exit 1; }
+
+      - name: Deploy and verify
+        if: steps.current.outputs.skip == 'false'
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          EXPECTED_SHA: ${{ github.sha }}
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+          # A manual rollback pins Coolify to a sha-… tag; don't override it.
+          REQUIRE_TAG: latest
+        run: bash scripts/coolify-deploy.sh
+
+  coolify-check:
+    name: Test Coolify connection (no deploy)
+    if: github.event_name == 'workflow_dispatch' && inputs.coolify_check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check Coolify access
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          EXPECTED_SHA: ${{ github.sha }}
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+          MODE: check
+        run: bash scripts/coolify-deploy.sh
