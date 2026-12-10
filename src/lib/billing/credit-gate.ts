@@ -2,6 +2,7 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { after } from "next/server";
 import type { CreditGate } from "@/app/api/generate/handler";
+import { site } from "@/content/site";
 import { sendEmail, actionEmail } from "@/lib/auth/email";
 import { serverEnv } from "@/lib/env";
 import { users } from "@/lib/db/users";
@@ -15,7 +16,7 @@ function remindLowCredits(userId: string, balance: number) {
       if (!(await claimLowCreditReminder(userId))) return;
       const user = await users().findOne({ _id: new ObjectId(userId) }, { projection: { email: 1 } });
       if (!user?.email) return;
-      const base = serverEnv().BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+      const base = serverEnv().BETTER_AUTH_URL ?? site.url;
       await sendEmail(
         actionEmail({
           to: user.email,

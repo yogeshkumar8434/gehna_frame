@@ -15,6 +15,8 @@ export type SiteLinks = {
   privacy: string | null;
   /** e.g. "/terms" — hidden while null. */
   terms: string | null;
+  /** Cancellation & refund policy — hidden while null. */
+  refund: string | null;
 };
 
 const links: SiteLinks = {
@@ -23,6 +25,7 @@ const links: SiteLinks = {
   contact: "/contact",
   privacy: "/privacy",
   terms: null,
+  refund: "/refund-policy",
 };
 
 export const site = {
@@ -30,8 +33,8 @@ export const site = {
   tagline: "AI jewellery photography, beautifully crafted.",
   description:
     "Upload a photo of your jewellery and create premium, jewellery-focused product images for your online store, catalogue and campaigns — without organising a traditional studio photoshoot.",
-  /** Set NEXT_PUBLIC_SITE_URL in production so Open Graph URLs are absolute. */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  /** Canonical public address (used for SEO, sitemaps and links). Override with NEXT_PUBLIC_SITE_URL. */
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://gehnaframe.in").replace(/\/+$/, ""),
   /** Static so pages can be fully prerendered (Cache Components). Update yearly. */
   copyrightYear: 2026,
   /** Public contact address (shown on the site; contact-form messages go here). */

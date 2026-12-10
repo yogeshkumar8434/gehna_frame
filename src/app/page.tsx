@@ -10,6 +10,12 @@ import { Navbar } from "@/components/landing/Navbar";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
 import { WhyGehnaFrame } from "@/components/landing/WhyGehnaFrame";
+import { HomeStructuredData } from "@/components/seo/StructuredData";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 /** GehnaFrame marketing landing page. Content lives in src/content/. */
 export default function Home() {
@@ -35,6 +41,7 @@ export default function Home() {
         <FinalCTA />
       </main>
       <Footer />
+      <HomeStructuredData />
     </>
   );
 }

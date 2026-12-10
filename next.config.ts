@@ -29,6 +29,13 @@ const nextConfig: NextConfig = {
   // protection while Coolify swaps the old and new containers.
   deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
   poweredByHeader: false,
+  images: {
+    // Every next/image on the site is a local asset already shipped as compressed
+    // WebP (src/assets). Serving those files as-is makes them static
+    // /_next/static/media/*.webp URLs that Cloudflare caches at the edge, instead of
+    // resizing them with sharp on the 2 GB server on every first request (~1 s each).
+    unoptimized: true,
+  },
   // The dev-only artefact writer (src/lib/agent/report.ts writes under
   // process.cwd()) makes file tracing copy project sources into the bundle.
   // Nothing reads them at runtime, so keep source code out of the image.

@@ -1,0 +1,18 @@
+import type { MetadataRoute } from "next";
+import { site } from "@/content/site";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: `${site.name} — AI Jewellery Photography`,
+    short_name: site.name,
+    description: site.description,
+    start_url: "/",
+    display: "standalone",
+    background_color: "#f7f3ec",
+    theme_color: "#171613",
+    icons: [
+      { src: "/brand/gehnaframe-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+  };
+}

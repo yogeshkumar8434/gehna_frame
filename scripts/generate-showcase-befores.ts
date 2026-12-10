@@ -8,7 +8,7 @@
  * Text prompts only (no reference or third-party photos). Each "before" is then
  * run through the real GehnaFrame pipeline to make its "after":
  *
- *   npm run test:agent -- src/assets/showcase/ring-before.jpg --style signature_studio --out ./output/showcase
+ *   npm run test:agent -- src/assets/showcase/ring-before.webp --style signature_studio --out ./output/showcase
  *
  * so every pair on the site is genuine: the after was generated from the before.
  * Review every image before committing it.

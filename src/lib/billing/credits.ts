@@ -120,14 +120,16 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
 }
 
 /**
- * The user's balance. Creates the account on first use with the sign-up bonus
- * (BILLING_SIGNUP_CREDITS), exactly once per user.
+ * The user's balance. When a sign-up bonus is configured (BILLING_SIGNUP_CREDITS > 0)
+ * it is granted on first use, exactly once per user. With no bonus (the default)
+ * nothing is written: the account is created by the first purchase.
  */
 export async function getBalance(userId: string): Promise<number> {
   await ensureIndexes();
   const account = await creditAccounts().findOne({ userId: oid(userId) }, { projection: { balance: 1 } });
   if (account) return account.balance;
   const { signupCredits } = loadBillingConfig();
+  if (signupCredits <= 0) return 0;
   const result = await applyCredits({
     userId,
     amount: signupCredits,

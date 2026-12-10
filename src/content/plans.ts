@@ -24,14 +24,14 @@ export const PLAN_COPY: PlanCopy[] = [
     name: "Starter",
     audience: "For independent sellers and Instagram shops upgrading their first photos.",
     idealFor: "Refresh your best sellers every month.",
-    features: ["All six photography styles", "Compare with your original before downloading", "Unused credits roll over", "Cancel anytime"],
+    features: ["All six photography styles", "Compare with your original before downloading", "Unused credits roll over"],
   },
   {
     id: "growth",
     name: "Growth",
     audience: "For online stores adding new designs every week.",
     idealFor: "Shoot every new arrival in more than one style.",
-    features: ["Everything in Starter", "Room for regular catalogue updates", "Unused credits roll over", "Cancel anytime"],
+    features: ["Everything in Starter", "Room for regular catalogue updates", "Unused credits roll over"],
     recommended: true,
   },
   {
@@ -39,7 +39,7 @@ export const PLAN_COPY: PlanCopy[] = [
     name: "Brand / Studio",
     audience: "For jewellery brands with large catalogues and campaign calendars.",
     idealFor: "Collection launches and festive campaigns.",
-    features: ["Everything in Growth", "Lowest price per photo", "Unused credits roll over", "Cancel anytime"],
+    features: ["Everything in Growth", "Lowest price per photo", "Unused credits roll over"],
   },
 ];
 
@@ -49,6 +49,5 @@ export const PLAN_INCLUSIONS: string[] = [
   "Jewellery-aware AI that plans every shot",
   "Credit returned automatically if a photo fails",
   "Unused credits roll over",
-  "Cancel anytime, from your account",
   "Secure checkout with Razorpay",
 ];

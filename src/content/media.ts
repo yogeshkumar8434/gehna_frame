@@ -1,18 +1,18 @@
 import type { StaticImageData } from "next/image";
 
-import chokerAfter from "@/assets/showcase/choker-after.jpg";
-import chokerBefore from "@/assets/showcase/choker-before.jpg";
-import jhumkaAfter from "@/assets/showcase/jhumka-after.jpg";
-import jhumkaBefore from "@/assets/showcase/jhumka-before.jpg";
-import jhumkaRoyalAfter from "@/assets/showcase/jhumka-royal-after.jpg";
-import kadaAfter from "@/assets/showcase/kada-after.jpg";
-import kadaBefore from "@/assets/showcase/kada-before.jpg";
-import pendantAfter from "@/assets/showcase/pendant-after.jpg";
-import pendantBefore from "@/assets/showcase/pendant-before.jpg";
-import ringAfter from "@/assets/showcase/ring-after.jpg";
-import ringBefore from "@/assets/showcase/ring-before.jpg";
-import studsAfter from "@/assets/showcase/studs-after.jpg";
-import studsBefore from "@/assets/showcase/studs-before.jpg";
+import chokerAfter from "@/assets/showcase/choker-after.webp";
+import chokerBefore from "@/assets/showcase/choker-before.webp";
+import jhumkaAfter from "@/assets/showcase/jhumka-after.webp";
+import jhumkaBefore from "@/assets/showcase/jhumka-before.webp";
+import jhumkaRoyalAfter from "@/assets/showcase/jhumka-royal-after.webp";
+import kadaAfter from "@/assets/showcase/kada-after.webp";
+import kadaBefore from "@/assets/showcase/kada-before.webp";
+import pendantAfter from "@/assets/showcase/pendant-after.webp";
+import pendantBefore from "@/assets/showcase/pendant-before.webp";
+import ringAfter from "@/assets/showcase/ring-after.webp";
+import ringBefore from "@/assets/showcase/ring-before.webp";
+import studsAfter from "@/assets/showcase/studs-after.webp";
+import studsBefore from "@/assets/showcase/studs-before.webp";
 
 /**
  * Image registry for the landing page.

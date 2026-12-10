@@ -1,10 +1,19 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/content/site";
 
+/** Public, indexable pages only (sign-in, account and app pages are noindex). */
+const PAGES: { path: string; changeFrequency: "weekly" | "monthly" | "yearly"; priority: number; updated: string }[] = [
+  { path: "", changeFrequency: "weekly", priority: 1, updated: "2026-12-10" },
+  { path: "/contact", changeFrequency: "yearly", priority: 0.5, updated: "2026-12-09" },
+  { path: "/privacy", changeFrequency: "yearly", priority: 0.3, updated: "2026-12-10" },
+  { path: "/refund-policy", changeFrequency: "yearly", priority: 0.3, updated: "2026-12-10" },
+];
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    { url: site.url, changeFrequency: "weekly", priority: 1 },
-    { url: `${site.url}/contact`, changeFrequency: "yearly", priority: 0.5 },
-    { url: `${site.url}/privacy`, changeFrequency: "yearly", priority: 0.3 },
-  ];
+  return PAGES.map((p) => ({
+    url: `${site.url}${p.path}`,
+    lastModified: new Date(p.updated),
+    changeFrequency: p.changeFrequency,
+    priority: p.priority,
+  }));
 }
