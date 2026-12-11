@@ -4,6 +4,9 @@ import { getRequestSession } from "@/lib/auth/session";
 import { BillingError } from "@/lib/billing/service";
 import { InsufficientCreditsError } from "@/lib/billing/credits";
 import { logger } from "@/lib/logger";
+import { site } from "@/content/site";
+import { serverEnv } from "@/lib/env";
+import { isSameOrigin } from "@/lib/http/same-origin";
 
 export function json(body: object, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -20,10 +23,9 @@ export async function apiUser(request: Request): Promise<{ response: NextRespons
   return { user: { userId: session.user.id, email: session.user.email, name: session.user.name } };
 }
 
-/** Reject cross-site form posts (browsers always send Origin on POST fetches). */
+/** Reject cross-site form posts (browsers always send Origin on POST fetches). See src/lib/http/same-origin.ts. */
 export function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  return isSameOrigin(request, [site.url, serverEnv().BETTER_AUTH_URL]);
 }
 
 export function errorResponse(error: unknown, context: string) {

@@ -51,7 +51,6 @@ export const EXPECTED_ERROR_CODES: ReadonlySet<string> = new Set([
   "VALIDATION_ERROR",
   // sign-in (wrong password, unknown user, unverified email, rate limits)
   "unauthorized",
-  "forbidden",
   "INVALID_EMAIL_OR_PASSWORD",
   "INVALID_PASSWORD",
   "USER_NOT_FOUND",
@@ -78,6 +77,14 @@ export const EXPECTED_ERROR_CODES: ReadonlySet<string> = new Set([
   "rate_limited",
   "too_many_active",
 ]);
+
+/**
+ * 4xx codes that real customers should never get. A burst usually means a
+ * deployment or proxy problem (e.g. the same-origin check rejecting our own
+ * site), so they are emailed like a server error. Deduplication keeps a
+ * hostile scanner from flooding the inbox.
+ */
+export const ALERTABLE_CLIENT_CODES: ReadonlySet<string> = new Set(["forbidden", "not_configured"]);
 
 /** Services whose failure stops money or sign-ins: always "critical". */
 const CRITICAL_SERVICES: ReadonlySet<Service> = new Set(["mongodb", "razorpay", "email"]);
@@ -113,6 +120,7 @@ export function inferService(input: { route: string; component?: string; errorNa
  */
 export function classifySeverity(input: { statusCode: number | null; thrown: boolean; hasError: boolean; service: Service; errorCode?: string | null }): Severity {
   if (isExpectedCode(input.errorCode)) return "info";
+  if (input.errorCode && ALERTABLE_CLIENT_CODES.has(input.errorCode)) return "error";
   if (input.thrown) return "critical";
   const serverFailure = input.statusCode === null || input.statusCode >= 500;
   if (!input.hasError && !serverFailure) return "info";

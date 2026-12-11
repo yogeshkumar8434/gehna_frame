@@ -90,6 +90,12 @@ describe("monitoring: classification", () => {
     assert.equal(classifySeverity({ statusCode: 404, thrown: false, hasError: false, service: "s3" }), "info");
   });
 
+  it("alerts on 403 forbidden: real customers never get it, so it signals a misconfiguration", () => {
+    const severity = classifySeverity({ statusCode: 403, thrown: false, hasError: false, service: "razorpay", errorCode: "forbidden" });
+    assert.equal(severity, "error");
+    assert.equal(shouldAlert(severity), true);
+  });
+
   it("alerts on unexpected failures; payments, database and email are critical", () => {
     assert.equal(classifySeverity({ statusCode: 503, thrown: false, hasError: true, service: "s3" }), "error");
     assert.equal(classifySeverity({ statusCode: 500, thrown: false, hasError: false, service: "image_generation" }), "error");

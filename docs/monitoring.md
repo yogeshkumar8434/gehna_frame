@@ -56,7 +56,7 @@ Each report goes to three places:
 | Severity | When | Email |
 |---|---|---|
 | `info` | 4xx answers and expected codes: validation errors, wrong passwords, missing sign-in, rate limits, payment cancellations, `client_disconnected`, the `pause-*` kill switches, insufficient credits | never |
-| `error` | 5xx answers, or an unexpected `logger.error` while answering (S3, Gemini, generation) | yes |
+| `error` | 5xx answers, or an unexpected `logger.error` while answering (S3, Gemini, generation), and `forbidden` (403) answers from billing, which real customers never get, so they point to a misconfiguration | yes |
 | `critical` | anything thrown out of a handler, and failures of **MongoDB, Razorpay or email delivery** | yes |
 
 The expected codes are listed in `EXPECTED_ERROR_CODES` in `src/lib/monitoring/classify.ts`.
