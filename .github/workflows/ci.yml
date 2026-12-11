@@ -293,6 +293,9 @@ jobs:
           SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
           # A manual rollback pins Coolify to a sha-… tag; don't override it.
           REQUIRE_TAG: latest
+          # Re-runs rebuild the image for the same commit (e.g. after changing a
+          # repository Variable), so they must deploy even though the SHA is live.
+          FORCE_REDEPLOY: ${{ github.run_attempt != '1' }}
         run: bash scripts/coolify-deploy.sh
 
   coolify-check:

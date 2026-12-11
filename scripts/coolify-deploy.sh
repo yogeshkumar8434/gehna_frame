@@ -13,6 +13,9 @@
 #   REQUIRE_TAG      optional  only deploy if Coolify's image tag is exactly this (e.g. "latest");
 #                              otherwise skip, so a manual rollback pin is never overridden
 #   SET_TAG          optional  set Coolify's image tag to this before deploying (manual rollback)
+#   FORCE_REDEPLOY   optional  "true": deploy even if the site already reports EXPECTED_SHA. Used for
+#                              workflow re-runs, whose image can differ for the same commit (e.g. a
+#                              GitHub Variable such as NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN was changed)
 #   DEPLOY_TIMEOUT   optional  seconds to wait for Coolify to finish (default 900)
 #   HEALTH_TIMEOUT   optional  seconds to wait for /api/health to report EXPECTED_SHA (default 300)
 #
@@ -96,12 +99,20 @@ if [ "$MODE" = check ]; then
   exit 0
 fi
 
-# --- 4. Already live? (re-runs and duplicate triggers do nothing) -----------------
-if [ "$current" = "$EXPECTED_SHA" ] && [ -z "${SET_TAG:-}" ]; then
+# --- 4. Already live? (duplicate triggers do nothing) -----------------------------
+# A re-run of the same commit is NOT a duplicate: its image was rebuilt and may
+# differ (build-time Variables are baked into the bundle), so it is deployed.
+same_release=false
+if [ "$current" = "$EXPECTED_SHA" ]; then same_release=true; fi
+if [ "$same_release" = true ] && [ -z "${SET_TAG:-}" ] && [ "${FORCE_REDEPLOY:-false}" != true ]; then
   note "### Already deployed"
   note "$SITE_URL already serves \`$EXPECTED_SHA\`; no new deployment triggered."
   exit 0
 fi
+if [ "$same_release" = true ]; then
+  echo "Redeploying $EXPECTED_SHA: re-run or rollback, the rebuilt image may differ from the running one."
+fi
+triggered_at="$(date +%s)"
 
 # --- 5. Trigger the deployment (authenticated POST) -------------------------------
 code="$(curl -sS --max-time 60 -o "$TMP/body.json" -w '%{http_code}' -X POST "${AUTH[@]}" "$COOLIFY_WEBHOOK" || echo 000)"
@@ -130,6 +141,12 @@ echo "Coolify deployment finished"
 waited=0
 while [ "$waited" -lt "$HEALTH_TIMEOUT" ]; do
   release="$(live_release)"
+  # Same commit as before: the release id can't tell old and new containers
+  # apart, so also require a container started after this deployment began.
+  if [ "$release" = "$EXPECTED_SHA" ] && [ "$same_release" = true ]; then
+    uptime="$(curl -fsS --max-time 15 "$SITE_URL/api/health?ts=$(date +%s)" 2>/dev/null | jq -r '.uptimeSeconds // empty' 2>/dev/null || true)"
+    if [ -z "$uptime" ] || [ "$uptime" -gt $(( $(date +%s) - triggered_at + 30 )) ]; then release="old-container"; fi
+  fi
   if [ "$release" = "$EXPECTED_SHA" ]; then
     note "### Deployed \`$EXPECTED_SHA\`"
     note "$SITE_URL/api/health reports the new release (Coolify deployment \`$DEPLOYMENT_UUID\`)."
