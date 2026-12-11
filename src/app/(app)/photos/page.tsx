@@ -7,6 +7,7 @@ import { CtaLink } from "@/components/landing/primitives";
 import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import { requireSession } from "@/lib/auth/session";
 import { listPhotos, type PhotoSummary } from "@/lib/db/generations";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export const metadata: Metadata = {
   title: "My photos",
@@ -71,6 +72,7 @@ async function PhotoGrid({ searchParams }: { searchParams: PageProps<"/photos">[
                 <NextLink
                   href={href({ style: id })}
                   aria-current={active ? "page" : undefined}
+                  {...trackAttrs("photos_filtered", { style: id ?? "all" })}
                   className={`block rounded-full border px-4 py-1.5 text-sm transition-colors ${
                     active ? "border-obsidian bg-obsidian text-ivory" : "border-obsidian/15 bg-white text-ink-muted hover:text-obsidian"
                   }`}
@@ -111,6 +113,7 @@ async function PhotoGrid({ searchParams }: { searchParams: PageProps<"/photos">[
                 href={href({ style, before: result.photos[result.photos.length - 1].createdAt.toISOString() })}
                 tone="outline-dark"
                 size="md"
+                {...trackAttrs("photos_load_more", {})}
               >
                 Show older photos
               </CtaLink>
@@ -134,7 +137,7 @@ function PhotoCard({ photo }: { photo: PhotoSummary }) {
         className="relative block aspect-[4/5] overflow-hidden bg-cream"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user image served by our API */}
-        <img
+        <img data-private-media
           src={`/api/generations/${photo.id}/image`}
           alt={`${label}${styleName ? `, ${styleName} style` : ""}`}
           loading="lazy"
@@ -153,6 +156,7 @@ function PhotoCard({ photo }: { photo: PhotoSummary }) {
         </div>
         <a
           href={`/api/generations/${photo.id}/image?download=1`}
+          {...trackAttrs("photo_downloaded", { source: "gallery", style: photo.style ?? undefined })}
           className="flex size-8 shrink-0 items-center justify-center rounded-full border border-obsidian/15 text-obsidian transition-colors hover:bg-obsidian hover:text-ivory"
         >
           <Download aria-hidden className="size-4" strokeWidth={1.5} />

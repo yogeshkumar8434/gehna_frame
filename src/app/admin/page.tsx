@@ -104,7 +104,7 @@ async function AdminDashboard({ searchParams }: { searchParams: PageProps<"/admi
                         {row.email}
                       </NextLink>
                       <span className="block text-xs text-ink-muted">
-                        {row.name || "—"}
+                        {row.name || "Not set"}
                         {row.isAdmin ? " · admin" : ""}
                         {row.emailVerified ? "" : " · unverified"}
                       </span>
@@ -112,7 +112,7 @@ async function AdminDashboard({ searchParams }: { searchParams: PageProps<"/admi
                     <td className="px-4 py-3 text-ink-muted">{dateFormat.format(row.createdAt)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{row.balance}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{row.generations}</td>
-                    <td className="px-4 py-3 capitalize">{row.plan ?? "—"}</td>
+                    <td className="px-4 py-3 capitalize">{row.plan ?? "None"}</td>
                     <td className="px-4 py-3">
                       {row.blocked ? (
                         <span className="rounded-full bg-[#9b2c2c]/10 px-2 py-0.5 text-xs text-[#9b2c2c]">Blocked</span>

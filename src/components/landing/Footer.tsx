@@ -4,15 +4,17 @@ import { Container, Wordmark } from "./primitives";
 
 type FooterLink = { label: string; href: string | null };
 
-export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
+/** `lang="hi"` on the Hindi page swaps the language link to point back to English. */
+export function Footer({ anchorBase = "", lang = "en" }: { anchorBase?: string; lang?: "en" | "hi" }) {
   const product: FooterLink[] = navItems.map((item) => ({ label: item.label, href: `${anchorBase}${item.href}` }));
   const start: FooterLink[] = [
     { label: "Start creating", href: site.links.create },
     { label: "Sign in", href: site.links.signIn },
     { label: "Pricing", href: `${anchorBase}#pricing` },
     { label: "How it works guide", href: "/how-it-works" },
-    { label: "हिंदी में देखें", href: "/hi" },
+    lang === "hi" ? { label: "View in English", href: "/" } : { label: "हिंदी में देखें", href: "/hi" },
     { label: "Photoshoots by jewellery type", href: "/ai-jewellery-photoshoot" },
+    { label: "Custom / bulk orders", href: "/custom-order" },
   ];
   // Unpublished links (null) are hidden until the pages exist.
   const company: FooterLink[] = [
@@ -47,6 +49,8 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
                   <li key={link.label}>
                     <NextLink
                       href={link.href!}
+                      // The other language's page has its own large fonts; load them only on click.
+                      prefetch={link.href === "/hi" || (lang === "hi" && link.href === "/") ? false : undefined}
                       className="inline-flex min-h-10 items-center text-[0.95rem] text-ivory/75 transition-colors hover:text-ivory"
                     >
                       {link.label}

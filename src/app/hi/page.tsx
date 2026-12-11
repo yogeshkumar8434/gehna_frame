@@ -13,6 +13,7 @@ import { site } from "@/content/site";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import { loadBillingConfig, pricePerPhoto, type PlanId } from "@/lib/billing/config";
+import { trackAttrs } from "@/lib/posthog/events";
 
 /** Body font with Devanagari glyphs (Manrope has none). Only this page loads it. */
 const devanagari = Noto_Sans_Devanagari({
@@ -21,7 +22,7 @@ const devanagari = Noto_Sans_Devanagari({
   display: "swap",
 });
 
-const TITLE = "AI ज्वेलरी फ़ोटोग्राफ़ी — मोबाइल फ़ोटो से स्टूडियो जैसी फ़ोटो";
+const TITLE = "AI ज्वेलरी फ़ोटोग्राफ़ी: मोबाइल फ़ोटो से स्टूडियो जैसी फ़ोटो";
 const DESCRIPTION =
   "अपनी ज्वेलरी की मोबाइल फ़ोटो अपलोड कीजिए और लगभग एक मिनट में मॉडल या प्रोडक्ट वाली स्टूडियो जैसी फ़ोटो पाइए। ज्वेलर्स और ऑनलाइन सेलर्स के लिए।";
 
@@ -36,7 +37,7 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 const STEPS = [
   { title: "फ़ोटो अपलोड करें", body: "अपनी ज्वेलरी की साफ़ फ़ोटो मोबाइल से खींचिए और अपलोड कीजिए। एक फ़ोटो में एक ही पीस या एक सेट रखें।" },
-  { title: "स्टाइल चुनें", body: "छह में से कोई एक स्टाइल चुनिए — जैसे रॉयल राजस्थान, ब्राइडल या सिर्फ़ प्रोडक्ट वाली फ़ोटो।" },
+  { title: "स्टाइल चुनें", body: "छह में से कोई एक स्टाइल चुनिए, जैसे रॉयल राजस्थान, ब्राइडल या सिर्फ़ प्रोडक्ट वाली फ़ोटो।" },
   { title: "फ़ोटो डाउनलोड करें", body: "लगभग एक मिनट में नई फ़ोटो तैयार। अपनी असली फ़ोटो से मिलाकर देखिए, फिर डाउनलोड कीजिए।" },
 ];
 
@@ -60,13 +61,12 @@ const PLAN_HI: Record<PlanId, string> = {
   starter: "छोटी दुकान और Instagram सेलर्स के लिए",
   growth: "हर हफ़्ते नए डिज़ाइन डालने वाले ऑनलाइन स्टोर के लिए",
   studio: "बड़े कैटलॉग वाले ब्रांड के लिए",
-  enterprise: "होलसेलर, मैन्युफ़ैक्चरर और कई स्टोर वाले ब्रांड के लिए",
 };
 
 const FAQS = [
   {
     q: "GehnaFrame क्या है?",
-    a: "GehnaFrame ज्वेलरी बिज़नेस के लिए एक AI फ़ोटोग्राफ़ी टूल है। आप अपनी ज्वेलरी की फ़ोटो अपलोड करते हैं, और यह उसी ज्वेलरी की नई, प्रोफ़ेशनल फ़ोटो बनाता है — मॉडल पर पहनी हुई या सिर्फ़ प्रोडक्ट की।",
+    a: "GehnaFrame ज्वेलरी बिज़नेस के लिए एक AI फ़ोटोग्राफ़ी टूल है। आप अपनी ज्वेलरी की फ़ोटो अपलोड करते हैं, और यह उसी ज्वेलरी की नई, प्रोफ़ेशनल फ़ोटो बनाता है, चाहे मॉडल पर पहनी हुई हो या सिर्फ़ प्रोडक्ट की।",
   },
   {
     q: "क्या मुझे प्रोफ़ेशनल कैमरा चाहिए?",
@@ -74,7 +74,7 @@ const FAQS = [
   },
   {
     q: "कौन-सी ज्वेलरी की फ़ोटो बनती है?",
-    a: "अंगूठी, हार, पेंडेंट, झुमके और ईयररिंग, चूड़ी और कड़ा, मांग टीका, नथ, पायल और कमरबंद — पहनी जाने वाली लगभग हर ज्वेलरी।",
+    a: "अंगूठी, हार, पेंडेंट, झुमके और ईयररिंग, चूड़ी और कड़ा, मांग टीका, नथ, पायल और कमरबंद, यानी पहनी जाने वाली लगभग हर ज्वेलरी।",
   },
   {
     q: "क्या कोई फ़्री ट्रायल है?",
@@ -82,7 +82,7 @@ const FAQS = [
   },
   {
     q: "अगर फ़ोटो न बने तो?",
-    a: "जिस फ़ोटो को बनाया नहीं जा सका, उसका क्रेडिट अपने आप वापस मिल जाता है। ध्यान दें: किए गए भुगतान वापस नहीं होते — कोई दिक्कत हो तो हमें लिखिए, हम मदद करेंगे।",
+    a: "जिस फ़ोटो को बनाया नहीं जा सका, उसका क्रेडिट अपने आप वापस मिल जाता है। ध्यान दें: किए गए भुगतान वापस नहीं होते। कोई दिक्कत हो तो हमें लिखिए, हम मदद करेंगे।",
   },
   {
     q: "बचे हुए क्रेडिट का क्या होता है?",
@@ -125,7 +125,7 @@ export default function HindiHome() {
                 है। न फ़ोटोग्राफ़र, न स्टूडियो, न मॉडल की बुकिंग।
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-4">
-                <CtaLink href={site.links.create} size="md" data-umami-event="cta-create" data-umami-event-location="hi-hero">
+                <CtaLink href={site.links.create} size="md" {...trackAttrs("cta_clicked", { cta: "create", location: "hi-hero" })}>
                   अपनी पहली फ़ोटो बनाइए
                 </CtaLink>
                 <a href="#keemat" className="text-sm font-medium underline decoration-champagne underline-offset-4">
@@ -134,7 +134,7 @@ export default function HindiHome() {
               </div>
               {trial.enabled ? (
                 <p className="mt-6 text-sm text-ink-muted">
-                  शुरुआत करें सिर्फ़ <span className="font-semibold text-obsidian">{inr.format(trial.priceInr)}</span> में —{" "}
+                  शुरुआत करें सिर्फ़ <span className="font-semibold text-obsidian">{inr.format(trial.priceInr)}</span> में:{" "}
                   {trial.credits} फ़ोटो का ट्रायल पैक।
                 </p>
               ) : null}
@@ -145,13 +145,13 @@ export default function HindiHome() {
                   <div className="relative aspect-[4/5] overflow-hidden border-4 border-white shadow-md">
                     <Image src={pair.before.src} alt="पहले: दुकान में हाथ पर रखे झुमकों की मोबाइल फ़ोटो" fill priority placeholder="blur" sizes="(min-width: 1024px) 20vw, 40vw" className="object-cover" />
                   </div>
-                  <figcaption className="mt-2 text-sm text-ink-muted">पहले — मोबाइल फ़ोटो</figcaption>
+                  <figcaption className="mt-2 text-sm text-ink-muted">पहले: मोबाइल फ़ोटो</figcaption>
                 </figure>
                 <figure>
                   <div className="relative aspect-[4/5] overflow-hidden shadow-xl">
                     <Image src={pair.after.src} alt="बाद में: वही झुमके मॉडल पर, रॉयल राजस्थान स्टाइल में" fill priority placeholder="blur" sizes="(min-width: 1024px) 30vw, 60vw" className="object-cover" />
                   </div>
-                  <figcaption className="mt-2 text-sm font-medium text-champagne-deep">बाद में — GehnaFrame से बनी फ़ोटो</figcaption>
+                  <figcaption className="mt-2 text-sm font-medium text-champagne-deep">बाद में: GehnaFrame से बनी फ़ोटो</figcaption>
                 </figure>
               </div>
             </div>
@@ -188,7 +188,7 @@ export default function HindiHome() {
           <Container className="grid gap-12 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-5">
               <h2 id="pehle-heading" className="text-3xl font-semibold sm:text-4xl">
-                पहले और बाद में — खुद देखिए
+                पहले और बाद में, खुद देखिए
               </h2>
               <p className="mt-4 text-lg text-ink-muted">
                 ये सभी फ़ोटो दुकान के काउंटर या हाथ पर मोबाइल से खींची गई थीं। बीच की लाइन को खिसकाकर देखिए कि GehnaFrame
@@ -207,7 +207,7 @@ export default function HindiHome() {
             <h2 id="style-heading" className="text-3xl font-semibold sm:text-4xl">
               छह फ़ोटो स्टाइल
             </h2>
-            <p className="mt-3 max-w-2xl text-lg text-ink-muted">हर स्टाइल ज्वेलरी को ध्यान में रखकर बनाया गया है — मॉडल, कपड़े, रोशनी और बैकग्राउंड सब।</p>
+            <p className="mt-3 max-w-2xl text-lg text-ink-muted">हर स्टाइल ज्वेलरी को ध्यान में रखकर बनाया गया है: मॉडल, कपड़े, रोशनी और बैकग्राउंड, सब कुछ।</p>
             <ul className="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3">
               {STYLE_IDS.map((id) => (
                 <li key={id} className="border border-obsidian/10 bg-white">
@@ -263,7 +263,7 @@ export default function HindiHome() {
                     <span className="text-ink-muted">एक बार का भुगतान, कोई सब्सक्रिप्शन नहीं। हर अकाउंट पर एक बार।</span>
                   </span>
                 </p>
-                <NextLink href="/billing" data-umami-event="buy-trial" data-umami-event-location="hi-pricing" className="cta-dark shrink-0 bg-obsidian px-6 py-3 font-medium text-ivory">
+                <NextLink href="/billing" {...trackAttrs("cta_clicked", { cta: "buy-trial", location: "hi-pricing" })} className="cta-dark shrink-0 bg-obsidian px-6 py-3 font-medium text-ivory">
                   ट्रायल पैक लें
                 </NextLink>
               </div>
@@ -301,6 +301,23 @@ export default function HindiHome() {
                   </CtaLink>
                 </li>
               ))}
+              <li className="flex flex-col border border-champagne-deep/40 bg-cream p-6">
+                <h3 className="text-xl font-semibold">कस्टम ऑर्डर</h3>
+                <p className="mt-1 min-h-12 text-sm text-ink-muted">होलसेलर, मैन्युफ़ैक्चरर और सैकड़ों डिज़ाइन वाले ब्रांड के लिए</p>
+                <p className="mt-4 font-display text-4xl">बात करें</p>
+                <p className="mt-1 font-medium">आपकी ज़रूरत के हिसाब से कीमत</p>
+                <ul className="mt-4 flex-1 space-y-2 text-sm">
+                  {["ज़्यादा फ़ोटो पर खास कीमत", "स्टाइल चुनने में मदद", "हमारी टीम आपको कॉल करेगी"].map((f) => (
+                    <li key={f} className="flex gap-2">
+                      <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <CtaLink href="/custom-order" size="md" fullWidth className="mt-6">
+                  कॉल के लिए अनुरोध करें
+                </CtaLink>
+              </li>
             </ul>
             <p className="mt-6 text-sm text-ink-muted">
               ज़्यादा फ़ोटो चाहिए? टॉप-अप: {topUp.credits} फ़ोटो {inr.format(topUp.priceInr)} में, कभी एक्सपायर नहीं। प्लान हर महीने
@@ -350,7 +367,7 @@ export default function HindiHome() {
           </Container>
         </section>
       </main>
-      <Footer anchorBase="/" />
+      <Footer anchorBase="/" lang="hi" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c") }} />
     </>
   );

@@ -43,7 +43,7 @@ export function UploadDrop({ previewUrl, fileName, disabled, onFile }: Props) {
         <div className="relative size-20 shrink-0 overflow-hidden rounded-xs bg-cream sm:size-24">
           {/* Local object URL preview, so a plain img is the right fit. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={previewUrl} alt="Your jewellery photo" className="h-full w-full object-contain" />
+          <img data-private-media src={previewUrl} alt="Your jewellery photo" className="h-full w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-obsidian">Photo ready</p>

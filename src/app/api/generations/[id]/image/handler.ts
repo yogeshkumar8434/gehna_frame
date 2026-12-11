@@ -3,6 +3,7 @@ import type { AllowedMimeType } from "@/lib/agent/config";
 import type { FindOwnedImage } from "@/lib/db/generation-types";
 import { extensionFor, type ImageVariant } from "@/lib/storage/image-keys";
 import { StorageError, type ImageStore } from "@/lib/storage/types";
+import { logger } from "@/lib/logger";
 
 export type ImageAccessDeps = {
   authenticate: (request: Request) => Promise<{ userId: string } | null>;
@@ -55,10 +56,10 @@ export function createImageAccessHandler({ authenticate, findOwnedImage, store }
       return NextResponse.redirect(url, { status: 302, headers: NO_STORE });
     } catch (err) {
       if (err instanceof StorageError) {
-        console.error(`[api/generations/image] storage ${err.code} — ${err.message}`);
+        logger.error("api/generations/image", `storage ${err.code}`, err, { storage_code: err.code });
         return error(503, "storage_unavailable", "Image storage is temporarily unavailable. Please try again shortly.");
       }
-      console.error("[api/generations/image] lookup failed:", err instanceof Error ? err.message : err);
+      logger.error("api/generations/image", "lookup failed", err);
       return error(503, "storage_unavailable", "We couldn't load this image. Please try again.");
     }
   };

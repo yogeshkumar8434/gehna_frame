@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     title: "Upload a photo of your jewellery",
-    body: "Take a clear photo with your phone — on a counter, in your hand or on a tray. One piece (or one matching set) per photo works best. JPG, PNG and WebP are supported.",
+    body: "Take a clear photo with your phone. A counter, your hand or a tray all work. One piece (or one matching set) per photo works best. JPG, PNG and WebP are supported.",
   },
   {
     title: "Choose a photography style",
@@ -34,7 +34,7 @@ const STEPS = [
   },
   {
     title: "Let GehnaFrame create the shot",
-    body: "The AI studies your piece — its type, metal, stones and size — then plans the pose, framing and lighting around it. It takes about a minute. If a photo can't be created, its credit is returned automatically.",
+    body: "The AI studies your piece (its type, metal, stones and size), then plans the pose, framing and lighting around it. It takes about a minute. If a photo can't be created, its credit is returned automatically.",
   },
   {
     title: "Compare and download",
@@ -90,8 +90,8 @@ export default function HowItWorksPage() {
                 How to create <em className="text-champagne-deep">AI jewellery photos</em> with GehnaFrame
               </h1>
               <p className="mt-6 text-[1.05rem] leading-relaxed text-ink-muted">
-                GehnaFrame turns an ordinary phone photo of your jewellery into a studio-quality photograph — on a model or
-                as a product shot — in about a minute. No photographer, studio or model booking needed. Here is exactly how it
+                GehnaFrame turns an ordinary phone photo of your jewellery into a studio-quality photograph, on a model or
+                as a product shot, in about a minute. No photographer, studio or model booking needed. Here is exactly how it
                 works.
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-4">
@@ -137,7 +137,7 @@ export default function HowItWorksPage() {
               </h2>
               <p className="mt-4 leading-relaxed text-ink-muted">
                 The better GehnaFrame can see your piece, the more faithfully it can photograph it. You don&apos;t need a
-                professional camera — just a clear, honest photo.
+                professional camera, just a clear, honest photo.
               </p>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:col-span-8">

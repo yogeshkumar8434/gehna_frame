@@ -14,6 +14,8 @@ import type {
   JewelleryAnalysis,
   PhotographyPlan,
 } from "@/lib/agent/schemas";
+import { traceAi } from "@/lib/posthog/ai";
+import { logger } from "@/lib/logger";
 
 export interface ImageGenerationClient {
   generateContent(params: GenerateContentParameters): Promise<GenerateContentResponse>;
@@ -148,7 +150,12 @@ export async function generateJewelleryImage(
     try {
       // Fail fast to the next model; only the last model retries transient errors.
       const attempts = index === models.length - 1 ? request.maxRetries + 1 : 1;
-      const result = await generateWithModel(model, attempts, prompt, request, client);
+      const result = await traceAi(
+        "generate_image",
+        model,
+        () => generateWithModel(model, attempts, prompt, request, client),
+        (r) => r.usage ?? {},
+      );
       markAvailable(model);
       return result;
     } catch (error) {
@@ -160,7 +167,7 @@ export async function generateJewelleryImage(
       if (unavailable) markUnavailable(model);
       const hasNext = index < models.length - 1;
       if (!hasNext || !(unavailable || isUnsupportedConfigError(error) || isEmptyAnswer(error))) break;
-      console.warn(`[image-generator] ${model} unavailable; falling back to ${models[index + 1]}.`);
+      logger.warn("image-generator", `${model} unavailable; falling back to ${models[index + 1]}`);
     }
   }
   throw toAgentError(lastError, "generation_failed", "Image generation");
@@ -172,7 +179,7 @@ async function generateWithModel(
   prompt: string,
   request: ImageGenerationRequest,
   client: ImageGenerationClient,
-): Promise<{ image: GeneratedImage; prompt: string }> {
+): Promise<{ image: GeneratedImage; prompt: string; usage?: { inputTokens?: number; outputTokens?: number } }> {
   // API errors propagate unchanged so the caller can decide whether to fall back.
   const response = await client.generateContent({
     model,
@@ -229,6 +236,8 @@ async function generateWithModel(
 
   return {
     prompt,
+    // Token counts for AI observability (no prompt or image content is reported).
+    usage: { inputTokens: response.usageMetadata?.promptTokenCount, outputTokens: response.usageMetadata?.candidatesTokenCount },
     image: {
       data: Buffer.from(extracted.data, "base64"),
       mimeType: extracted.mimeType,

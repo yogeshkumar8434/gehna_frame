@@ -5,7 +5,7 @@
  *
  * Only list things the product actually does today.
  */
-export type PlanId = "starter" | "growth" | "studio" | "enterprise";
+export type PlanId = "starter" | "growth" | "studio";
 
 export type PlanCopy = {
   id: PlanId;
@@ -39,14 +39,7 @@ export const PLAN_COPY: PlanCopy[] = [
     name: "Brand / Studio",
     audience: "For jewellery brands with large catalogues and campaign calendars.",
     idealFor: "Collection launches and festive campaigns.",
-    features: ["Everything in Growth", "Room for festive collection launches", "Unused credits roll over"],
-  },
-  {
-    id: "enterprise",
-    name: "Enterprise",
-    audience: "For wholesalers, manufacturers and multi-store brands photographing hundreds of designs.",
-    idealFor: "Your whole catalogue, every month.",
-    features: ["Everything in Brand / Studio", "Lowest price per photo", "Room for your whole catalogue", "Unused credits roll over"],
+    features: ["Everything in Growth", "Lowest price per photo", "Unused credits roll over"],
   },
 ];
 

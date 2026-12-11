@@ -3,10 +3,22 @@ import { z } from "zod";
 /** Topics a visitor can pick on /contact. */
 export const CONTACT_TOPICS = ["General question", "Pricing & billing", "Technical help", "Partnerships", "Privacy request"] as const;
 
+/** Topic used by the "Request a call" form on /custom-order (not offered on /contact). */
+export const CUSTOM_ORDER_TOPIC = "Custom / bulk order";
+
+/** Monthly volumes offered on the custom-order form. */
+export const CUSTOM_ORDER_VOLUMES = ["Under 100 photos", "100–300 photos", "300–1,000 photos", "1,000+ photos"] as const;
+
 export const ContactMessageSchema = z.object({
   name: z.string().trim().min(2, "Please enter your name.").max(100, "Name is too long."),
   email: z.email("Please enter a valid email address.").trim().max(200),
-  topic: z.enum(CONTACT_TOPICS, "Please choose a topic."),
+  topic: z.enum([...CONTACT_TOPICS, CUSTOM_ORDER_TOPIC], "Please choose a topic."),
+  /** Optional, used by the call-request form. Indian or international number. */
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9][0-9\s-]{8,15}$/, "Please enter a valid phone number, e.g. +91 98765 43210.")
+    .optional(),
   message: z
     .string()
     .trim()

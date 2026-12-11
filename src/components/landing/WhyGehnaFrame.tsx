@@ -18,7 +18,7 @@ export function WhyGehnaFrame() {
               Designed for jewellery. <em className="text-champagne">Not generic products.</em>
             </>
           }
-          description="Before anything is generated, GehnaFrame studies your piece and writes a photography plan for it — the way a jewellery photographer would."
+          description="Before anything is generated, GehnaFrame studies your piece and writes a photography plan for it, just as a jewellery photographer would."
         />
 
         <div className="mt-16 grid gap-14 sm:mt-20 lg:grid-cols-12 lg:gap-12">

@@ -4,7 +4,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 import { connection } from "next/server";
-import { isGoogleAuthConfigured } from "@/lib/env";
+import { authAvailability } from "@/lib/auth/availability";
 
 export const metadata: Metadata = {
   title: "Create an account",
@@ -26,11 +26,12 @@ export default function SignUpPage() {
 }
 
 /**
- * Reads the Google keys at request time. Without `connection()` this page is
+ * Reads the Google keys and sign-in kill switches (PostHog flags) at request time. Without `connection()` this page is
  * prerendered during the Docker build, where no secrets exist, and the Google
  * button would be permanently baked out of production.
  */
 async function SignUpFormWithProviders() {
   await connection();
-  return <SignUpForm googleEnabled={isGoogleAuthConfigured()} />;
+  const open = await authAvailability();
+  return <SignUpForm googleEnabled={open.google} emailEnabled={open.email} signUpsEnabled={open.signUps} />;
 }

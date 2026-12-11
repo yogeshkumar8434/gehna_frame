@@ -92,7 +92,7 @@ export function actionEmail(options: ActionEmailOptions): Email {
   return {
     to,
     subject,
-    text: `${greeting}\n\n${intro}\n\n${action}:\n${url}\n\n${outro}\n\n— GehnaFrame\n${siteHost}`,
+    text: `${greeting}\n\n${intro}\n\n${action}:\n${url}\n\n${outro}\n\nThe GehnaFrame team\n${siteHost}`,
     html: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:${BRAND.ivory};-webkit-text-size-adjust:100%">

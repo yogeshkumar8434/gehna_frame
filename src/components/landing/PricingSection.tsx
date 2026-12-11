@@ -2,8 +2,9 @@ import NextLink from "next/link";
 import { Check, Plus, Sparkles } from "lucide-react";
 import { PLAN_INCLUSIONS } from "@/content/plans";
 import { loadBillingConfig, pricePerPhoto, savingsPercent } from "@/lib/billing/config";
-import { PlanCard } from "./PlanCard";
+import { CustomOrderCard, PlanCard } from "./PlanCard";
 import { Container, Reveal, SectionHeading } from "./primitives";
+import { trackAttrs } from "@/lib/posthog/events";
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -30,7 +31,7 @@ export function PricingSection() {
               Simple plans. <em className="text-champagne-deep">Studio-quality results.</em>
             </>
           }
-          description={`One credit = one finished photo. Plans start at ${inr.format(entry.priceInr)} a month — as low as ${inr.format(lowest)} per photo on bigger plans.`}
+          description={`One credit = one finished photo. Plans start at ${inr.format(entry.priceInr)} a month, and go as low as ${inr.format(lowest)} per photo on bigger plans.`}
         />
 
         {trial.enabled ? (
@@ -44,8 +45,7 @@ export function PricingSection() {
             </p>
             <NextLink
               href="/billing"
-              data-umami-event="buy-trial"
-              data-umami-event-location="pricing"
+              {...trackAttrs("cta_clicked", { cta: "buy-trial", location: "pricing" })}
               className="cta-dark shrink-0 bg-obsidian px-6 py-3 text-sm font-medium text-ivory"
             >
               Get the trial pack
@@ -67,6 +67,7 @@ export function PricingSection() {
               ctaHref={`/billing?plan=${plan.id}`}
             />
           ))}
+          <CustomOrderCard />
         </Reveal>
 
         <Reveal className="mx-auto mt-16 grid max-w-6xl gap-10 border-t border-obsidian/12 pt-12 lg:grid-cols-12 lg:gap-12">
@@ -96,10 +97,10 @@ export function PricingSection() {
               </h3>
               <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-muted">
                 Top up any time: <span className="font-medium text-obsidian">{topUp.credits} photos for {inr.format(topUp.priceInr)}</span>.
-                One-time payment, no subscription — credits never expire.
+                One-time payment, no subscription. Credits never expire.
               </p>
             </div>
-            <NextLink href="/billing" data-umami-event="buy-topup" data-umami-event-location="pricing" className="w-fit text-sm font-medium text-obsidian underline decoration-champagne underline-offset-4 hover:decoration-obsidian">
+            <NextLink href="/billing" {...trackAttrs("cta_clicked", { cta: "buy-topup", location: "pricing" })} className="w-fit text-sm font-medium text-obsidian underline decoration-champagne underline-offset-4 hover:decoration-obsidian">
               Buy a top-up pack
             </NextLink>
           </div>

@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   // Set at build time (the Docker build passes the git SHA). Enables version-skew
   // protection while Coolify swaps the old and new containers.
   deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
+  // Release id on every analytics event and error (src/lib/posthog/config.ts).
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.DEPLOYMENT_VERSION || "dev" },
   poweredByHeader: false,
   images: {
     // Every next/image on the site is a local asset already shipped as compressed

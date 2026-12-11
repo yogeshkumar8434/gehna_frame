@@ -1,11 +1,11 @@
 "use client";
 
-import { trackEvent } from "@/lib/analytics";
+import { captureClientException, track } from "@/lib/analytics";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "@heroui/styles";
-import { AlertCircle, Check, CheckCircle2, Coins, Loader2, Plus, Sparkles } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Coins, Loader2, PhoneCall, Plus, Sparkles } from "lucide-react";
 import type { PlanId } from "@/content/plans";
 import { openCheckout, type CheckoutSession } from "./razorpay-checkout";
 
@@ -85,11 +85,17 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
     if (busy) return;
     setBusy(next);
     setNotice(null);
+    const tracked = { kind: next.kind, ...(next.kind === "subscription" ? { plan: next.planId } : {}) };
     try {
+      track("checkout_started", tracked);
       const session = await postJson<CheckoutSession>("/api/billing/checkout", next);
       const outcome = await openCheckout(session);
-      if (outcome.status === "dismissed") return;
+      if (outcome.status === "dismissed") {
+        track("checkout_dismissed", tracked);
+        return;
+      }
       if (outcome.status === "failed") {
+        track("checkout_failed", { ...tracked, reason: "payment_failed" });
         setNotice({ tone: "error", text: outcome.message });
         return;
       }
@@ -98,16 +104,13 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
         ...outcome.response,
       });
       setShownBalance(updated);
-      trackEvent(
-        next.kind === "subscription" ? "purchase-plan" : `purchase-${next.kind}`,
-        next.kind === "subscription" ? { plan: next.planId } : {},
-      );
+      track("checkout_completed", tracked);
       setNotice({
         tone: "success",
         text:
           next.kind === "subscription"
-            ? "You're subscribed — your monthly credits have been added."
-            : `Payment received — ${next.kind === "trial" && trial ? trial.credits : topUp.credits} credits added. Open the studio to create your photos.`,
+            ? "You're subscribed. Your monthly credits have been added."
+            : `Payment received. ${next.kind === "trial" && trial ? trial.credits : topUp.credits} credits added. Open the studio to create your photos.`,
       });
       router.refresh();
     } catch (error) {
@@ -115,6 +118,8 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
         router.push("/sign-in?next=%2Fbilling");
         return;
       }
+      track("checkout_failed", { ...tracked, reason: "error" });
+      if (!(error instanceof Error) || !error.message) captureClientException(error, { source: "checkout" });
       setNotice({
         tone: "error",
         text:
@@ -130,6 +135,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
   async function cancel() {
     setBusy({ kind: "cancel" });
     setNotice(null);
+    track("subscription_cancel_requested");
     try {
       await postJson("/api/billing/cancel", {});
       setConfirmCancel(false);
@@ -212,7 +218,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
           ) : low ? (
             <p className="mt-4 flex items-center gap-2 text-sm text-champagne-deep">
               <AlertCircle aria-hidden className="size-4" />
-              Running low — top up so you don&apos;t run out.
+              Running low. Top up so you don&apos;t run out.
             </p>
           ) : (
             <p className="mt-4 text-sm text-ink-muted">1 credit = 1 photo. Failed photos are refunded automatically.</p>
@@ -298,7 +304,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
           {subscription ? "Plans" : "Choose a monthly plan"}
         </h2>
         <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over.</p>
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
           {plans.map((plan) => {
             const current = subscription?.planId === plan.id;
             const highlighted = highlightPlan ? highlightPlan === plan.id : plan.recommended;
@@ -349,6 +355,16 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
         {subscription && !subscription.cancelAtPeriodEnd ? (
           <p className="mt-3 text-xs text-ink-muted">To switch plans, cancel your current plan first.</p>
         ) : null}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-champagne-deep/30 bg-cream/60 px-5 py-4 text-sm">
+          <p>
+            <span className="font-medium">Need more than {Math.max(...plans.map((p) => p.creditsPerMonth))} photos a month?</span>{" "}
+            <span className="text-ink-muted">Get a custom price for bulk orders.</span>
+          </p>
+          <NextLink href="/custom-order" className="flex items-center gap-2 font-medium underline decoration-champagne underline-offset-4">
+            <PhoneCall aria-hidden className="size-4" />
+            Request a call
+          </NextLink>
+        </div>
         <p className="mt-6 text-xs text-ink-muted">
           Payments are processed securely by Razorpay (UPI, cards, netbanking). All payments are final; see our{" "}
           <NextLink href="/refund-policy" className="underline underline-offset-2">

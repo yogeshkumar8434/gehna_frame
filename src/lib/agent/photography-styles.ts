@@ -136,7 +136,7 @@ export const PHOTOGRAPHY_STYLES: Record<StyleId, PhotographyStyle> = {
     tagline: "Macro · Catalogue · Craftsmanship",
     description: "No model: sharp macro product photography that shows settings and craftsmanship.",
     withModel: false,
-    bestFor: "Any piece — best for showing stone settings, chain structure and fine craftsmanship.",
+    bestFor: "Any piece. Especially good for showing stone settings, chain structure and fine craftsmanship.",
     artDirection: {
       palette: "Pure white, warm cream or a precisely lit deep charcoal surface — whichever best reveals this metal and these stones.",
       wardrobe: "None — no model, mannequin, hands or body parts.",

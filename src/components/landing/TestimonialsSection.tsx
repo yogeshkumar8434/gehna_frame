@@ -57,7 +57,7 @@ function EarlyAccessInvitation() {
             Be among our first jewellery partners.
           </p>
           <p className="mt-5 max-w-xl leading-relaxed text-ink-muted">
-            GehnaFrame is new. Try it with your own pieces today — as the first jewellery sellers and brands
+            GehnaFrame is new. Try it with your own pieces today. As the first jewellery sellers and brands
             share their experience, their stories will appear here.
           </p>
         </div>
@@ -88,7 +88,7 @@ export function TestimonialsSection() {
               Made for the people behind <em className="text-champagne-deep">beautiful jewellery.</em>
             </>
           }
-          description="Family jewellers, independent designers, online sellers and growing D2C brands — GehnaFrame is built around how you present your pieces."
+          description="Family jewellers, independent designers, online sellers and growing D2C brands. GehnaFrame is built around the way you present your pieces."
         />
         {testimonials.length > 0 ? <TestimonialList items={testimonials} /> : <EarlyAccessInvitation />}
       </Container>

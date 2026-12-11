@@ -13,6 +13,7 @@ const PAGES: Page[] = [
   ...JEWELLERY_PAGES.map(
     (page): Page => ({ path: `/ai-jewellery-photoshoot/${page.slug}`, changeFrequency: "monthly", priority: 0.7, updated: "2026-12-11" }),
   ),
+  { path: "/custom-order", changeFrequency: "yearly", priority: 0.6, updated: "2026-12-11" },
   { path: "/contact", changeFrequency: "yearly", priority: 0.5, updated: "2026-12-09" },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3, updated: "2026-12-11" },
   { path: "/refund-policy", changeFrequency: "yearly", priority: 0.3, updated: "2026-12-10" },

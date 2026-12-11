@@ -3,6 +3,7 @@ import SplitText from "@/components/reactbits/SplitText";
 import { finalCta } from "@/content/landing";
 import { site } from "@/content/site";
 import { Container, CtaLink, OutputCaption, Reveal } from "./primitives";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export function FinalCTA() {
   return (
@@ -38,7 +39,7 @@ export function FinalCTA() {
             <p className="mt-6 max-w-md font-display text-[1.45rem] leading-snug text-taupe italic sm:text-[1.6rem]">
               {finalCta.body}
             </p>
-            <CtaLink href={site.links.create} tone="light" className="mt-10 w-full sm:w-auto" data-umami-event="cta-create" data-umami-event-location="final">
+            <CtaLink href={site.links.create} tone="light" className="mt-10 w-full sm:w-auto" {...trackAttrs("cta_clicked", { cta: "create", location: "final" })}>
               {finalCta.cta}
             </CtaLink>
           </Reveal>

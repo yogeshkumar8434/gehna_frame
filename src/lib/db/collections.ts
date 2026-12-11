@@ -2,6 +2,7 @@ import "server-only";
 import type { Collection, ObjectId } from "mongodb";
 import { db } from "./mongodb";
 import type { GenerationRunStatus } from "./generation-types";
+import { logger } from "@/lib/logger";
 
 /**
  * App-owned collections. Better Auth manages its own (`user`, `session`,
@@ -148,6 +149,7 @@ export interface ContactMessageDoc {
   email: string;
   topic: string;
   message: string;
+  phone?: string;
   /** Hashed client IP, only for rate limiting. */
   ipHash: string;
   /** Whether the notification email to the inbox was sent. */
@@ -208,7 +210,7 @@ export function ensureIndexes(): Promise<void> {
     () => undefined,
     (error: unknown) => {
       indexesReady = undefined;
-      console.error("[db] index setup failed:", error instanceof Error ? error.message : error);
+      logger.error("db", "index setup failed", error);
     },
   );
   return indexesReady;

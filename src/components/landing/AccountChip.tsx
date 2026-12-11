@@ -13,7 +13,7 @@ export function Avatar({ account, size = "md", onDark = false }: { account: Sign
   if (account.image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- remote avatar, tiny, no optimisation needed
-      <img
+      <img data-private-media
         src={account.image}
         alt=""
         referrerPolicy="no-referrer"
@@ -59,7 +59,7 @@ export function AccountChip({ account, solid }: { account: SignedIn; solid: bool
       }`}
     >
       <Avatar account={account} onDark={!solid} />
-      <span className="max-w-[8rem] truncate">{firstName}</span>
+      <span className="max-w-[8rem] truncate" data-private>{firstName}</span>
       {account.premium ? <PremiumBadge planName={account.planName} tone={solid ? "dark" : "light"} /> : null}
     </NextLink>
   );

@@ -4,15 +4,16 @@ import { refresh } from "next/cache";
 import { AdminActionError, adjustUserCredits, blockUser, unblockUser } from "@/lib/admin/data";
 import { requireAdmin } from "@/lib/admin/guard";
 import { InsufficientCreditsError } from "@/lib/billing/credits";
+import { logger } from "@/lib/logger";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
 function failure(error: unknown, context: string): ActionState {
   if (error instanceof AdminActionError) return { ok: false, message: error.message };
   if (error instanceof InsufficientCreditsError) {
-    return { ok: false, message: `They only have ${error.balance} credits — you can't remove more than that.` };
+    return { ok: false, message: `They only have ${error.balance} credits, so you can't remove more than that.` };
   }
-  console.error(`[admin] ${context}:`, error instanceof Error ? error.message : error);
+  logger.error("admin", context, error);
   return { ok: false, message: "That didn't work. Please try again." };
 }
 

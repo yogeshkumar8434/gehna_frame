@@ -5,19 +5,21 @@ import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/client";
+import { track } from "@/lib/analytics";
 import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from "@/lib/auth/redirect";
-import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, SubmitButton } from "./fields";
+import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PausedNote, SubmitButton } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 
 type Message = { status: "danger" | "success"; title: string; body?: string };
 
-export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
+/** `googleEnabled` / `emailEnabled` come from authAvailability() (config + PostHog kill switches). */
+export function SignInForm({ googleEnabled, emailEnabled = true }: { googleEnabled: boolean; emailEnabled?: boolean }) {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message | null>(() =>
     params.get("error")
-      ? { status: "danger", title: "Google sign-in didn't complete.", body: "Please try again, or use your email and password." }
+      ? googleErrorMessage(params.get("error")!)
       : params.get("reset") === "1"
         ? { status: "success", title: "Password updated.", body: "Sign in with your new password." }
         : null,
@@ -29,6 +31,7 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
     setPending(true);
     setMessage(null);
 
+    track("sign_in_submitted", { method: "email" });
     const { error } = await authClient.signIn.email({
       email: String(data.get("email")).trim(),
       password: String(data.get("password")),
@@ -61,21 +64,21 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
         </FormMessage>
       ) : null}
 
-      {googleEnabled ? (
-        <>
-          <GoogleButton next={next} />
-          <Divider label="or" />
-        </>
-      ) : null}
+      {googleEnabled ? <GoogleButton next={next} /> : null}
+      {googleEnabled && emailEnabled ? <Divider label="or" /> : null}
 
-      <Form onSubmit={onSubmit} className="flex flex-col gap-5">
-        <Field label="Email" name="email" type="email" autoComplete="email" />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} />
-        <NextLink href="/forgot-password" className="-mt-2 self-end text-sm text-champagne-deep underline-offset-4 hover:underline">
-          Forgot password?
-        </NextLink>
-        <SubmitButton pending={pending}>Sign in</SubmitButton>
-      </Form>
+      {emailEnabled ? (
+        <Form onSubmit={onSubmit} className="flex flex-col gap-5">
+          <Field label="Email" name="email" type="email" autoComplete="email" />
+          <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} />
+          <NextLink href="/forgot-password" className="-mt-2 self-end text-sm text-champagne-deep underline-offset-4 hover:underline">
+            Forgot password?
+          </NextLink>
+          <SubmitButton pending={pending}>Sign in</SubmitButton>
+        </Form>
+      ) : (
+        <PausedNote>Email and password sign-in is paused for a short while. Please continue with Google.</PausedNote>
+      )}
 
       <p className="text-center text-sm text-ink-muted">
         New to GehnaFrame?{" "}
@@ -88,4 +91,12 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
       </p>
     </div>
   );
+}
+
+/** Message for a failed Google redirect (Better Auth appends ?error=<code>). */
+function googleErrorMessage(code: string): Message {
+  if (code === "SIGN_UPS_PAUSED" || code === "GOOGLE_SIGN_IN_PAUSED") {
+    return { status: "danger", title: authErrorMessage({ code }) };
+  }
+  return { status: "danger", title: "Google sign-in didn't complete.", body: "Please try again, or use your email and password." };
 }

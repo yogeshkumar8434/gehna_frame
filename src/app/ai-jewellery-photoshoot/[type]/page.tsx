@@ -11,6 +11,7 @@ import { site } from "@/content/site";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { PHOTOGRAPHY_STYLES } from "@/lib/agent/photography-styles";
 import { loadBillingConfig, pricePerPhoto } from "@/lib/billing/config";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export function generateStaticParams() {
   return JEWELLERY_PAGES.map((page) => ({ type: page.slug }));
@@ -72,7 +73,7 @@ export default async function JewelleryTypePage({ params }: PageProps<"/ai-jewel
               <h1 className="mt-6 font-display text-display-md leading-[1.05] font-medium">{page.h1}</h1>
               <p className="mt-6 text-[1.05rem] leading-relaxed text-ink-muted">{page.intro}</p>
               <div className="mt-9 flex flex-wrap items-center gap-4">
-                <CtaLink href={site.links.create} size="md" data-umami-event="cta-create" data-umami-event-location={`type-${page.slug}`}>
+                <CtaLink href={site.links.create} size="md" {...trackAttrs("cta_clicked", { cta: "create", location: `type-${page.slug}` })}>
                   Create a {page.name.split(" ")[0].toLowerCase().replace(/s$/, "")} photo
                 </CtaLink>
                 <NextLink href="/#pricing" className="text-sm font-medium underline decoration-champagne underline-offset-4">

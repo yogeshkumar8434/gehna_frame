@@ -9,7 +9,7 @@
 import { PLAN_COPY, type PlanId } from "@/content/plans";
 
 export type { PlanId };
-export const PLAN_IDS: PlanId[] = ["starter", "growth", "studio", "enterprise"];
+export const PLAN_IDS: PlanId[] = ["starter", "growth", "studio"];
 
 export type BillingPlan = {
   id: PlanId;
@@ -42,14 +42,13 @@ export type BillingConfig = {
 
 /**
  * Launch defaults — override with the env variables named below.
- * Per photo: Starter ≈ ₹20, Growth ≈ ₹16.7, Studio ≈ ₹15.4, Enterprise ≈ ₹13.3;
+ * Per photo: Starter ≈ ₹20, Growth ≈ ₹16.7, Studio ≈ ₹15.4;
  * top-up ≈ ₹24.9; trial pack ₹99 for 3 (≈ ₹33).
  */
 const DEFAULT_PLANS: Record<PlanId, { priceInr: number; credits: number }> = {
   starter: { priceInr: 499, credits: 25 },
   growth: { priceInr: 1499, credits: 90 },
   studio: { priceInr: 3999, credits: 260 },
-  enterprise: { priceInr: 7999, credits: 600 },
 };
 
 /** Paid trial: a low-risk way to try GehnaFrame (there is no free trial). */
@@ -72,7 +71,6 @@ function intEnv(env: Env, name: string, fallback: number, min = 0): number {
  *   BILLING_STARTER_PRICE_INR / BILLING_STARTER_CREDITS
  *   BILLING_GROWTH_PRICE_INR  / BILLING_GROWTH_CREDITS
  *   BILLING_STUDIO_PRICE_INR  / BILLING_STUDIO_CREDITS
- *   BILLING_ENTERPRISE_PRICE_INR / BILLING_ENTERPRISE_CREDITS
  *   BILLING_TOPUP_PRICE_INR   / BILLING_TOPUP_CREDITS
  *   BILLING_TRIAL_PRICE_INR   / BILLING_TRIAL_CREDITS  (BILLING_TRIAL_CREDITS=0 turns the trial pack off)
  *   BILLING_CREDITS_PER_IMAGE, BILLING_LOW_CREDIT_THRESHOLD

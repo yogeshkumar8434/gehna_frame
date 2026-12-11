@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { isOwnedImageKey } from "@/lib/storage/image-keys";
 import { ensureIndexes, generations, type GenerationDoc } from "./collections";
 import type { FindOwnedImage, GenerationRecorder } from "./generation-types";
+import { logger } from "@/lib/logger";
 
 /** A run not updated for this long is treated as abandoned by the concurrency limit. */
 const ACTIVE_RUN_WINDOW_MS = 15 * 60 * 1000;
@@ -17,7 +18,7 @@ async function bestEffort(label: string, write: () => Promise<unknown>) {
   try {
     await write();
   } catch (error) {
-    console.error(`[db/generations] ${label} failed:`, error instanceof Error ? error.message : error);
+    logger.error("db/generations", `${label} failed`, error);
   }
 }
 

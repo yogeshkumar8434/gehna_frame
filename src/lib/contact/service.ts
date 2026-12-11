@@ -6,6 +6,7 @@ import { escapeHtml, sendEmail } from "@/lib/auth/email";
 import { contactMessages, ensureIndexes } from "@/lib/db/collections";
 import { serverEnv } from "@/lib/env";
 import type { ContactMessage } from "./schema";
+import { logger } from "@/lib/logger";
 
 /** At most this many messages per client IP per hour. */
 export const CONTACT_LIMIT_PER_HOUR = 5;
@@ -37,21 +38,27 @@ export async function submitContactMessage(message: ContactMessage, clientIp: st
   await contactMessages().insertOne({ _id, ...message, ipHash, emailed: false, createdAt: new Date() });
 
   const inbox = serverEnv().CONTACT_INBOX ?? site.email;
-  const lines = [`From: ${message.name} <${message.email}>`, `Topic: ${message.topic}`, "", message.message];
+  const lines = [
+    `From: ${message.name} <${message.email}>`,
+    ...(message.phone ? [`Phone: ${message.phone}`] : []),
+    `Topic: ${message.topic}`,
+    "",
+    message.message,
+  ];
   try {
     await sendEmail({
       to: inbox,
       replyTo: message.email,
-      subject: `[GehnaFrame] ${message.topic} — ${message.name}`,
+      subject: `[GehnaFrame] ${message.topic} from ${message.name}`,
       text: `${lines.join("\n")}\n\nMessage id: ${_id.toHexString()}`,
       html: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#171613">
-<p><strong>From:</strong> ${escapeHtml(message.name)} &lt;${escapeHtml(message.email)}&gt;<br/><strong>Topic:</strong> ${escapeHtml(message.topic)}</p>
+<p><strong>From:</strong> ${escapeHtml(message.name)} &lt;${escapeHtml(message.email)}&gt;<br/>${message.phone ? `<strong>Phone:</strong> ${escapeHtml(message.phone)}<br/>` : ""}<strong>Topic:</strong> ${escapeHtml(message.topic)}</p>
 <p style="white-space:pre-wrap">${escapeHtml(message.message)}</p>
 <p style="color:#6b6358;font-size:12px">Reply to this email to answer. Message id: ${_id.toHexString()}</p></div>`,
     });
     await contactMessages().updateOne({ _id }, { $set: { emailed: true } });
   } catch (error) {
     // Saved already; log without the visitor's details.
-    console.error("[contact] notification email failed:", error instanceof Error ? error.message : error);
+    logger.error("contact", "notification email failed", error);
   }
 }

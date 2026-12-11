@@ -2,6 +2,7 @@ import { comparisonPairs } from "@/content/landing";
 import { site } from "@/content/site";
 import { ComparisonSlider } from "./ComparisonSlider";
 import { Container, CtaLink, OutputCaption, Reveal, SectionHeading } from "./primitives";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export function BeforeAfterComparison() {
   return (
@@ -16,20 +17,20 @@ export function BeforeAfterComparison() {
                 From ordinary photos to <em className="text-champagne-deep">extraordinary</em> presentation.
               </>
             }
-            description="Five pieces photographed on shop counters and workbenches — and what GehnaFrame made of each one, in five different styles."
+            description="Five pieces photographed on shop counters and workbenches, and what GehnaFrame made of each one in five different styles."
           />
           <Reveal delay={0.15} className="mt-10 hidden lg:block">
             <ol className="space-y-5 border-l border-obsidian/15 pl-6 text-[0.95rem] leading-relaxed text-ink-muted">
               <li>
-                <span className="font-medium text-obsidian">Before</span> — the photo that was uploaded: a
-                quick phone shot, clutter and all.
+                <span className="font-medium text-obsidian">Before:</span> the photo that was uploaded, a
+                quick phone shot with all its clutter.
               </li>
               <li>
-                <span className="font-medium text-obsidian">After</span> — the image GehnaFrame generated
-                from it, unretouched: framed, lit and styled around the piece.
+                <span className="font-medium text-obsidian">After:</span> the image GehnaFrame generated
+                from it, unretouched. Framed, lit and styled around the piece.
               </li>
             </ol>
-            <CtaLink href={site.links.create} className="mt-10" data-umami-event="cta-create" data-umami-event-location="comparison">
+            <CtaLink href={site.links.create} className="mt-10" {...trackAttrs("cta_clicked", { cta: "create", location: "comparison" })}>
               Try it with your jewellery
             </CtaLink>
           </Reveal>
@@ -41,7 +42,7 @@ export function BeforeAfterComparison() {
             <OutputCaption>Real GehnaFrame result from the photo shown as “Before”</OutputCaption>
             <p className="text-xs text-ink-muted">Drag, swipe or use the arrow keys.</p>
           </div>
-          <CtaLink href={site.links.create} fullWidth className="mt-8 lg:hidden" data-umami-event="cta-create" data-umami-event-location="comparison">
+          <CtaLink href={site.links.create} fullWidth className="mt-8 lg:hidden" {...trackAttrs("cta_clicked", { cta: "create", location: "comparison" })}>
             Try it with your jewellery
           </CtaLink>
         </Reveal>

@@ -7,6 +7,7 @@ import { PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { PHOTO_FORMATS, type PhotoFormatId } from "@/lib/agent/photo-options";
 import { AGENT_STEPS, type AgentStep, type QualityStatus } from "./generate-client";
+import { trackAttrs } from "@/lib/posthog/events";
 
 const STEP_LABELS: Record<AgentStep, string> = {
   analysing: "Studying your jewellery",
@@ -95,7 +96,7 @@ function Working({ previewUrl, step, retrying, style }: Props) {
       <div className="relative aspect-[4/5]">
         {previewUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={previewUrl} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
+          <img data-private-media src={previewUrl} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
         ) : null}
         <div className="absolute inset-0 flex flex-col justify-center px-8 sm:px-12">
           <Sparkles aria-hidden className="size-6 text-champagne motion-safe:animate-pulse" />
@@ -127,7 +128,7 @@ function Working({ previewUrl, step, retrying, style }: Props) {
                   </span>
                   <span className={`text-sm ${active ? "text-ivory" : done ? "text-ivory/70" : "text-ivory/40"}`}>
                     {STEP_LABELS[id]}
-                    <span className="sr-only">{done ? " — done" : active ? " — in progress" : ""}</span>
+                    <span className="sr-only">{done ? ", done" : active ? ", in progress" : ""}</span>
                   </span>
                 </li>
               );
@@ -135,7 +136,7 @@ function Working({ previewUrl, step, retrying, style }: Props) {
           </ol>
 
           <p className="mt-8 text-xs leading-5 text-ivory/60" role="status">
-            {retrying ? "Lots of people are creating right now — we're still working on it. Please keep this page open." : "Please keep this page open."}
+            {retrying ? "Lots of people are creating right now, and we're still working on yours. Please keep this page open." : "Please keep this page open."}
           </p>
         </div>
       </div>
@@ -151,7 +152,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
       <figure className="relative bg-cream" style={{ aspectRatio: PHOTO_FORMATS[result.format].aspectRatio.replace(":", " / ") }}>
         {/* Presigned, short-lived storage URL: served as-is rather than through the image optimiser. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <img data-private-media
           src={result.image}
           alt={style.withModel ? `Model wearing your ${subject}, ${style.name} style` : `Product photo of your ${subject}, ${style.name} style`}
           className="photo-enter h-full w-full object-cover"
@@ -159,7 +160,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
         {previewUrl ? (
           <span className="absolute bottom-3 left-3 block size-16 overflow-hidden rounded-xs border-2 border-ivory bg-cream shadow-md sm:size-20">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={previewUrl} alt="Your original photo" className="h-full w-full object-contain" />
+            <img data-private-media src={previewUrl} alt="Your original photo" className="h-full w-full object-contain" />
           </span>
         ) : null}
         <QualityChip busy={busy} quality={quality} />
@@ -173,6 +174,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
         <a
           href={result.downloadUrl}
           download={result.downloadName}
+          {...trackAttrs("photo_downloaded", { source: "studio", style: result.style })}
           className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-12 gap-2 font-medium`}
         >
           <Download aria-hidden className="size-4" />

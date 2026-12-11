@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export type AgentErrorCode =
   | "config_error"
   | "invalid_upload"
@@ -84,7 +86,7 @@ export function toAgentError(
     return new AgentError("timeout", `${step} timed out. Please try again.`, 504, undefined, true);
   }
   if (isCapacityError(error)) {
-    console.warn(`[agent] ${step}: provider overloaded (${sanitiseErrorMessage(error)})`);
+    logger.warn("agent", `${step}: provider overloaded (${sanitiseErrorMessage(error)})`);
     return new AgentError("model_overloaded", OVERLOADED_MESSAGE, 503, undefined, true);
   }
   return new AgentError(code, `${step} failed: ${sanitiseErrorMessage(error)}`, 502);

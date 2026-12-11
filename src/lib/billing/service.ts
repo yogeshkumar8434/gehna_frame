@@ -25,6 +25,8 @@ import {
   type RazorpayCredentials,
   type RazorpaySubscription,
 } from "./razorpay";
+import { logger } from "@/lib/logger";
+import { captureServerEvent } from "@/lib/posthog/server";
 
 export type BillingErrorCode =
   | "trial_used"
@@ -250,7 +252,7 @@ export async function startSubscription(customer: Customer, planId: unknown): Pr
 /* ----------------------------------------------------------- Fulfilment */
 
 /** Credit a paid top-up exactly once (checkout callback and webhook may both arrive). */
-async function fulfilTopUp(payment: PaymentDoc, paymentId: string) {
+async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "checkout" | "webhook") {
   const result = await applyCredits({
     userId: payment.userId.toHexString(),
     amount: payment.credits,
@@ -263,14 +265,23 @@ async function fulfilTopUp(payment: PaymentDoc, paymentId: string) {
     { _id: payment._id },
     { $set: { status: "paid", razorpayPaymentId: paymentId, updatedAt: new Date() } },
   );
+  // Analytics: once per payment (the checkout callback and webhook may both arrive).
+  if (result.applied) {
+    captureServerEvent(payment.userId.toHexString(), "purchase_completed", {
+      kind: payment.pack === "trial" ? "trial" : "topup",
+      amount_inr: payment.amountPaise / 100,
+      credits: payment.credits,
+      source,
+    });
+  }
   return result;
 }
 
 /** Credit one paid month of a subscription exactly once. */
-async function fulfilSubscriptionPayment(sub: SubscriptionDoc, paymentId: string) {
+async function fulfilSubscriptionPayment(sub: SubscriptionDoc, paymentId: string, source: "checkout" | "renewal") {
   const config = loadBillingConfig();
   const planName = findPlan(config, sub.planId)?.name ?? sub.planId;
-  return applyCredits({
+  const result = await applyCredits({
     userId: sub.userId.toHexString(),
     amount: sub.creditsPerMonth,
     reason: "subscription",
@@ -278,6 +289,16 @@ async function fulfilSubscriptionPayment(sub: SubscriptionDoc, paymentId: string
     externalRef: paymentId,
     note: `${planName} plan · monthly credits`,
   });
+  if (result.applied) {
+    captureServerEvent(sub.userId.toHexString(), "purchase_completed", {
+      kind: "subscription",
+      plan: sub.planId,
+      amount_inr: sub.amountPaise / 100,
+      credits: sub.creditsPerMonth,
+      source,
+    });
+  }
+  return result;
 }
 
 async function syncSubscription(remote: RazorpaySubscription) {
@@ -306,7 +327,7 @@ export async function confirmTopUp(userId: string, input: { orderId: unknown; pa
   if (!verifyOrderPayment(keySecret, payment.razorpayOrderId!, input.paymentId, input.signature)) {
     throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
   }
-  return fulfilTopUp(payment, input.paymentId);
+  return fulfilTopUp(payment, input.paymentId, "checkout");
 }
 
 export async function confirmSubscription(userId: string, input: { subscriptionId: unknown; paymentId: unknown; signature: unknown }) {
@@ -319,7 +340,7 @@ export async function confirmSubscription(userId: string, input: { subscriptionI
   if (!verifySubscriptionPayment(creds.keySecret, sub.razorpaySubscriptionId, input.paymentId, input.signature)) {
     throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
   }
-  const result = await fulfilSubscriptionPayment(sub, input.paymentId);
+  const result = await fulfilSubscriptionPayment(sub, input.paymentId, "checkout");
   // Best effort: the webhook keeps status in sync too.
   await fetchSubscription(creds, sub.razorpaySubscriptionId)
     .then(syncSubscription)
@@ -378,13 +399,13 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
 
     if ((event === "order.paid" || event === "payment.captured") && payment?.id && payment.order_id) {
       const record = await payments().findOne({ razorpayOrderId: payment.order_id, kind: "topup" });
-      if (record) await fulfilTopUp(record, payment.id);
+      if (record) await fulfilTopUp(record, payment.id, "webhook");
     }
 
     if (remoteSub?.id) {
       const sub = await subscriptions().findOne({ razorpaySubscriptionId: remoteSub.id });
       if (sub) {
-        if (event === "subscription.charged" && payment?.id) await fulfilSubscriptionPayment(sub, payment.id);
+        if (event === "subscription.charged" && payment?.id) await fulfilSubscriptionPayment(sub, payment.id, "renewal");
         if (event.startsWith("subscription.")) await syncSubscription(remoteSub);
       }
     }
@@ -397,6 +418,6 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
 }
 
 function providerError(error: unknown): never {
-  console.error("[billing] Razorpay request failed:", error instanceof Error ? error.message : error);
+  logger.error("billing", "Razorpay request failed", error, { component_detail: "razorpay" });
   throw new BillingError("provider_error", "The payment service is unavailable right now. Please try again.", 502);
 }

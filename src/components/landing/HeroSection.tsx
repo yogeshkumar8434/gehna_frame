@@ -1,22 +1,36 @@
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowDown } from "lucide-react";
-import SplitText from "@/components/reactbits/SplitText";
 import { hero } from "@/content/landing";
 import { site } from "@/content/site";
 import { Parallax } from "./Parallax";
-import { Container, CtaLink, OutputCaption, Reveal } from "./primitives";
+import { Container, CtaLink, OutputCaption } from "./primitives";
+import { trackAttrs } from "@/lib/posthog/events";
 
-const headlineMotion = {
-  splitType: "words" as const,
-  mask: true,
-  trigger: "load" as const,
-  textAlign: "left" as const,
-  duration: 1.25,
-  delay: 70,
-  ease: "power4.out",
-  from: { yPercent: 110, opacity: 0 },
-  to: { yPercent: 0, opacity: 1 },
-};
+/** Per-word delay, matching the previous SplitText stagger (ms). */
+const WORD_STAGGER_MS = 70;
+
+/** One headline line: each word rises out of its own mask (CSS animation, see .hero-word). */
+function HeadlineLine({ text, className = "", stagger = WORD_STAGGER_MS }: { text: string; className?: string; stagger?: number }) {
+  const words = text.split(" ");
+  return (
+    <span className={className}>
+      {words.map((word, i) => (
+        <span key={i}>
+          <span className="inline-block overflow-hidden pb-[0.12em] -mb-[0.12em] align-bottom">
+            <span className="hero-word inline-block" style={{ animationDelay: `${i * stagger}ms` }}>
+              {word}
+            </span>
+          </span>
+          {i < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Delay helper for the copy below the headline (was Reveal delay 0.55 s, stagger 0.12 s). */
+const riseDelay = (index: number) => ({ animationDelay: `${550 + index * 120}ms` });
 
 export function HeroSection() {
   const [lineOne, lineTwo] = hero.headline;
@@ -41,12 +55,12 @@ export function HeroSection() {
       <Container className="relative grid items-center gap-12 pt-[max(40svh,16rem)] pb-16 sm:pt-32 lg:min-h-[100svh] lg:grid-cols-12 lg:gap-10 lg:pt-28 lg:pb-20">
         {/* Copy */}
         <div className="relative z-10 lg:col-span-7 xl:col-span-6">
-          <Reveal trigger="mount" distance={12} duration={1.2} className="hidden sm:block">
+          <div className="hero-rise hidden sm:block" style={{ "--rise": "12px" } as CSSProperties}>
             <p className="eyebrow flex items-center gap-3 text-champagne">
               <span aria-hidden className="h-px w-8 bg-champagne" />
               {hero.eyebrow}
             </p>
-          </Reveal>
+          </div>
 
           <h1
             id="hero-heading"
@@ -54,28 +68,22 @@ export function HeroSection() {
           >
             {/* flex (not block) wrappers avoid the extra line-box gap under inline-block children */}
             <span className="flex">
-              <SplitText text={lineOne} tag="span" className="pb-[0.08em]" {...headlineMotion} />
+              <HeadlineLine text={lineOne} className="pb-[0.08em]" />
             </span>{" "}
             <span className="flex">
-              <SplitText
-                text={lineTwo}
-                tag="span"
-                className="pr-[0.08em] pb-[0.12em] italic text-champagne"
-                {...headlineMotion}
-                delay={90}
-              />
+              <HeadlineLine text={lineTwo} className="pr-[0.08em] pb-[0.12em] italic text-champagne" stagger={90} />
             </span>
           </h1>
 
-          <Reveal trigger="mount" delay={0.55} stagger={0.12} distance={18} duration={1.2}>
-            <p className="mt-7 max-w-xl font-display text-[1.45rem] leading-snug text-ivory/90 italic sm:text-[1.7rem]">
+          <div>
+            <p style={riseDelay(0)} className="hero-rise mt-7 max-w-xl font-display text-[1.45rem] leading-snug text-ivory/90 italic sm:text-[1.7rem]">
               {hero.subheadline}
             </p>
-            <p className="mt-5 max-w-lg text-[0.975rem] leading-relaxed text-taupe sm:text-base">
+            <p style={riseDelay(1)} className="hero-rise mt-5 max-w-lg text-[0.975rem] leading-relaxed text-taupe sm:text-base">
               {hero.description}
             </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <CtaLink href={site.links.create} tone="light" className="w-full sm:w-auto" data-umami-event="cta-create" data-umami-event-location="hero">
+            <div style={riseDelay(2)} className="hero-rise mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <CtaLink href={site.links.create} tone="light" className="w-full sm:w-auto" {...trackAttrs("cta_clicked", { cta: "create", location: "hero" })}>
                 {hero.primaryCta}
               </CtaLink>
               <CtaLink href={hero.secondaryCta.href} tone="outline-light" className="w-full sm:w-auto">
@@ -83,11 +91,11 @@ export function HeroSection() {
                 <ArrowDown aria-hidden className="size-4" strokeWidth={1.5} />
               </CtaLink>
             </div>
-            <p className="mt-8 flex items-center gap-3 text-sm text-taupe">
+            <p style={riseDelay(3)} className="hero-rise mt-8 flex items-center gap-3 text-sm text-taupe">
               <span aria-hidden className="inline-block size-1.5 rotate-45 bg-champagne" />
               {hero.supportingLine}
             </p>
-          </Reveal>
+          </div>
         </div>
 
         {/* The finished photograph, with the phone photo it was made from as an inset. */}

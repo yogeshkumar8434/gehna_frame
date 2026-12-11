@@ -40,7 +40,7 @@ export function HomeStructuredData() {
     },
     {
       "@type": "SoftwareApplication",
-      name: `${site.name} — AI jewellery photography`,
+      name: `${site.name}: AI jewellery photography`,
       url: site.url,
       applicationCategory: "DesignApplication",
       operatingSystem: "Web browser",

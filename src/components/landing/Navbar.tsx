@@ -3,11 +3,13 @@
 import NextLink from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button, Drawer, useOverlayState } from "@heroui/react";
-import { ArrowRight, Menu } from "lucide-react";
+import { ArrowRight, Languages, Menu } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { navItems, site } from "@/content/site";
 import { useAccount } from "@/lib/auth/use-account";
 import { AccountChip, AccountPlaceholder, Avatar, PremiumBadge } from "./AccountChip";
 import { CtaLink, Wordmark } from "./primitives";
+import { trackAttrs } from "@/lib/posthog/events";
 
 type NavbarProps = {
   /**
@@ -26,6 +28,9 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
   const account = useAccount();
   const signedIn = account.status === "signed-in";
   const cta = signedIn ? { href: site.links.create, label: "Open Studio" } : { href: site.links.create, label: "Get Started" };
+  // English ⇄ Hindi homepage switch, always one tap away.
+  const onHindi = usePathname() === "/hi";
+  const language = onHindi ? { href: "/", label: "English", lang: "en" } : { href: "/hi", label: "हिंदी", lang: "hi" };
 
   useEffect(() => {
     if (variant === "solid") return;
@@ -67,7 +72,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         aria-label="Main"
         className="mx-auto flex h-16 w-full max-w-[90rem] items-center justify-between gap-6 px-5 sm:h-[4.5rem] sm:px-8 lg:px-12 xl:px-16"
       >
-        <NextLink href={anchorBase || "#top"} aria-label={`${site.name} — home`} className="shrink-0">
+        <NextLink href={anchorBase || "#top"} aria-label={`${site.name} home page`} className="shrink-0">
           <Wordmark tone={solid ? "dark" : "light"} />
         </NextLink>
 
@@ -87,6 +92,26 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         </ul>
 
         <div className="hidden items-center gap-2 lg:flex">
+          <NextLink
+            href={language.href}
+            // Prefetching /hi would download its Devanagari fonts (~140 KB) for every visitor.
+            prefetch={false}
+            lang={language.lang}
+            hrefLang={language.lang}
+            {...trackAttrs("language_switched", {
+              to: onHindi ? "en" : "hi",
+              from_path: onHindi ? "/hi" : "other",
+            })}
+            aria-label={onHindi ? "Read this page in English" : "हिंदी में पढ़ें (Hindi)"}
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.8125rem] font-medium transition-colors ${
+              solid
+                ? "border-obsidian/15 text-obsidian/80 hover:border-obsidian hover:text-obsidian"
+                : "border-ivory/25 text-ivory/85 hover:border-ivory hover:text-ivory"
+            }`}
+          >
+            <Languages aria-hidden className="size-3.5" strokeWidth={1.5} />
+            {language.label}
+          </NextLink>
           {account.status === "loading" ? (
             <AccountPlaceholder />
           ) : signedIn ? (
@@ -107,6 +132,22 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         </div>
 
         {/* Mobile */}
+        <NextLink
+          href={language.href}
+          prefetch={false}
+          lang={language.lang}
+          hrefLang={language.lang}
+          {...trackAttrs("language_switched", {
+            to: onHindi ? "en" : "hi",
+            from_path: onHindi ? "/hi" : "other",
+          })}
+          aria-label={onHindi ? "Read this page in English" : "हिंदी में पढ़ें (Hindi)"}
+          className={`ml-auto mr-1 rounded-full border px-3 py-1.5 text-sm font-medium lg:hidden ${
+            solid ? "border-obsidian/15 text-obsidian" : "border-ivory/25 text-ivory"
+          }`}
+        >
+          {language.label}
+        </NextLink>
         <Button
           isIconOnly
           variant="ghost"
@@ -161,7 +202,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
                   className="mb-1 flex items-center gap-3 border border-obsidian/10 bg-white p-3"
                 >
                   <Avatar account={account} size="lg" />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1" data-private>
                     <span className="block truncate text-sm font-medium">{account.name}</span>
                     <span className="block truncate text-xs text-ink-muted">{account.email}</span>
                   </span>

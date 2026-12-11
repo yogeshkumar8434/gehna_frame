@@ -30,7 +30,7 @@ export const JEWELLERY_PAGES: JewelleryPage[] = [
       "Turn a phone photo of a necklace, choker or haar into a professional model photograph in about a minute. Kundan, polki, temple and diamond necklaces.",
     h1: "AI photoshoots for necklaces, chokers and haars",
     intro:
-      "Necklaces sell when customers can see how they sit on the neckline. Upload one clear phone photo and GehnaFrame places the same piece on a model — framed at the collarbone, lit for the metal and stones, and styled to suit the design.",
+      "Necklaces sell when customers can see how they sit on the neckline. Upload one clear phone photo and GehnaFrame places the same piece on a model. It is framed at the collarbone, lit for the metal and stones, and styled to suit the design.",
     example: showcasePairs.choker,
     styles: ["royal_rajasthan", "bridal_heritage", "cinematic_luxury"],
     tips: [
@@ -57,18 +57,18 @@ export const JEWELLERY_PAGES: JewelleryPage[] = [
       "Create model photographs of jhumkas, studs, chandbalis and drop earrings from one phone photo. Studio-quality earring photos for your online store.",
     h1: "AI photoshoots for earrings and jhumkas",
     intro:
-      "Earrings are small, so details matter. GehnaFrame studies your photo, then frames a close-up on the ear and jawline so the jhumka, chandbali or stud is the clear focus — with lighting that shows the metalwork and stones.",
+      "Earrings are small, so details matter. GehnaFrame studies your photo, then frames a close-up on the ear and jawline so the jhumka, chandbali or stud is the clear focus, with lighting that shows off the metalwork and stones.",
     example: showcasePairs.jhumkaRoyal,
     styles: ["royal_rajasthan", "bridal_heritage", "modern_elegant"],
     tips: [
       "Photograph one earring or the pair side by side, front facing.",
-      "Keep the whole drop in frame — don't crop the bottom of a jhumka.",
+      "Keep the whole drop in frame. Don't crop the bottom of a jhumka.",
       "Hold the earring still and tap to focus before taking the photo.",
     ],
     faqs: [
       {
         q: "Can I upload a photo of earrings held in my hand?",
-        a: "Yes — many of our examples started as a photo of earrings held in a palm inside a shop. Make sure the earring itself is sharp and well lit.",
+        a: "Yes. Many of our examples started as a photo of earrings held in a palm inside a shop. Make sure the earring itself is sharp and well lit.",
       },
       {
         q: "Does it work for small diamond studs?",
@@ -90,7 +90,7 @@ export const JEWELLERY_PAGES: JewelleryPage[] = [
     tips: [
       "Wipe the ring before photographing it to remove fingerprints.",
       "Show the ring from the front, with the stone facing the camera.",
-      "Avoid strong flash — soft daylight shows diamonds best.",
+      "Avoid strong flash. Soft daylight shows diamonds best.",
     ],
     faqs: [
       {
@@ -111,7 +111,7 @@ export const JEWELLERY_PAGES: JewelleryPage[] = [
       "Create model photographs of gold bangles, kadas and bracelets from one phone photo. Wrist and hand shots styled for Indian jewellery.",
     h1: "AI photoshoots for bangles, kadas and bracelets",
     intro:
-      "Bangles look best on a wrist. GehnaFrame turns a photo of your bangles or kadas — even one taken on a shop counter — into a styled wrist photograph, keeping the engraving, width and finish of the piece.",
+      "Bangles look best on a wrist. GehnaFrame turns a photo of your bangles or kadas, even one taken on a shop counter, into a styled wrist photograph, keeping the engraving, width and finish of the piece.",
     example: showcasePairs.kada,
     styles: ["royal_rajasthan", "bridal_heritage", "modern_elegant"],
     tips: [
@@ -162,10 +162,10 @@ export const JEWELLERY_PAGES: JewelleryPage[] = [
     name: "Bridal jewellery",
     title: "AI Bridal Jewellery Photoshoot: Wedding Jewellery Photos",
     description:
-      "Create bridal model photographs of wedding jewellery — kundan sets, jhumkas, maang tikkas and more — from a single phone photo. Ready for the wedding season.",
+      "Create bridal model photographs of wedding jewellery, from kundan sets to jhumkas and maang tikkas, using a single phone photo. Ready for the wedding season.",
     h1: "AI photoshoots for bridal jewellery",
     intro:
-      "Wedding season is when jewellers need the most photos, fastest. GehnaFrame's Bridal Heritage style places your piece on a bride in red and gold with marigolds and festive light — without booking a model, makeup artist or studio.",
+      "Wedding season is when jewellers need the most photos, fastest. GehnaFrame's Bridal Heritage style places your piece on a bride in red and gold with marigolds and festive light, without booking a model, makeup artist or studio.",
     example: showcasePairs.jhumka,
     styles: ["bridal_heritage", "royal_rajasthan", "cinematic_luxury"],
     tips: [

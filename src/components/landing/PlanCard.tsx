@@ -3,8 +3,9 @@
 import NextLink from "next/link";
 import { Card, Chip } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
-import { Check } from "lucide-react";
+import { Check, PhoneCall } from "lucide-react";
 import type { PlanId } from "@/content/plans";
+import { trackAttrs } from "@/lib/posthog/events";
 
 /** What the card needs (resolved on the server from env-configured billing). */
 export type PlanCardData = {
@@ -98,13 +99,56 @@ export function PlanCard({ plan, ctaHref, savings }: { plan: PlanCardData; ctaHr
         <NextLink
           href={ctaHref}
           aria-describedby={`plan-${plan.id}`}
-          data-umami-event="choose-plan"
-          data-umami-event-plan={plan.id}
+          {...trackAttrs("cta_clicked", { cta: "choose-plan", location: "pricing", plan: plan.id })}
           className={`${buttonVariants({ variant: "primary", size: "lg", fullWidth: true })} min-h-12 font-medium ${
             featured ? "cta-light" : "cta-outline-dark"
           }`}
         >
           Choose {plan.name}
+        </NextLink>
+      </Card.Footer>
+    </Card>
+  );
+}
+
+/** Fourth card in the pricing grid: bulk orders go through a call, not a fixed plan. */
+export function CustomOrderCard() {
+  return (
+    <Card
+      aria-labelledby="plan-custom"
+      className="relative flex h-full flex-col gap-0 rounded-none border border-champagne-deep/40 bg-cream p-8 text-obsidian shadow-none sm:p-10"
+    >
+      <Card.Header className="flex flex-col items-start gap-0 p-0">
+        <Card.Title id="plan-custom" className="font-display text-[2rem] leading-none font-medium">
+          Custom order
+        </Card.Title>
+        <Card.Description className="mt-4 min-h-12 text-[0.95rem] leading-relaxed text-ink-muted">
+          For wholesalers, manufacturers and brands with hundreds of designs.
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="mt-8 flex flex-1 flex-col p-0">
+        <div className="border-y border-obsidian/12 py-6">
+          <p className="font-display text-[2.75rem] leading-none font-medium">Let&rsquo;s talk</p>
+          <p className="mt-4 text-[0.95rem] font-medium">Pricing made for your volume</p>
+          <p className="mt-1 text-sm text-ink-muted">We call you back to understand your catalogue.</p>
+        </div>
+        <ul className="mt-6 space-y-3 text-[0.95rem]">
+          {["Custom price for large volumes", "Help choosing styles", "A real person calls you"].map((feature) => (
+            <li key={feature} className="flex gap-3">
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" strokeWidth={1.5} />
+              {feature}
+            </li>
+          ))}
+        </ul>
+      </Card.Content>
+      <Card.Footer className="mt-8 p-0">
+        <NextLink
+          href="/custom-order"
+          {...trackAttrs("cta_clicked", { cta: "custom-order", location: "pricing" })}
+          className={`${buttonVariants({ variant: "primary", size: "lg", fullWidth: true })} cta-dark min-h-12 gap-2 font-medium`}
+        >
+          <PhoneCall aria-hidden className="size-4" />
+          Request a call
         </NextLink>
       </Card.Footer>
     </Card>

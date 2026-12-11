@@ -15,7 +15,7 @@ export type StreamEvent =
   | { type: "plan" }
   | { type: "image"; generationId: string; image: string; downloadUrl?: string; mimeType: string; credits?: { balance: number } }
   | { type: "complete"; status: QualityStatus; verification?: { summary?: string }; credits?: { balance: number } }
-  | { type: "error"; error?: string; credits?: { balance: number } }
+  | { type: "error"; error?: string; errorCode?: string; credits?: { balance: number } }
   /** Keep-alive sent while the server works; nothing to do. */
   | { type: "heartbeat" };
 

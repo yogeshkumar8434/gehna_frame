@@ -3,7 +3,7 @@ import NextLink from "next/link";
 import { Suspense } from "react";
 import { AlertCircle, ArrowRight, Coins, Images, LifeBuoy, Sparkles } from "lucide-react";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
-import { JewelleryIcon } from "@/components/create/JewelleryIcon";
+import { CategoryImage } from "@/components/create/CategoryImage";
 import { CtaLink } from "@/components/landing/primitives";
 import { site } from "@/content/site";
 import { JEWELLERY_CATEGORIES, JEWELLERY_CATEGORY_IDS } from "@/lib/agent/photo-options";
@@ -12,6 +12,7 @@ import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { getBillingSummary } from "@/lib/billing/service";
 import { countPhotos, listPhotos } from "@/lib/db/generations";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -74,7 +75,7 @@ async function Dashboard() {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-[2.6rem] leading-[1.05] font-medium sm:text-6xl">
-          Welcome, <em className="text-champagne-deep">{firstName}</em>
+          Welcome, <em className="text-champagne-deep" data-private>{firstName}</em>
         </h1>
         <a
           href={`mailto:${site.email}?subject=${encodeURIComponent("Help with GehnaFrame")}`}
@@ -87,8 +88,8 @@ async function Dashboard() {
 
       {/* Stats */}
       <dl className="mt-10 grid gap-4 sm:grid-cols-3">
-        <Stat icon={<Coins aria-hidden className="size-5" strokeWidth={1.5} />} label="Credits left" value={balance ?? "—"} href="/billing" linkLabel="Add credits" />
-        <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label="Photos created" value={total ?? "—"} href="/photos" linkLabel="See all" />
+        <Stat icon={<Coins aria-hidden className="size-5" strokeWidth={1.5} />} label="Credits left" value={balance ?? "Unavailable"} href="/billing" linkLabel="Add credits" />
+        <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label="Photos created" value={total ?? "Unavailable"} href="/photos" linkLabel="See all" />
         <Stat
           icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
           label="Your plan"
@@ -108,15 +109,20 @@ async function Dashboard() {
             Open the studio <ArrowRight aria-hidden className="size-4" />
           </NextLink>
         </div>
-        <ul className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {JEWELLERY_CATEGORY_IDS.map((id) => (
             <li key={id}>
               <NextLink
                 href={`/create?type=${id}`}
-                className="flex h-full flex-col items-center gap-2 border border-obsidian/10 bg-white px-2 py-5 text-center transition-colors hover:border-obsidian"
+                {...trackAttrs("jewellery_type_selected", { type: id, source: "dashboard" })}
+                className="group relative block aspect-square overflow-hidden bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
-                <JewelleryIcon id={id} className="size-8 text-champagne-deep" />
-                <span className="text-sm font-medium">{JEWELLERY_CATEGORIES[id].label}</span>
+                <CategoryImage id={id} sizes="(min-width: 1536px) 200px, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 45vw" />
+                <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-obsidian/75 via-obsidian/10 to-transparent" />
+                <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3.5 text-ivory">
+                  <span className="font-display text-xl leading-tight">{JEWELLERY_CATEGORIES[id].label}</span>
+                  <ArrowRight aria-hidden className="mb-1 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+                </span>
               </NextLink>
             </li>
           ))}
@@ -149,7 +155,7 @@ async function Dashboard() {
                 <a href={`/api/generations/${photo.id}/image`} target="_blank" rel="noopener noreferrer" className="group block">
                   <span className="block aspect-[4/5] overflow-hidden border border-obsidian/10 bg-cream">
                     {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user image served by our API */}
-                    <img
+                    <img data-private-media
                       src={`/api/generations/${photo.id}/image`}
                       alt={`${photo.jewelleryType ?? "Jewellery"} photo`}
                       loading="lazy"

@@ -22,7 +22,7 @@ export function BenefitsSection() {
                   Beautiful photography. <em className="text-champagne-deep">Without the traditional complexity.</em>
                 </>
               }
-              description="Everything a jewellery photoshoot is meant to deliver — elegant framing, considered light, the piece shown as it is worn — starting from the photo you already have."
+              description="Elegant framing, considered light and the piece shown as it is worn. Everything a jewellery photoshoot should deliver, starting from the photo you already have."
             />
           </div>
         </div>

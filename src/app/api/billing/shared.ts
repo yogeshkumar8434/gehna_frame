@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getRequestSession } from "@/lib/auth/session";
 import { BillingError } from "@/lib/billing/service";
 import { InsufficientCreditsError } from "@/lib/billing/credits";
+import { logger } from "@/lib/logger";
 
 export function json(body: object, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -26,6 +27,6 @@ export function sameOrigin(request: Request): boolean {
 export function errorResponse(error: unknown, context: string) {
   if (error instanceof BillingError) return json({ error: error.message, errorCode: error.code }, error.httpStatus);
   if (error instanceof InsufficientCreditsError) return json({ error: "Not enough credits.", errorCode: "insufficient_credits" }, 402);
-  console.error(`[billing] ${context}:`, error instanceof Error ? error.message : error);
+  logger.error("billing", context, error);
   return json({ error: "Something went wrong. Please try again.", errorCode: "internal" }, 500);
 }

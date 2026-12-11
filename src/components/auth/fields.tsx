@@ -38,6 +38,11 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
 }
 
 /** Announced to screen readers when it appears. */
+/** Shown in place of a sign-in method that has been switched off (feature flag). */
+export function PausedNote({ children }: { children: ReactNode }) {
+  return <p className="border border-obsidian/12 bg-ivory px-4 py-3 text-center text-sm text-ink-muted">{children}</p>;
+}
+
 export function FormMessage({ status, title, children }: { status: "danger" | "success"; title: string; children?: ReactNode }) {
   return (
     <div role={status === "danger" ? "alert" : "status"}>
@@ -78,6 +83,12 @@ export function authErrorMessage(error: { status?: number; code?: string; messag
       return `Use at least ${PASSWORD_MIN} characters.`;
     case "PASSWORD_TOO_LONG":
       return `Use at most ${PASSWORD_MAX} characters.`;
+    case "GOOGLE_SIGN_IN_PAUSED":
+      return "Google sign-in is paused for a short while. Please use your email and password.";
+    case "EMAIL_SIGN_IN_PAUSED":
+      return "Email sign-in is paused for a short while. Please continue with Google.";
+    case "SIGN_UPS_PAUSED":
+      return "New sign-ups are paused for a short while. Please try again later.";
     default:
       return error.message || "Something went wrong. Please try again.";
   }

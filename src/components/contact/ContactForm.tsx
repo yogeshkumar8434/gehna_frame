@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { sendContactMessage, type ContactFormState } from "@/app/contact/actions";
 import { CONTACT_TOPICS } from "@/lib/contact/schema";
+import { track } from "@/lib/analytics";
 
 const field =
   "mt-2 block w-full rounded-none border border-obsidian/20 bg-white px-4 py-3 text-[0.95rem] text-obsidian placeholder:text-ink-muted/70 focus:border-champagne-deep focus:outline-none focus:ring-2 focus:ring-champagne/30";
@@ -11,13 +12,17 @@ const label = "text-sm font-medium text-obsidian";
 
 export function ContactForm({ email }: { email: string }) {
   const [state, action, pending] = useActionState<ContactFormState, FormData>(sendContactMessage, { status: "idle" });
+  const topic = useRef<string>(CONTACT_TOPICS[0]);
+  useEffect(() => {
+    if (state.status === "sent") track("enquiry_submitted", { form: "contact", topic: topic.current });
+  }, [state.status]);
 
   if (state.status === "sent") {
     return (
       <div role="status" className="flex gap-4 border border-[#2f5d3a]/30 bg-[#2f5d3a]/5 p-6 text-[#2f5d3a]">
         <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0" />
         <div>
-          <p className="font-medium">Thank you — your message is on its way.</p>
+          <p className="font-medium">Thank you, your message is on its way.</p>
           <p className="mt-1 text-sm">We&rsquo;ll reply to the email address you gave us as soon as we can.</p>
         </div>
       </div>
@@ -68,7 +73,7 @@ export function ContactForm({ email }: { email: string }) {
         <label htmlFor="topic" className={label}>
           What is it about?
         </label>
-        <select id="topic" name="topic" required defaultValue={values.topic || CONTACT_TOPICS[0]} aria-invalid={!!errors.topic} className={field}>
+        <select id="topic" name="topic" onChange={(e) => (topic.current = e.target.value)} required defaultValue={values.topic || CONTACT_TOPICS[0]} aria-invalid={!!errors.topic} className={field}>
           {CONTACT_TOPICS.map((topic) => (
             <option key={topic}>{topic}</option>
           ))}
@@ -94,7 +99,6 @@ export function ContactForm({ email }: { email: string }) {
         <button
           type="submit"
           disabled={pending}
-          data-umami-event="contact-submit"
           className="min-h-12 bg-obsidian px-8 text-[0.9375rem] font-medium text-ivory transition-colors hover:bg-obsidian-soft disabled:opacity-60"
         >
           {pending ? "Sending…" : "Send message"}

@@ -118,14 +118,14 @@ jobs:
           build-args: |
             DEPLOYMENT_VERSION=${{ github.sha }}
             NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com' }}
             BILLING_STARTER_PRICE_INR=${{ vars.BILLING_STARTER_PRICE_INR }}
             BILLING_STARTER_CREDITS=${{ vars.BILLING_STARTER_CREDITS }}
             BILLING_GROWTH_PRICE_INR=${{ vars.BILLING_GROWTH_PRICE_INR }}
             BILLING_GROWTH_CREDITS=${{ vars.BILLING_GROWTH_CREDITS }}
             BILLING_STUDIO_PRICE_INR=${{ vars.BILLING_STUDIO_PRICE_INR }}
             BILLING_STUDIO_CREDITS=${{ vars.BILLING_STUDIO_CREDITS }}
-            BILLING_ENTERPRISE_PRICE_INR=${{ vars.BILLING_ENTERPRISE_PRICE_INR }}
-            BILLING_ENTERPRISE_CREDITS=${{ vars.BILLING_ENTERPRISE_CREDITS }}
             BILLING_TRIAL_PRICE_INR=${{ vars.BILLING_TRIAL_PRICE_INR }}
             BILLING_TRIAL_CREDITS=${{ vars.BILLING_TRIAL_CREDITS }}
             BILLING_TOPUP_PRICE_INR=${{ vars.BILLING_TOPUP_PRICE_INR }}
@@ -139,7 +139,7 @@ jobs:
         env:
           IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
         run: |
-          docker run -d --name smoke -p 3000:3000 --memory=768m "$IMAGE"
+          docker run -d --name smoke -e POSTHOG_DISABLED=true -p 3000:3000 --memory=768m "$IMAGE"
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3000/api/health -o health.json; then break; fi
             sleep 1
@@ -203,14 +203,14 @@ jobs:
           build-args: |
             DEPLOYMENT_VERSION=${{ github.sha }}
             NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com' }}
             BILLING_STARTER_PRICE_INR=${{ vars.BILLING_STARTER_PRICE_INR }}
             BILLING_STARTER_CREDITS=${{ vars.BILLING_STARTER_CREDITS }}
             BILLING_GROWTH_PRICE_INR=${{ vars.BILLING_GROWTH_PRICE_INR }}
             BILLING_GROWTH_CREDITS=${{ vars.BILLING_GROWTH_CREDITS }}
             BILLING_STUDIO_PRICE_INR=${{ vars.BILLING_STUDIO_PRICE_INR }}
             BILLING_STUDIO_CREDITS=${{ vars.BILLING_STUDIO_CREDITS }}
-            BILLING_ENTERPRISE_PRICE_INR=${{ vars.BILLING_ENTERPRISE_PRICE_INR }}
-            BILLING_ENTERPRISE_CREDITS=${{ vars.BILLING_ENTERPRISE_CREDITS }}
             BILLING_TRIAL_PRICE_INR=${{ vars.BILLING_TRIAL_PRICE_INR }}
             BILLING_TRIAL_CREDITS=${{ vars.BILLING_TRIAL_CREDITS }}
             BILLING_TOPUP_PRICE_INR=${{ vars.BILLING_TOPUP_PRICE_INR }}

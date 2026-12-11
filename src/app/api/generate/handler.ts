@@ -17,6 +17,9 @@ import type { GenerationFailure, GenerationOutcome, GenerationRecorder } from "@
 import { verifiedImageMime } from "@/lib/storage/image-integrity";
 import { extensionFor, newImageKey } from "@/lib/storage/image-keys";
 import { StorageError, type ImageStore } from "@/lib/storage/types";
+import { logger } from "@/lib/logger";
+import { runWithTelemetry } from "@/lib/posthog/context";
+import { captureServerEvent } from "@/lib/posthog/server";
 
 /**
  * POST /api/generate, with its dependencies injected so it can be tested
@@ -31,6 +34,8 @@ export type GenerateDeps = {
   runAgent?: typeof streamJewelleryAgent;
   /** Credit billing. When omitted, generation is free (tests / local tools). */
   credits?: CreditGate;
+  /** Remote kill switch (PostHog flag "pause-generation"). When omitted, never paused. */
+  isPaused?: (userId: string) => Promise<boolean>;
 };
 
 /**
@@ -78,7 +83,7 @@ const STORAGE_MESSAGE = "Image storage is temporarily unavailable. Please try ag
 
 function logStorageError(context: string, error: StorageError) {
   // Messages are generic by construction (no keys, bucket names or credentials).
-  console.error(`[api/generate] ${context}: storage ${error.code} — ${error.message}`);
+  logger.error("api/generate", `${context}: storage ${error.code}`, error, { storage_code: error.code });
 }
 
 /** Client-safe error payload + HTTP status for any failure. */
@@ -89,7 +94,7 @@ function publicError(error: unknown): { body: ErrorPayload; status: number } {
   }
   const agentError = toAgentError(error, "generation_failed", "Jewellery photography");
   if (agentError.httpStatus >= 500) {
-    console.error(`[api/generate] ${agentError.code}: ${agentError.message}`);
+    logger.error("api/generate", agentError.code, agentError, { error_code: agentError.code, http_status: agentError.httpStatus });
   }
   return { body: errorBody(agentError), status: agentError.httpStatus };
 }
@@ -125,7 +130,7 @@ function slugFor(jewelleryType: string | undefined): string {
 async function deleteQuietly(store: ImageStore, keys: string[], generationId: string): Promise<boolean> {
   const results = await Promise.allSettled(keys.map((key) => store.delete(key)));
   const failed = results.filter((r) => r.status === "rejected").length;
-  if (failed) console.error(`[api/generate] could not delete ${failed} object(s) for generation ${generationId}`);
+  if (failed) logger.error("api/generate", `could not delete ${failed} object(s) for generation ${generationId}`, new Error("S3 delete failed"), { generation_id: generationId });
   return failed === 0;
 }
 
@@ -164,14 +169,14 @@ function outcomeFor(result: AgentResult): GenerationOutcome {
   };
 }
 
-export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits }: GenerateDeps) {
+export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits, isPaused }: GenerateDeps) {
   /** Refund a run that delivered no photo. Never throws; returns the new balance if known. */
   async function refundQuietly(run: Run): Promise<number | undefined> {
     if (!credits || run.balance === undefined) return undefined;
     try {
       return (await credits.refund(run.userId, run.generationId)) ?? undefined;
     } catch (error) {
-      console.error(`[api/generate] refund failed for generation ${run.generationId}:`, error instanceof Error ? error.message : error);
+      logger.error("api/generate", `refund failed for generation ${run.generationId}`, error);
       return undefined;
     }
   }
@@ -191,7 +196,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       await recorder.generatedStored(run.generationId, { key, mimeType, bytes: image.data.length }, image.model);
     } catch (error) {
       // Unrecorded objects would be orphans: remove before failing.
-      console.error("[api/generate] could not record generated image:", error instanceof Error ? error.message : error);
+      logger.error("api/generate", "could not record generated image", error);
       await deleteQuietly(store, [key], run.generationId);
       throw new AgentError("generation_failed", "We couldn't save your photo. Please try again.", 503);
     }
@@ -227,7 +232,13 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
    * exists. `emit` receives client events; resolves with the final report.
    * On failure, deletes the run's objects unless the user already received an image.
    */
-  async function execute(run: Run, emit: (event: object) => void) {
+  function execute(run: Run, emit: (event: object) => void) {
+    // AI calls and errors inside the run are attributed to this user and generation.
+    return runWithTelemetry({ distinctId: run.userId, traceId: run.generationId }, () => executeRun(run, emit));
+  }
+
+  async function executeRun(run: Run, emit: (event: object) => void) {
+    const startedAt = Date.now();
     let jewelleryType: string | undefined;
     let generated: StoredGenerated | undefined;
     try {
@@ -261,6 +272,14 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
             generated ??= await storeGenerated(run, event.result.image, jewelleryType);
             const body = await completeBody(run, event.result, generated);
             await recorder.succeeded(run.generationId, outcomeFor(event.result));
+            captureServerEvent(run.userId, "photo_generation_completed", {
+              generation_id: run.generationId,
+              style: run.style,
+              format: run.format,
+              type: jewelleryType ?? run.category ?? "unknown",
+              duration_ms: Date.now() - startedAt,
+              image_model: event.result.image.model,
+            });
             return { ...body, ...creditsInfo(run) };
           }
         }
@@ -268,7 +287,16 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       throw new AgentError("config_error", "Agent finished without a result.", 500);
     } catch (error) {
       const imagesDeleted = generated ? false : await deleteQuietly(store, [run.originalKey], run.generationId);
-      await recorder.failed(run.generationId, failureFor(error, run.signal, jewelleryType), { imagesDeleted });
+      const failure = failureFor(error, run.signal, jewelleryType);
+      await recorder.failed(run.generationId, failure, { imagesDeleted });
+      captureServerEvent(run.userId, "photo_generation_failed", {
+        generation_id: run.generationId,
+        style: run.style,
+        format: run.format,
+        error_code: failure.code,
+        outcome: failure.status,
+        duration_ms: Date.now() - startedAt,
+      });
       // No photo delivered → no charge.
       if (!generated) {
         const balance = await refundQuietly(run);
@@ -341,11 +369,19 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     try {
       user = await authenticate(request);
     } catch (error) {
-      console.error("[api/generate] session check failed:", error instanceof Error ? error.message : error);
+      logger.error("api/generate", "session check failed", error);
       return json({ status: "error", error: "We couldn't verify your session. Please try again.", errorCode: "auth_unavailable" }, 503);
     }
     if (!user) {
       return json({ status: "error", error: "Please sign in to create images.", errorCode: "unauthorized" }, 401);
+    }
+
+    // Emergency stop, checked before anything is uploaded or charged. Fails open (not paused).
+    if (isPaused && (await isPaused(user.userId).catch(() => false))) {
+      return json(
+        { status: "error", error: "Photo creation is paused for a short while. No credits were used, so please try again soon.", errorCode: "generation_paused" },
+        503,
+      );
     }
 
     // Reject obviously oversized bodies before buffering them.
@@ -360,7 +396,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         const balance = await credits.balance(user.userId);
         if (balance < credits.cost) return outOfCredits(balance);
       } catch (error) {
-        console.error("[api/generate] credit check failed:", error instanceof Error ? error.message : error);
+        logger.error("api/generate", "credit check failed", error);
         return json({ status: "error", error: "We couldn't check your credits. Please try again.", errorCode: "billing_unavailable" }, 503);
       }
     }
@@ -373,7 +409,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         );
       }
     } catch (error) {
-      console.error("[api/generate] active-run check failed:", error instanceof Error ? error.message : error);
+      logger.error("api/generate", "active-run check failed", error);
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
 
@@ -437,7 +473,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         category: category ?? null,
       });
     } catch (error) {
-      console.error("[api/generate] could not create generation record:", error instanceof Error ? error.message : error);
+      logger.error("api/generate", "could not create generation record", error);
       await deleteQuietly(store, [originalKey], "(unrecorded)");
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
@@ -450,7 +486,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       try {
         charged = await credits.charge(user.userId, generationId);
       } catch (error) {
-        console.error("[api/generate] credit charge failed:", error instanceof Error ? error.message : error);
+        logger.error("api/generate", "credit charge failed", error);
         await recorder.failed(generationId, { status: "failed", code: "billing_unavailable", message: "Credit charge failed." }, {
           imagesDeleted: await deleteQuietly(store, [originalKey], generationId),
         });

@@ -6,6 +6,7 @@ import { markAvailable, markUnavailable, orderByHealth } from "./model-health";
 import type { z } from "zod";
 import type { AgentConfig } from "@/lib/agent/config";
 import type { ImageInput } from "@/lib/agent/schemas";
+import { traceAi } from "@/lib/posthog/ai";
 
 export interface InvokeOptions {
   /** Caller cancellation (e.g. the user closed the page). */
@@ -39,6 +40,7 @@ export function createStructuredVisionModel<S extends z.ZodType<Record<string, u
   return hedgedChain(entries, {
     timeoutMs: config.visionTimeoutMs,
     hedgeAfterMs: config.visionHedgeAfterMs,
+    span: name,
   });
 }
 
@@ -68,7 +70,7 @@ function isTimeoutOrCapacity(error: unknown): boolean {
  */
 export function hedgedChain<T>(
   entries: ChainEntry<T>[],
-  options: { timeoutMs: number; hedgeAfterMs: number },
+  options: { timeoutMs: number; hedgeAfterMs: number; /** AI observability step name. */ span?: string },
 ): StructuredRunner<T> {
   return {
     invoke: (messages, invokeOptions) =>
@@ -102,7 +104,8 @@ export function hedgedChain<T>(
           hedgeTimer = setTimeout(launch, options.hedgeAfterMs);
 
           const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
-          runnable.invoke(messages, { signal, timeout: options.timeoutMs }).then(
+          const call = () => runnable.invoke(messages, { signal, timeout: options.timeoutMs });
+          (options.span ? traceAi(options.span, model, call) : call()).then(
             (value) => {
               markAvailable(model);
               settle(() => resolve(value));

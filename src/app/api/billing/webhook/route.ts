@@ -1,4 +1,5 @@
 import { BillingError, handleWebhook } from "@/lib/billing/service";
+import { logger } from "@/lib/logger";
 import { json } from "../shared";
 
 /**
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
     return json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof BillingError) return json({ error: error.message }, error.httpStatus);
-    console.error("[billing] webhook failed:", error instanceof Error ? error.message : error);
+    logger.error("billing", "webhook failed", error);
     // 500 makes Razorpay retry later.
     return json({ error: "Webhook processing failed." }, 500);
   }

@@ -11,11 +11,12 @@ export const metadata: Metadata = {
 /** Static chrome only; every admin page checks access itself (requireAdmin) behind Suspense. */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-full bg-ivory">
+    // Admin pages show other people's details: never recorded in session replay.
+    <div className="min-h-full bg-ivory" data-private-media>
       <header className="border-b border-obsidian/10 bg-obsidian text-ivory on-dark">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-4">
-            <NextLink href="/" aria-label="GehnaFrame — home">
+            <NextLink href="/" aria-label="GehnaFrame home page">
               <Wordmark className="text-[1.2rem]" />
             </NextLink>
             <span className="eyebrow text-champagne">Admin</span>

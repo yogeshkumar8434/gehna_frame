@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { ContactRateLimitError, submitContactMessage } from "@/lib/contact/service";
 import { parseContactMessage, type ContactFieldErrors } from "@/lib/contact/schema";
+import { logger } from "@/lib/logger";
+import { getServerFlag } from "@/lib/posthog/flags-server";
 
 export type ContactFormState =
   | { status: "idle" }
@@ -17,6 +19,7 @@ export async function sendContactMessage(_prev: ContactFormState, formData: Form
 
   // Honeypot: real visitors never see or fill this field. Pretend success for bots.
   if (String(formData.get("website") ?? "").trim()) return { status: "sent" };
+  if (await getServerFlag("pause-enquiries")) return { status: "error", message: "Our enquiry form is paused for a short while. Please email us at hello@gehnaframe.in instead.", values };
 
   const parsed = parseContactMessage(values);
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, values };
@@ -29,7 +32,7 @@ export async function sendContactMessage(_prev: ContactFormState, formData: Form
     return { status: "sent" };
   } catch (error) {
     if (error instanceof ContactRateLimitError) return { status: "error", message: error.message, values };
-    console.error("[contact] could not save message:", error instanceof Error ? error.message : error);
+    logger.error("contact", "could not save message", error);
     return { status: "error", message: "We couldn't send your message just now. Please email us instead.", values };
   }
 }

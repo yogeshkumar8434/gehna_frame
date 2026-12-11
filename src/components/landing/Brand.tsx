@@ -28,7 +28,8 @@ export function Wordmark({ tone = "dark", className = "" }: { tone?: "dark" | "l
       <span lang="hi">
         गहना <span className={tone === "light" ? "text-champagne" : "text-champagne-deep"}>फ्रेम</span>
         {/* Screen readers and search engines also get the English brand name. */}
-        <span className="sr-only"> (GehnaFrame)</span>
+        {/* font-sans: otherwise this hidden text downloads the Latin half of the Hindi font. */}
+        <span className="sr-only font-sans"> (GehnaFrame)</span>
       </span>
     </span>
   );

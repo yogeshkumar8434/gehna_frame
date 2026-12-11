@@ -4,6 +4,7 @@ import { Button } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
+import { resetAnalytics, track } from "@/lib/analytics";
 import { authErrorMessage, FormMessage } from "./fields";
 
 export function AccountActions() {
@@ -19,6 +20,8 @@ export function AccountActions() {
       setMessage({ status: "danger", title: authErrorMessage(error) });
       return;
     }
+    track("logged_out", { scope: "this_device" });
+    resetAnalytics();
     router.replace("/");
     router.refresh();
   }
@@ -28,6 +31,7 @@ export function AccountActions() {
     setMessage(null);
     const { error } = await authClient.revokeOtherSessions();
     setPending(null);
+    if (!error) track("logged_out", { scope: "other_devices" });
     setMessage(
       error
         ? { status: "danger", title: authErrorMessage(error) }

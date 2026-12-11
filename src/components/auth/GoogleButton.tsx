@@ -3,6 +3,7 @@
 import { Button } from "@heroui/react";
 import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
+import { track } from "@/lib/analytics";
 import { authErrorMessage, FormMessage } from "./fields";
 
 function GoogleLogo() {
@@ -16,7 +17,7 @@ function GoogleLogo() {
   );
 }
 
-export function GoogleButton({ next, label = "Continue with Google" }: { next: string; label?: string }) {
+export function GoogleButton({ next, label = "Continue with Google", intent = "sign_in" }: { next: string; label?: string; intent?: "sign_in" | "sign_up" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,10 +25,12 @@ export function GoogleButton({ next, label = "Continue with Google" }: { next: s
     setPending(true);
     setError(null);
     // On success the browser is redirected to Google, so `pending` stays true.
+    track(intent === "sign_up" ? "sign_up_submitted" : "sign_in_submitted", { method: "google" });
     const { error } = await authClient.signIn.social({
       provider: "google",
       callbackURL: next,
-      errorCallbackURL: "/sign-in?error=google",
+      // Better Auth appends ?error=<code> (e.g. SIGN_UPS_PAUSED) to this URL.
+      errorCallbackURL: "/sign-in",
     });
     if (error) {
       setError(authErrorMessage(error));

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
+import { resetAnalytics, track } from "@/lib/analytics";
 
 /** Sign-out link with a confirmation dialog. */
 export function SignOutButton({ className = "" }: { className?: string }) {
@@ -21,6 +22,8 @@ export function SignOutButton({ className = "" }: { className?: string }) {
       setFailed(true);
       return;
     }
+    track("logged_out", { scope: "this_device" });
+    resetAnalytics();
     router.replace("/");
     router.refresh();
   }

@@ -5,13 +5,12 @@ import { crossedLowThreshold, findPlan, loadBillingConfig, savingsPercent } from
 import { verifyOrderPayment, verifySubscriptionPayment, verifyWebhook } from "./razorpay";
 
 describe("billing config", () => {
-  it("has four plans and a top-up pack with placeholder defaults", () => {
+  it("has three plans and a top-up pack with placeholder defaults", () => {
     const config = loadBillingConfig({});
     assert.deepEqual(config.plans.map((p) => [p.id, p.priceInr, p.creditsPerMonth]), [
       ["starter", 499, 25],
       ["growth", 1499, 90],
       ["studio", 3999, 260],
-      ["enterprise", 7999, 600],
     ]);
     assert.deepEqual(config.topUp, { priceInr: 199, credits: 8 });
     assert.equal(config.creditsPerImage, 1);
@@ -24,7 +23,6 @@ describe("billing config", () => {
     assert.equal(savingsPercent(starter, starter), null);
     assert.equal(savingsPercent(growth, starter), 16);
     assert.equal(savingsPercent(studio, starter), 22);
-    assert.equal(savingsPercent(loadBillingConfig({}).plans[3], starter), 33);
     assert.equal(savingsPercent({ priceInr: 600, creditsPerMonth: 25 }, starter), null);
   });
 

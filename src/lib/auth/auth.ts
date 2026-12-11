@@ -2,11 +2,15 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { dash } from "@better-auth/infra";
 import { after } from "next/server";
 import { db, mongoClient } from "@/lib/db/mongodb";
 import { isGoogleAuthConfigured, serverEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { authAvailability } from "./availability";
+import { captureServerEvent } from "@/lib/posthog/server";
 import { actionEmail, sendEmail } from "./email";
 
 const env = serverEnv();
@@ -24,7 +28,7 @@ if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-p
 function sendLater(email: Parameters<typeof sendEmail>[0]) {
   after(() =>
     sendEmail(email).catch((error: unknown) => {
-      console.error("[auth/email] send failed:", error instanceof Error ? error.message : error);
+      logger.error("auth/email", "send failed", error);
     }),
   );
 }
@@ -60,7 +64,7 @@ export const auth = betterAuth({
           intro: "We received a request to reset the password for your GehnaFrame account. Choose a new one with the button below.",
           action: "Reset Password",
           url,
-          outro: "This link expires in 1 hour. If you didn't ask for a reset, you can ignore this email — your password won't change.",
+          outro: "This link expires in 1 hour. If you didn't ask for a reset, you can ignore this email and your password won't change.",
         }),
       );
     },
@@ -98,6 +102,67 @@ export const auth = betterAuth({
         },
       }
     : {},
+
+  // Remote kill switches (PostHog flags, see src/lib/auth/availability.ts). The
+  // auth pages hide paused options; this enforces the same rules on the API.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const isGoogle = ctx.path === "/sign-in/social" && (ctx.body as { provider?: string } | undefined)?.provider === "google";
+      const isEmailSignIn = ctx.path === "/sign-in/email";
+      const isEmailSignUp = ctx.path === "/sign-up/email";
+      if (!isGoogle && !isEmailSignIn && !isEmailSignUp) return;
+
+      const open = await authAvailability();
+      if (isGoogle && !open.google) {
+        throw new APIError("SERVICE_UNAVAILABLE", {
+          code: "GOOGLE_SIGN_IN_PAUSED",
+          message: "Google sign-in is paused for a short while. Please use your email and password.",
+        });
+      }
+      if ((isEmailSignIn || isEmailSignUp) && !open.email) {
+        throw new APIError("SERVICE_UNAVAILABLE", {
+          code: "EMAIL_SIGN_IN_PAUSED",
+          message: "Email sign-in is paused for a short while. Please continue with Google.",
+        });
+      }
+      if (isEmailSignUp && !open.signUps) {
+        throw new APIError("SERVICE_UNAVAILABLE", {
+          code: "SIGN_UPS_PAUSED",
+          message: "New sign-ups are paused for a short while. Please try again later.",
+        });
+      }
+    }),
+  },
+
+  // Product analytics (PostHog): sign-ups and sign-ins, keyed by the internal
+  // user id. Fire-and-forget; never affects authentication.
+  databaseHooks: {
+    user: {
+      create: {
+        // "pause-sign-ups" also covers first-time Google sign-ins. Admin-created
+        // users are always allowed.
+        before: async (_user, ctx) => {
+          if (ctx?.path?.startsWith("/admin")) return;
+          if (!(await authAvailability()).signUps) {
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              code: "SIGN_UPS_PAUSED",
+              message: "New sign-ups are paused for a short while. Please try again later.",
+            });
+          }
+        },
+        after: async (user) => {
+          captureServerEvent(user.id, "user_signed_up", {});
+        },
+      },
+    },
+    session: {
+      create: {
+        after: async (session) => {
+          captureServerEvent(session.userId, "user_logged_in", {});
+        },
+      },
+    },
+  },
 
   // Persist rate-limit counters in MongoDB so limits hold across serverless instances.
   // (Better Auth enables rate limiting in production only.)

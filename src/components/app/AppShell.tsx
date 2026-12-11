@@ -22,7 +22,7 @@ function Initial({ user, premium, size = "md" }: { user: ShellUser; premium: boo
   const ring = premium ? "ring-2 ring-champagne ring-offset-2 ring-offset-white" : "";
   if (user.image) {
     // eslint-disable-next-line @next/next/no-img-element -- tiny remote avatar
-    return <img src={user.image} alt="" referrerPolicy="no-referrer" className={`${dims} ${ring} shrink-0 rounded-full object-cover`} />;
+    return <img data-private-media src={user.image} alt="" referrerPolicy="no-referrer" className={`${dims} ${ring} shrink-0 rounded-full object-cover`} />;
   }
   return (
     <span aria-hidden className={`${dims} ${ring} flex shrink-0 items-center justify-center rounded-full bg-obsidian font-medium text-champagne uppercase`}>
@@ -53,7 +53,7 @@ export function AppShell({ user, balance, premium, planName, children }: Props) 
     <div className="flex min-h-screen flex-1 bg-ivory">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-obsidian/10 bg-white lg:flex">
-        <NextLink href="/" aria-label="GehnaFrame — home page" className="block px-6 pt-7 pb-6">
+        <NextLink href="/" aria-label="GehnaFrame home page" className="block px-6 pt-7 pb-6">
           <Wordmark className="text-[1.4rem]" />
           <span className="mt-1 block text-[0.6rem] tracking-[0.3em] text-ink-muted uppercase">Jewellery studio</span>
         </NextLink>
@@ -64,7 +64,7 @@ export function AppShell({ user, balance, premium, planName, children }: Props) 
           <div className="flex items-center gap-3">
             <Initial user={user} premium={premium} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{name}</p>
+              <p className="truncate text-sm font-medium" data-private>{name}</p>
               {premium ? (
                 <PremiumBadge planName={planName} />
               ) : (
@@ -83,7 +83,7 @@ export function AppShell({ user, balance, premium, planName, children }: Props) 
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 lg:hidden">
           <div className="flex h-14 items-center justify-between gap-3 border-b border-obsidian/10 bg-ivory px-4">
-            <NextLink href="/" aria-label="GehnaFrame — home page">
+            <NextLink href="/" aria-label="GehnaFrame home page">
               <Wordmark className="text-[1.2rem]" />
             </NextLink>
             <div className="flex items-center gap-2">

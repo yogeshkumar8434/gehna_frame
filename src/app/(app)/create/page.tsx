@@ -1,11 +1,11 @@
 "use client";
 
-import { trackEvent } from "@/lib/analytics";
+import { captureClientException, track } from "@/lib/analytics";
 import NextLink from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { buttonVariants } from "@heroui/styles";
-import { AlertCircle, ArrowRight, ChevronLeft, Coins, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, ChevronLeft, Coins, Loader2 } from "lucide-react";
 import { DEFAULT_STYLE_ID, PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles";
 import {
   DEFAULT_PHOTO_FORMAT,
@@ -18,6 +18,9 @@ import {
   type PhotoFormatId,
 } from "@/lib/agent/photo-options";
 import { checkUpload, downloadFileName, readEvents, type AgentStep, type QualityStatus } from "@/components/create/generate-client";
+import Image from "next/image";
+import { STYLE_PREVIEWS } from "@/content/style-previews";
+import { CategoryImage } from "@/components/create/CategoryImage";
 import { JewelleryIcon } from "@/components/create/JewelleryIcon";
 import { ResultPanel, type Result } from "@/components/create/ResultPanel";
 import { StylePicker } from "@/components/create/StylePicker";
@@ -110,6 +113,7 @@ export default function CreatePage() {
 
   function chooseCategory(id: JewelleryCategoryId) {
     setCategory(id);
+    track("jewellery_type_selected", { type: id, source: "studio" });
     go(2);
   }
 
@@ -117,9 +121,11 @@ export default function CreatePage() {
     if (!next) return;
     const problem = checkUpload(next);
     if (problem) {
+      track("image_upload_rejected", { reason: next.size === 0 ? "unreadable" : /8 MB/.test(problem) ? "size" : "type" });
       setError(problem);
       return;
     }
+    track("image_upload_selected", { mime: next.type || "unknown", size_kb: Math.round(next.size / 1024) });
     setError(null);
     setPreviewUrl(URL.createObjectURL(next));
     setFile(next);
@@ -132,6 +138,9 @@ export default function CreatePage() {
     const controller = new AbortController();
     abort.current = controller;
     const chosen = { style, format, category };
+    const startedAt = performance.now();
+    let errorCode = "unknown";
+    track("photo_generation_requested", { style, format, type: category ?? "other" });
 
     setBusy(true);
     setError(null);
@@ -161,7 +170,8 @@ export default function CreatePage() {
         return;
       }
       if (!response.ok || !response.body) {
-        const payload = (await response.json().catch(() => null)) as { error?: string; balance?: number } | null;
+        const payload = (await response.json().catch(() => null)) as { error?: string; errorCode?: string; balance?: number } | null;
+        errorCode = payload?.errorCode ?? `http_${response.status}`;
         updateBalance(payload?.balance);
         throw new Error(payload?.error || FALLBACK_ERROR);
       }
@@ -182,7 +192,11 @@ export default function CreatePage() {
             break;
           case "image":
             gotImage = true;
-            trackEvent("photo-generated", { style: chosen.style, format: chosen.format, type: chosen.category ?? "other" });
+            track("photo_generation_shown", {
+              style: chosen.style,
+              format: chosen.format,
+              seconds: Math.round((performance.now() - startedAt) / 1000),
+            });
             updateBalance(event.credits?.balance);
             // Show the photo straight away; the quality check finishes in the background.
             setResult({
@@ -202,7 +216,10 @@ export default function CreatePage() {
           case "error":
             updateBalance(event.credits?.balance);
             if (gotImage) setQuality("unverified");
-            else throw new Error(event.error || FALLBACK_ERROR);
+            else {
+              errorCode = event.errorCode || "stream_error";
+              throw new Error(event.error || FALLBACK_ERROR);
+            }
             break;
         }
       }
@@ -210,6 +227,10 @@ export default function CreatePage() {
       router.refresh(); // update the credit count in the sidebar
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (err instanceof TypeError) errorCode = "network";
+      track("photo_generation_client_failed", { error_code: errorCode });
+      // Server failures are reported by the server; only unexpected browser-side errors go to error tracking.
+      if (!(err instanceof Error) || (errorCode === "unknown" && !(err instanceof TypeError))) captureClientException(err, { source: "studio" });
       setResult(null);
       setError(
         err instanceof TypeError ? "Connection lost. Check your internet and try again." : err instanceof Error ? err.message : FALLBACK_ERROR,
@@ -266,7 +287,7 @@ export default function CreatePage() {
               </button>
             ) : null}
             <p className="text-xs font-medium tracking-[0.14em] text-ink-muted uppercase">
-              Step {stage} of 4 — {STAGE_LABELS[stage]}
+              Step {stage} of 4: {STAGE_LABELS[stage]}
             </p>
           </div>
           {credits ? (
@@ -329,14 +350,20 @@ export default function CreatePage() {
                       type="button"
                       onClick={() => chooseCategory(id)}
                       aria-pressed={selected}
-                      className={`flex h-full w-full flex-col items-center gap-3 border bg-white px-3 py-6 text-center transition-[border-color,box-shadow] hover:border-obsidian ${
-                        selected ? "border-obsidian shadow-[0_0_0_1px_var(--color-obsidian)]" : "border-obsidian/12"
+                      className={`group relative block aspect-square w-full overflow-hidden bg-cream text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-obsidian ${
+                        selected ? "ring-2 ring-obsidian ring-offset-2 ring-offset-ivory" : ""
                       }`}
                     >
-                      <JewelleryIcon id={id} className="size-10 text-champagne-deep" />
-                      <span>
-                        <span className="block font-medium">{item.label}</span>
-                        <span className="mt-0.5 block text-xs text-ink-muted">{item.sub}</span>
+                      <CategoryImage id={id} sizes="(min-width: 1024px) 240px, (min-width: 640px) 30vw, 45vw" />
+                      <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-obsidian/10 to-transparent" />
+                      {selected ? (
+                        <span aria-hidden className="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-full bg-ivory text-obsidian">
+                          <Check className="size-4" strokeWidth={2} />
+                        </span>
+                      ) : null}
+                      <span className="absolute inset-x-0 bottom-0 p-3.5 text-ivory">
+                        <span className="block font-display text-xl leading-tight">{item.label}</span>
+                        <span className="mt-0.5 block text-xs text-ivory/80">{item.sub}</span>
                       </span>
                     </button>
                   </li>
@@ -351,7 +378,14 @@ export default function CreatePage() {
           <section aria-labelledby="stage-title" className="mt-8">
             <StageTitle title="Style & size" subtitle="Pick how the photo should look, then choose where you'll use it." />
             <h3 className="eyebrow mt-8 mb-4 text-ink-muted">Photo style</h3>
-            <StylePicker value={style} onChange={setStyle} disabled={busy} />
+            <StylePicker
+              value={style}
+              onChange={(next) => {
+                setStyle(next);
+                track("style_selected", { style: next });
+              }}
+              disabled={busy}
+            />
 
             <h3 className="eyebrow mt-10 mb-4 text-ink-muted">Photo size</h3>
             <fieldset className="min-w-0">
@@ -364,22 +398,42 @@ export default function CreatePage() {
                   return (
                     <label
                       key={id}
-                      className={`flex cursor-pointer flex-col items-center gap-3 border bg-white px-3 py-5 text-center transition-[border-color,box-shadow] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-champagne-deep ${
+                      className={`group flex cursor-pointer flex-col gap-3 border bg-white p-3 transition-[border-color,box-shadow] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-champagne-deep ${
                         selected ? "border-obsidian shadow-[0_0_0_1px_var(--color-obsidian)]" : "border-obsidian/12 hover:border-obsidian/50"
                       }`}
                     >
-                      <input type="radio" name="format" value={id} checked={selected} onChange={() => setFormat(id)} className="sr-only" />
-                      <span className="flex h-20 items-center">
+                      <input type="radio" name="format" value={id} checked={selected} onChange={() => {
+                          setFormat(id);
+                          track("photo_size_selected", { format: id });
+                        }}
+                        className="sr-only"
+                      />
+                      {/* Live preview: the chosen style, cropped to this shape. */}
+                      <span aria-hidden className="flex h-36 items-center justify-center bg-cream/70">
+                        <span
+                          className={`relative block overflow-hidden shadow-[0_6px_18px_-8px_rgba(23,22,19,0.45)] transition-transform duration-500 group-hover:scale-[1.03] ${
+                            selected ? "ring-1 ring-obsidian" : ""
+                          }`}
+                          style={w >= h ? { width: w === h ? "6.5rem" : "9rem", aspectRatio: `${w} / ${h}` } : { height: "8rem", aspectRatio: `${w} / ${h}` }}
+                        >
+                          <Image src={STYLE_PREVIEWS[style].image} alt="" fill sizes="160px" className="object-cover" />
+                          <span className="absolute bottom-1 left-1 bg-obsidian/75 px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wider text-ivory">
+                            {item.aspectRatio}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex items-start justify-between gap-2 px-1">
+                        <span>
+                          <span className="block font-medium">{item.label}</span>
+                          <span className="block text-xs text-ink-muted">{item.useFor}</span>
+                        </span>
                         <span
                           aria-hidden
-                          className={`block border ${selected ? "border-obsidian bg-cream" : "border-obsidian/30 bg-ivory"}`}
-                          style={w >= h ? { width: "4.5rem", aspectRatio: `${w} / ${h}` } : { height: "5rem", aspectRatio: `${w} / ${h}` }}
-                        />
-                      </span>
-                      <span>
-                        <span className="block font-medium">{item.label}</span>
-                        <span className="block text-xs text-ink-muted">
-                          {item.aspectRatio} · {item.useFor}
+                          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${
+                            selected ? "border-obsidian bg-obsidian text-ivory" : "border-obsidian/25"
+                          }`}
+                        >
+                          {selected ? <Check className="size-3" strokeWidth={2.5} /> : null}
                         </span>
                       </span>
                     </label>
@@ -433,7 +487,7 @@ export default function CreatePage() {
                 {previewUrl ? (
                   <figure className="w-32">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local preview blob */}
-                    <img src={previewUrl} alt="Your jewellery photo" className="aspect-square w-full border border-obsidian/10 bg-white object-contain" />
+                    <img data-private-media src={previewUrl} alt="Your jewellery photo" className="aspect-square w-full border border-obsidian/10 bg-white object-contain" />
                     <figcaption className="mt-1.5 truncate text-xs text-ink-muted">{file?.name}</figcaption>
                   </figure>
                 ) : null}

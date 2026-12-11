@@ -18,7 +18,7 @@ export const hero = {
   headline: ["Your jewellery deserves", "a beautiful frame."] as const,
   subheadline: "Transform everyday jewellery photos into extraordinary product imagery with AI.",
   description:
-    "Create premium jewellery photos for your online store, catalogue and campaigns — without arranging a traditional photoshoot.",
+    "Create premium jewellery photos for your online store, catalogue and campaigns, without arranging a traditional photoshoot.",
   primaryCta: "Create Your First Photoshoot",
   secondaryCta: { label: "Explore the Gallery", href: "#gallery" },
   supportingLine: "Made for jewellery brands and independent sellers.",
@@ -56,7 +56,7 @@ export const steps: Step[] = [
   {
     number: "01",
     title: "Upload your jewellery",
-    body: "A clear phone photo is enough — on a counter, in your hand, anywhere.",
+    body: "A clear phone photo is enough. On a counter, in your hand, anywhere.",
     icon: Camera,
   },
   {
@@ -98,7 +98,7 @@ export type Benefit = { title: string; body: string };
 export const benefits: Benefit[] = [
   {
     title: "No studio booking required",
-    body: "Work from a clear photo of the piece you already have — no studio, lighting rig or set to arrange.",
+    body: "Work from a clear photo of the piece you already have. No studio, lighting rig or set to arrange.",
   },
   {
     title: "No model shoot to coordinate",
@@ -134,7 +134,7 @@ export const differentiators: Differentiator[] = [
   },
   {
     title: "Chooses the right close-up",
-    body: "Selects where and how the piece is worn — finger, wrist, earlobe, collarbone — and frames it tightly.",
+    body: "Decides where and how the piece is worn (finger, wrist, earlobe or collarbone) and frames it tightly.",
     icon: Aperture,
   },
   {
@@ -144,12 +144,12 @@ export const differentiators: Differentiator[] = [
   },
   {
     title: "Styling adapted to each piece",
-    body: "Wardrobe, background and light change with the product — heritage silk for Kundan, soft neutrals for fine jewellery.",
+    body: "Wardrobe, background and light change with the product: heritage silk for Kundan, soft neutrals for fine jewellery.",
     icon: Palette,
   },
   {
     title: "Traditional and modern aesthetics",
-    body: "Built for Indian jewellery — temple, Kundan and polki work — as well as contemporary minimal designs.",
+    body: "Built for Indian jewellery, from temple, Kundan and polki work to contemporary minimal designs.",
     icon: Layers,
   },
   {
@@ -206,12 +206,12 @@ export const faqs: Faq[] = [
   {
     question: "What is GehnaFrame?",
     answer:
-      "GehnaFrame is an AI photography tool for jewellery businesses. You upload a photo of a piece, and it creates a new, professional-looking photograph of that jewellery being worn — framed as a close-up so the piece stays the focus.",
+      "GehnaFrame is an AI photography tool for jewellery businesses. You upload a photo of a piece, and it creates a new, professional-looking photograph of that jewellery being worn, framed as a close-up so the piece stays the focus.",
   },
   {
     question: "How does AI jewellery photography work?",
     answer:
-      "First, the AI studies your photo to identify the type of jewellery, its metal, stones and design details. It then plans a suitable photograph — where the piece is worn, camera distance, lighting, wardrobe and background — and generates a new image using your photo as the product reference. You can then compare it with your original before downloading.",
+      "First, the AI studies your photo to identify the type of jewellery, its metal, stones and design details. It then plans a suitable photograph, deciding where the piece is worn, the camera distance, lighting, wardrobe and background, and generates a new image using your photo as the product reference. You can then compare it with your original before downloading.",
   },
   {
     question: "What jewellery types are supported?",

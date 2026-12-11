@@ -8,6 +8,7 @@ import { isPremiumStatus } from "@/lib/billing/premium";
 import { requireSession } from "@/lib/auth/session";
 import { getBillingSummary } from "@/lib/billing/service";
 import { listRecentGenerations, type GenerationSummary } from "@/lib/db/generations";
+import { logger } from "@/lib/logger";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -45,21 +46,21 @@ async function AccountDetails() {
   const { user } = await requireSession("/account");
   const [recent, billing] = await Promise.all([
     listRecentGenerations(user.id).catch((error: unknown) => {
-      console.error("[account] could not load generations:", error instanceof Error ? error.message : error);
+      logger.error("account", "could not load generations", error);
       return null;
     }),
     getBillingSummary(user.id).catch((error: unknown) => {
-      console.error("[account] could not load billing:", error instanceof Error ? error.message : error);
+      logger.error("account", "could not load billing", error);
       return null;
     }),
   ]);
 
   return (
     <div className="flex flex-col gap-10">
-      <dl className="grid gap-5 sm:grid-cols-2">
+      <dl className="grid gap-5 sm:grid-cols-2" data-private>
         <div>
           <dt className="eyebrow text-ink-muted">Name</dt>
-          <dd className="mt-1.5 break-words">{user.name || "—"}</dd>
+          <dd className="mt-1.5 break-words">{user.name || "Not set"}</dd>
         </div>
         <div>
           <dt className="eyebrow text-ink-muted">Email</dt>

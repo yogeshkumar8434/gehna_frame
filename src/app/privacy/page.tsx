@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { LegalPage, MailLink, type LegalSection } from "@/components/legal/LegalPage";
+import { AnalyticsPreferences } from "@/components/analytics/AnalyticsPreferences";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -27,30 +28,34 @@ const sections: LegalSection[] = [
         <p>We collect only the information we need to provide and protect the service:</p>
         <ul>
           <li>
-            <strong>Account information</strong> — your name, email address and password (stored only as a secure,
+            <strong>Account information:</strong> your name, email address and password (stored only as a secure,
             one-way hash). If you choose to sign in with Google, Google shares your name, email address and profile picture
             with us.
           </li>
           <li>
-            <strong>Your photos and creations</strong> — the jewellery photos you upload, the photographs we generate for
+            <strong>Your photos and creations:</strong> the jewellery photos you upload, the photographs we generate for
             you, and details of each request, such as the style you selected and the AI&rsquo;s description of the piece.
           </li>
           <li>
-            <strong>Purchases and credits</strong> — your plan, credit balance and history, and payment references such as
+            <strong>Purchases and credits:</strong> your plan, credit balance and history, and payment references such as
             order, payment and subscription IDs, amounts and status. Card, UPI and bank details are entered directly on our
             payment partner Razorpay&rsquo;s secure checkout and are never seen or stored by us.
           </li>
           <li>
-            <strong>Security information</strong> — for each sign-in session, the IP address and browser type, used to keep
+            <strong>Security information:</strong> for each sign-in session, the IP address and browser type, used to keep
             your account secure and detect misuse.
           </li>
           <li>
-            <strong>Messages</strong> — your name, email address and message when you contact us. To protect the contact form
+            <strong>Messages:</strong> your name, email address and message when you contact us. To protect the contact form
             from spam, we store a one-way hash of your IP address, not the address itself.
           </li>
           <li>
-            <strong>Website usage</strong> — anonymous, aggregated statistics such as pages viewed, referring website,
-            browser, device type and country. These are collected without cookies and do not identify you.
+            <strong>Website and product usage:</strong> pages viewed, referring website and campaign, browser, device type,
+            approximate country, the buttons and features you use, page performance and errors. To improve the site we may
+            also record anonymised replays of how pages are used (clicks, scrolling and navigation). Everything you type into
+            forms is hidden, and your photos, account details and payment information are never recorded. When you are signed
+            in, this is linked to your account by an internal id, never your name or email. You can switch this off at any
+            time (see <a href="#cookies">Cookies and analytics</a>).
           </li>
         </ul>
         <p>
@@ -107,7 +112,7 @@ const sections: LegalSection[] = [
           <li>AI image analysis and generation, which receive the photos you upload in order to create your photographs;</li>
           <li>payment processing and subscription billing;</li>
           <li>email delivery and account security;</li>
-          <li>privacy-friendly website analytics and network protection.</li>
+          <li>product analytics, error monitoring and network protection (PostHog);</li>
         </ul>
         <p>
           If you choose to sign in with Google, Google processes that sign-in under its own privacy policy. We may also
@@ -134,17 +139,17 @@ const sections: LegalSection[] = [
     body: (
       <ul>
         <li>
-          <strong>Account data, photos and history</strong> — for as long as your account is active, so you can return to
+          <strong>Account data, photos and history:</strong> for as long as your account is active, so you can return to
           your work.
         </li>
         <li>
-          <strong>Payment and billing records</strong> — for as long as required by tax and accounting laws.
+          <strong>Payment and billing records:</strong> for as long as required by tax and accounting laws.
         </li>
         <li>
-          <strong>Messages</strong> — for as long as needed to handle your request and any follow-up.
+          <strong>Messages:</strong> for as long as needed to handle your request and any follow-up.
         </li>
         <li>
-          <strong>After account deletion</strong> — we delete or anonymise your personal data and images, except for records
+          <strong>After account deletion:</strong> we delete or anonymise your personal data and images, except for records
           we are legally required to keep.
         </li>
       </ul>
@@ -190,13 +195,18 @@ const sections: LegalSection[] = [
   },
   {
     id: "cookies",
-    title: "Cookies",
+    title: "Cookies and analytics",
     body: (
-      <p>
-        We use only essential cookies, which keep you signed in and secure your session. We do not use advertising or
-        cross-site tracking cookies, and our analytics work without cookies. The payment window provided by our payment
-        partner may set its own cookies while you complete a payment.
-      </p>
+      <>
+        <p>
+          We use essential cookies, which keep you signed in and secure your session, and first-party analytics cookies and
+          local storage (PostHog) to understand how the site is used and to find errors. We do not use advertising or
+          cross-site tracking cookies. If your browser sends a Do Not Track or Global Privacy Control signal, analytics stay
+          off unless you turn them on. The payment window provided by our payment partner may set its own cookies while you
+          complete a payment.
+        </p>
+        <AnalyticsPreferences />
+      </>
     ),
   },
   {

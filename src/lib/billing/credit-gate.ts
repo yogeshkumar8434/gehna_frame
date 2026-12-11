@@ -8,6 +8,7 @@ import { serverEnv } from "@/lib/env";
 import { users } from "@/lib/db/users";
 import { crossedLowThreshold, loadBillingConfig } from "./config";
 import { chargeForGeneration, claimLowCreditReminder, getBalance, InsufficientCreditsError, refundGeneration } from "./credits";
+import { logger } from "@/lib/logger";
 
 /** Email the user (at most once a day) when a photo takes them to the low-credit threshold. */
 function remindLowCredits(userId: string, balance: number) {
@@ -33,7 +34,7 @@ function remindLowCredits(userId: string, balance: number) {
         }),
       );
     } catch (error) {
-      console.error("[billing] low-credit reminder failed:", error instanceof Error ? error.message : error);
+      logger.error("billing", "low-credit reminder failed", error);
     }
   });
 }

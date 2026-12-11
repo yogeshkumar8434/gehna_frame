@@ -5,6 +5,7 @@ import { Footer } from "@/components/landing/Footer";
 import { Navbar } from "@/components/landing/Navbar";
 import { Container } from "@/components/landing/primitives";
 import { site } from "@/content/site";
+import { trackAttrs } from "@/lib/posthog/events";
 
 export const metadata: Metadata = {
   title: "Contact us",
@@ -27,14 +28,14 @@ export default function ContactPage() {
               We&rsquo;d love to <em className="text-champagne-deep">hear from you.</em>
             </h1>
             <p className="mt-5 max-w-md text-[1.02rem] leading-relaxed text-ink-muted">
-              Questions about GehnaFrame, plans and billing, a photo that didn&rsquo;t turn out right, or a partnership idea — send us a note and a real person will reply.
+              Questions about GehnaFrame, plans and billing, a photo that didn&rsquo;t turn out right, or a partnership idea? Send us a note and a real person will reply.
             </p>
 
             <div className="mt-10 border-t border-obsidian/12 pt-8">
               <p className="eyebrow text-champagne-deep">Email us directly</p>
               <a
                 href={`mailto:${site.email}`}
-                data-umami-event="contact-email"
+                {...trackAttrs("contact_email_clicked", { location: "contact" })}
                 className="mt-3 inline-flex items-center gap-3 font-display text-[1.6rem] text-obsidian underline decoration-champagne/60 underline-offset-[6px] hover:decoration-obsidian"
               >
                 <Mail aria-hidden className="size-5 text-champagne-deep" strokeWidth={1.5} />

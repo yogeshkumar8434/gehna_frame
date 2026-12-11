@@ -32,7 +32,7 @@ export const site = {
   name: "GehnaFrame",
   tagline: "AI jewellery photography, beautifully crafted.",
   description:
-    "Upload a photo of your jewellery and create premium, jewellery-focused product images for your online store, catalogue and campaigns — without organising a traditional studio photoshoot.",
+    "Upload a photo of your jewellery and create premium, jewellery-focused product images for your online store, catalogue and campaigns, without organising a traditional studio photoshoot.",
   /** Canonical public address (used for SEO, sitemaps and links). Override with NEXT_PUBLIC_SITE_URL. */
   url: (process.env.NEXT_PUBLIC_SITE_URL || "https://gehnaframe.in").replace(/\/+$/, ""),
   /** Static so pages can be fully prerendered (Cache Components). Update yearly. */
@@ -40,17 +40,6 @@ export const site = {
   /** Public contact address (shown on the site; contact-form messages go here). */
   email: "hello@gehnaframe.in",
   links,
-  analytics: {
-    /**
-     * Umami Cloud (cookieless, no personal data). The website ID is public — it
-     * is visible in the page source anyway. Override with
-     * NEXT_PUBLIC_UMAMI_WEBSITE_ID; set it to an empty value to turn tracking off.
-     */
-    umamiWebsiteId: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ?? "83d9beeb-30bb-481c-bbf3-fbb8611ebe01",
-    umamiScriptUrl: "https://cloud.umami.is/script.js",
-    /** Only these hostnames are counted, so local and CI runs never pollute the stats. */
-    domains: ["gehnaframe.in", "www.gehnaframe.in"],
-  },
 };
 
 export type NavItem = { label: string; href: `#${string}` };
