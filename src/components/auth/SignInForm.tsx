@@ -12,8 +12,16 @@ import { GoogleButton } from "./GoogleButton";
 
 type Message = { status: "danger" | "success"; title: string; body?: string };
 
-/** `googleEnabled` / `emailEnabled` come from authAvailability() (config + PostHog kill switches). */
-export function SignInForm({ googleEnabled, emailEnabled = true }: { googleEnabled: boolean; emailEnabled?: boolean }) {
+/** `googleEnabled` / `emailEnabled` / `signUpsEnabled` come from authAvailability() (config + PostHog kill switches). */
+export function SignInForm({
+  googleEnabled,
+  emailEnabled = true,
+  signUpsEnabled = true,
+}: {
+  googleEnabled: boolean;
+  emailEnabled?: boolean;
+  signUpsEnabled?: boolean;
+}) {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const [pending, setPending] = useState(false);
@@ -80,15 +88,17 @@ export function SignInForm({ googleEnabled, emailEnabled = true }: { googleEnabl
         <PausedNote>Email and password sign-in is paused for a short while. Please continue with Google.</PausedNote>
       )}
 
-      <p className="text-center text-sm text-ink-muted">
-        New to GehnaFrame?{" "}
-        <NextLink
-          href={next === DEFAULT_AFTER_SIGN_IN ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}
-          className="font-medium text-obsidian underline-offset-4 hover:underline"
-        >
-          Create an account
-        </NextLink>
-      </p>
+      {signUpsEnabled ? (
+        <p className="text-center text-sm text-ink-muted">
+          New to GehnaFrame?{" "}
+          <NextLink
+            href={next === DEFAULT_AFTER_SIGN_IN ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}
+            className="font-medium text-obsidian underline-offset-4 hover:underline"
+          >
+            Create an account
+          </NextLink>
+        </p>
+      ) : null}
     </div>
   );
 }

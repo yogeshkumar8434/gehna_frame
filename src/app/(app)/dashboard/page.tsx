@@ -12,7 +12,9 @@ import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { getBillingSummary } from "@/lib/billing/service";
 import { countPhotos, listPhotos } from "@/lib/db/generations";
+import { PausedNotice } from "@/components/app/PausedNotice";
 import { trackAttrs } from "@/lib/posthog/events";
+import { getServerFlag } from "@/lib/posthog/flags-server";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -39,10 +41,11 @@ function styleName(id: string | null) {
 
 async function Dashboard() {
   const { user } = await requireSession("/dashboard");
-  const [summary, recent, total] = await Promise.all([
+  const [summary, recent, total, generationPaused] = await Promise.all([
     getBillingSummary(user.id).catch(() => null),
     listPhotos(user.id, { limit: 4 }).catch(() => null),
     countPhotos(user.id).catch(() => null),
+    getServerFlag("pause-generation", user.id),
   ]);
   const { trial } = loadBillingConfig();
   const firstName = (user.name || user.email).trim().split(/\s+/)[0];
@@ -77,13 +80,14 @@ async function Dashboard() {
         <h1 className="font-display text-[2.6rem] leading-[1.05] font-medium sm:text-6xl">
           Welcome, <em className="text-champagne-deep" data-private>{firstName}</em>
         </h1>
-        <a
-          href={`mailto:${site.email}?subject=${encodeURIComponent("Help with GehnaFrame")}`}
+        {/* The contact page (form + email address) works for everyone; a mailto: link does nothing without a desktop mail app. */}
+        <NextLink
+          href={site.links.contact ?? "/contact"}
           className="flex items-center gap-2 border border-obsidian/20 px-4 py-2 text-xs font-medium tracking-[0.12em] uppercase hover:border-obsidian"
         >
           <LifeBuoy aria-hidden className="size-4" strokeWidth={1.5} />
           Need help?
-        </a>
+        </NextLink>
       </div>
 
       {/* Stats */}
@@ -105,10 +109,19 @@ async function Dashboard() {
           <h2 id="start-heading" className="font-display text-3xl font-medium">
             What are you photographing today?
           </h2>
-          <NextLink href="/create" className="flex items-center gap-1.5 text-sm font-medium underline decoration-champagne underline-offset-4">
-            Open the studio <ArrowRight aria-hidden className="size-4" />
-          </NextLink>
+          {generationPaused ? null : (
+            <NextLink href="/create" className="flex items-center gap-1.5 text-sm font-medium underline decoration-champagne underline-offset-4">
+              Open the studio <ArrowRight aria-hidden className="size-4" />
+            </NextLink>
+          )}
         </div>
+        {generationPaused ? (
+          <div className="mt-6">
+            <PausedNotice title="Photo creation is paused for a short while.">
+              <p>Your photos and credits are safe. Please check back soon.</p>
+            </PausedNotice>
+          </div>
+        ) : (
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {JEWELLERY_CATEGORY_IDS.map((id) => (
             <li key={id}>
@@ -127,6 +140,7 @@ async function Dashboard() {
             </li>
           ))}
         </ul>
+        )}
       </section>
 
       {/* Recent photos */}

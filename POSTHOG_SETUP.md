@@ -106,12 +106,12 @@ Create these in **Feature flags → New**. Keys must match `src/lib/posthog/flag
 
 | Key | Type | Default if missing or PostHog down | Effect |
 | --- | --- | --- | --- |
-| `pause-generation` | boolean | `false` | **Kill switch.** `/api/generate` returns 503 `generation_paused` *before* upload or charging. |
-| `pause-checkout` | boolean | `false` | **Kill switch.** `/api/billing/checkout` returns 503 `checkout_paused`. Webhooks and confirmations still process. |
+| `pause-generation` | boolean | `false` | **Kill switch.** `/api/generate` returns 503 `generation_paused` *before* upload or charging. UI: the studio (`/create`) and the dashboard's "start a photo" tiles are replaced by a paused note. |
+| `pause-checkout` | boolean | `false` | **Kill switch.** `/api/billing/checkout` returns 503 `checkout_paused`. Webhooks and confirmations still process. UI: every buy button on `/billing` is disabled, with a "payments are paused" note. |
 | `pause-google-sign-in` | boolean | `false` | Hides "Continue with Google" on sign-in and sign-up, and the server refuses Google sign-in (`GOOGLE_SIGN_IN_PAUSED`). |
 | `pause-email-sign-in` | boolean | `false` | Hides the email + password form (a short note says to use Google), and the server refuses email sign-in and sign-up (`EMAIL_SIGN_IN_PAUSED`). |
-| `pause-sign-ups` | boolean | `false` | Stops new accounts by email **and** first-time Google sign-in (`SIGN_UPS_PAUSED`). Existing customers sign in normally; admin-created users are still allowed. |
-| `pause-enquiries` | boolean | `false` | The contact and "request a call" forms reply "paused, please email hello@gehnaframe.in" (for spam waves). |
+| `pause-sign-ups` | boolean | `false` | Stops new accounts by email **and** first-time Google sign-in (`SIGN_UPS_PAUSED`). Existing customers sign in normally; admin-created users are still allowed. UI: the sign-up page shows a paused note and the "Create an account" link on sign-in is hidden. |
+| `pause-enquiries` | boolean | `false` | The contact and "request a call" forms reply "paused, please email hello@gehnaframe.in" (for spam waves). UI: both forms are replaced by a note with the email address. |
 | `site-announcement` | boolean + **JSON payload** | `false` | Notice bar at the bottom of every page. Payload: `{"message": "Maintenance tonight 11–11:30 pm IST", "tone": "warning"}` (`tone`: `info` = dark, `warning` = gold). Visitors can dismiss it. Plain text only, max 240 characters. |
 | `exp-hero-cta` | multivariate `control` / `test` | `control` | Ready for an A/B test. **Not wired to any UI yet**, and nothing changes until you approve a design variant. |
 

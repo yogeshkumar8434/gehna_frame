@@ -42,6 +42,8 @@ type Props = {
   trial: { priceInr: number; credits: number } | null;
   subscription: SubscriptionView | null;
   paymentsEnabled: boolean;
+  /** "pause-checkout" kill switch is on: buying is switched off, with its own note. */
+  checkoutPaused?: boolean;
   highlightPlan?: string;
 };
 
@@ -70,7 +72,7 @@ async function postJson<T>(url: string, body: object): Promise<T> {
   return payload;
 }
 
-export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial, subscription, paymentsEnabled, highlightPlan }: Props) {
+export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial, subscription, paymentsEnabled, checkoutPaused = false, highlightPlan }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -168,7 +170,9 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
 
       {!paymentsEnabled ? (
         <p role="status" className="border border-champagne/40 bg-cream/60 p-4 text-sm text-obsidian">
-          Online payments are being set up. Please check back shortly, or contact us if you need credits now.
+          {checkoutPaused
+            ? "Payments are paused for a short while. Your plan and credits are unaffected. Please check back soon, or contact us if you need credits now."
+            : "Online payments are being set up. Please check back shortly, or contact us if you need credits now."}
         </p>
       ) : null}
 

@@ -29,5 +29,5 @@ export default function SignInPage() {
 async function SignInFormWithProviders() {
   await connection();
   const open = await authAvailability();
-  return <SignInForm googleEnabled={open.google} emailEnabled={open.email} />;
+  return <SignInForm googleEnabled={open.google} emailEnabled={open.email} signUpsEnabled={open.signUps} />;
 }

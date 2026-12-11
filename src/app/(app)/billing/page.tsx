@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BillingClient } from "@/components/billing/BillingClient";
+import { getServerFlag } from "@/lib/posthog/flags-server";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
@@ -44,10 +45,11 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeS
 
 async function BillingDetails({ searchParams }: { searchParams: PageProps<"/billing">["searchParams"] }) {
   const { user } = await requireSession("/billing");
-  const [{ plan }, summary, ledger] = await Promise.all([
+  const [{ plan }, summary, ledger, checkoutPaused] = await Promise.all([
     searchParams,
     getBillingSummary(user.id),
     listLedger(user.id, 15).catch(() => [] as LedgerItem[]),
+    getServerFlag("pause-checkout", user.id),
   ]);
   const config = loadBillingConfig();
 
@@ -64,7 +66,8 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
             ? { ...summary.subscription, currentEnd: summary.subscription.currentEnd?.toISOString() ?? null }
             : null
         }
-        paymentsEnabled={isRazorpayConfigured()}
+        paymentsEnabled={isRazorpayConfigured() && !checkoutPaused}
+        checkoutPaused={checkoutPaused}
         highlightPlan={typeof plan === "string" ? plan : undefined}
       />
 
