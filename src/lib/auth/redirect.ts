@@ -1,5 +1,5 @@
 /** Where people land after signing in when no `next` path is given. */
-export const DEFAULT_AFTER_SIGN_IN = "/create";
+export const DEFAULT_AFTER_SIGN_IN = "/dashboard";
 
 /**
  * Only allow same-site relative paths as post-login destinations, so a crafted

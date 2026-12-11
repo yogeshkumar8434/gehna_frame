@@ -1,4 +1,12 @@
 import {
+  DEFAULT_PHOTO_FORMAT,
+  JEWELLERY_CATEGORIES,
+  PHOTO_FORMATS,
+  type JewelleryCategoryId,
+  type PhotoFormat,
+  type PhotoFormatId,
+} from "./photo-options";
+import {
   Annotation,
   END,
   START,
@@ -81,6 +89,8 @@ export function createDefaultDependencies(config: AgentConfig): AgentDependencie
 const AgentState = Annotation.Root({
   reference: Annotation<ImageInput>,
   style: Annotation<PhotographyStyle>,
+  format: Annotation<PhotoFormat>,
+  sellerHint: Annotation<string | null>,
   analysis: Annotation<JewelleryAnalysis | undefined>,
   rejection: Annotation<AgentError | undefined>,
   plan: Annotation<PhotographyPlan | undefined>,
@@ -141,7 +151,7 @@ export function buildJewelleryAgentGraph(
         withRetry(
           "analysing",
           config.retryBudgetMs.analysis,
-          () => analyseJewellery(state.reference, deps.analysisModel, vision),
+          () => analyseJewellery(state.reference, deps.analysisModel, vision, state.sellerHint),
           runConfig,
           signal,
         ),
@@ -160,7 +170,7 @@ export function buildJewelleryAgentGraph(
         withRetry(
           "planning",
           config.retryBudgetMs.planning,
-          () => planPhotography(state.reference, analysis, state.style, deps.planningModel, vision),
+          () => planPhotography(state.reference, analysis, state.style, deps.planningModel, vision, state.format),
           runConfig,
           signal,
         ),
@@ -173,6 +183,7 @@ export function buildJewelleryAgentGraph(
         analysis: required(state.analysis, "analysis"),
         plan: required(state.plan, "plan"),
         style: state.style,
+        format: state.format,
         model: config.imageModel,
         fallbackModels: config.imageFallbackModels,
         timeoutMs: config.imageTimeoutMs,
@@ -249,6 +260,10 @@ export interface RunAgentOptions {
   signal?: AbortSignal;
   /** Photography style chosen by the user. Defaults to Modern Elegant. */
   style?: StyleId;
+  /** Output size chosen by the user. Defaults to the 4:5 catalogue frame. */
+  format?: PhotoFormatId;
+  /** Jewellery type the user picked, passed to analysis as a hint. */
+  category?: JewelleryCategoryId;
 }
 
 export type AgentStep = "analysing" | "planning" | "generating" | "verifying";
@@ -280,7 +295,12 @@ export async function* streamJewelleryAgent(
 
   // 4 nodes + END; a small recursion limit guarantees the run stays bounded.
   const stream = await graph.stream(
-    { reference, style: getStyle(options.style ?? DEFAULT_STYLE_ID) },
+    {
+      reference,
+      style: getStyle(options.style ?? DEFAULT_STYLE_ID),
+      format: PHOTO_FORMATS[options.format ?? DEFAULT_PHOTO_FORMAT],
+      sellerHint: options.category ? JEWELLERY_CATEGORIES[options.category].hint : null,
+    },
     { recursionLimit: 8, signal: options.signal, streamMode: ["values", "custom"] },
   );
 

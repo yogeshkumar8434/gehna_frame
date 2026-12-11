@@ -52,7 +52,7 @@ export function AccountChip({ account, solid }: { account: SignedIn; solid: bool
   const firstName = account.name.split(/[\s@]/)[0];
   return (
     <NextLink
-      href="/account"
+      href="/dashboard"
       aria-label={`Your account${account.premium ? " (Premium member)" : ""}`}
       className={`flex items-center gap-2.5 rounded-full py-1 pr-3 pl-1 text-[0.8125rem] font-medium transition-colors ${
         solid ? "text-obsidian hover:bg-obsidian/5" : "text-ivory hover:bg-ivory/10"

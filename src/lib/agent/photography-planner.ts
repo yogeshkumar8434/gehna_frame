@@ -1,4 +1,5 @@
 import { AgentError, toAgentError } from "./errors";
+import { DEFAULT_PHOTO_FORMAT, PHOTO_FORMATS, type PhotoFormat } from "./photo-options";
 import { styleBrief, type PhotographyStyle } from "./photography-styles";
 import {
   PhotographyPlanSchema,
@@ -21,7 +22,7 @@ const SHARED_RULES = `Non-negotiable for every style:
 - Never hide stones, motifs or the overall silhouette; a slight side angle only where it improves presentation.
 - Realistic metal reflections and natural gemstone brilliance; no artificial starbursts, glitter or CGI look.
 - Jewellery in tack-sharp focus; shallow depth of field may soften only the surroundings.
-- Portrait 4:5 frame. No text, logos, watermarks, props covering the piece, or other jewellery competing with the product.
+- {FRAME} No text, logos, watermarks, props covering the piece, or other jewellery competing with the product.
 - Follow the chosen style's palette, set, lighting and mood, but adapt intensity so the piece still reads clearly (e.g. darken less for dark oxidised metal, add fill for deep-set stones).`;
 
 const MODEL_RULES = `Model-wearing rules:
@@ -36,10 +37,10 @@ const PRODUCT_ONLY_RULES = `Product-only rules (this style has NO model):
 
 const OUTPUT_RULES = `The imagePrompt must be a complete, self-contained photography brief (not a list of field names) that an image model can follow, it must express the chosen style, and it must explicitly instruct the model to reproduce the exact jewellery from the reference photo without redesigning it.`;
 
-export function plannerSystemPrompt(style: PhotographyStyle): string {
+export function plannerSystemPrompt(style: PhotographyStyle, format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT]): string {
   return [
     PLANNER_ROLE,
-    SHARED_RULES,
+    SHARED_RULES.replace("{FRAME}", format.frame),
     style.withModel ? MODEL_RULES : PRODUCT_ONLY_RULES,
     `CHOSEN STYLE\n${styleBrief(style)}\nThis style is especially suited to: ${style.bestFor}`,
     OUTPUT_RULES,
@@ -68,11 +69,12 @@ export async function planPhotography(
   style: PhotographyStyle,
   runner: StructuredRunner<PhotographyPlan>,
   options?: InvokeOptions,
+  format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT],
 ): Promise<PhotographyPlan> {
   let raw: unknown;
   try {
     raw = await runner.invoke(
-      buildMessages(plannerSystemPrompt(style), [
+      buildMessages(plannerSystemPrompt(style, format), [
         {
           type: "text",
           text: `Plan a "${style.name}" photograph for this product.\n\nJewellery analysis (from the reference photo):\n${analysisSummary(analysis)}\n\nThe reference product photo follows.`,

@@ -22,6 +22,9 @@ export type GenerationStart = {
   original: StoredImage;
   /** Photography style the user chose (see photography-styles.ts). */
   style: string;
+  /** Output size and jewellery type the user chose (see photo-options.ts). */
+  format?: string;
+  category?: string | null;
 };
 
 export type GenerationOutcome = {

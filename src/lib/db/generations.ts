@@ -31,7 +31,7 @@ export const generationRecorder: GenerationRecorder = {
     });
   },
 
-  async start({ userId, fileName, original, style }) {
+  async start({ userId, fileName, original, style, format, category }) {
     await ensureIndexes();
     const now = new Date();
     const { insertedId } = await generations().insertOne({
@@ -40,7 +40,7 @@ export const generationRecorder: GenerationRecorder = {
       status: "processing",
       jewelleryType: null,
       models: { vision: null, image: null },
-      input: { fileName, mimeType: original.mimeType, bytes: original.bytes, style },
+      input: { fileName, mimeType: original.mimeType, bytes: original.bytes, style, ...(format ? { format } : {}), ...(category ? { category } : {}) },
       originalImageKey: original.key,
       generatedImageKey: null,
       output: null,
@@ -182,4 +182,9 @@ export async function listPhotos(
     })),
     hasMore: docs.length > take,
   };
+}
+
+/** How many finished photos the user has. */
+export async function countPhotos(userId: string): Promise<number> {
+  return generations().countDocuments({ userId: toObjectId(userId), generatedImageKey: { $type: "string" } });
 }

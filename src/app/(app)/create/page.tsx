@@ -1,0 +1,562 @@
+"use client";
+
+import { trackEvent } from "@/lib/analytics";
+import NextLink from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { buttonVariants } from "@heroui/styles";
+import { AlertCircle, ArrowRight, ChevronLeft, Coins, Loader2 } from "lucide-react";
+import { DEFAULT_STYLE_ID, PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles";
+import {
+  DEFAULT_PHOTO_FORMAT,
+  isJewelleryCategoryId,
+  JEWELLERY_CATEGORIES,
+  JEWELLERY_CATEGORY_IDS,
+  PHOTO_FORMAT_IDS,
+  PHOTO_FORMATS,
+  type JewelleryCategoryId,
+  type PhotoFormatId,
+} from "@/lib/agent/photo-options";
+import { checkUpload, downloadFileName, readEvents, type AgentStep, type QualityStatus } from "@/components/create/generate-client";
+import { JewelleryIcon } from "@/components/create/JewelleryIcon";
+import { ResultPanel, type Result } from "@/components/create/ResultPanel";
+import { StylePicker } from "@/components/create/StylePicker";
+import { UploadDrop } from "@/components/create/UploadDrop";
+
+const FALLBACK_ERROR = "Something went wrong while creating your photo. Please try again.";
+
+type Stage = 1 | 2 | 3 | 4;
+const STAGE_LABELS: Record<Stage, string> = { 1: "Jewellery type", 2: "Style & size", 3: "Upload photo", 4: "Review & create" };
+
+export default function CreatePage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const initialType = params.get("type");
+  const [category, setCategory] = useState<JewelleryCategoryId | null>(isJewelleryCategoryId(initialType) ? initialType : null);
+  const [stage, setStage] = useState<Stage>(isJewelleryCategoryId(initialType) ? 2 : 1);
+  const [style, setStyle] = useState<StyleId>(DEFAULT_STYLE_ID);
+  const [format, setFormat] = useState<PhotoFormatId>(DEFAULT_PHOTO_FORMAT);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  /** True while the request stream is open (including the quality check). */
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<AgentStep | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [quality, setQuality] = useState<QualityStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** Credit balance (null until loaded, or when billing is unavailable). */
+  const [credits, setCredits] = useState<{ balance: number; low: number; cost: number } | null>(null);
+
+  const abort = useRef<AbortController | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // Release the local preview when it changes or the page unmounts.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  // Load the credit balance, and reload it when the user comes back to this tab
+  // (e.g. after buying credits in another tab).
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () =>
+      fetch("/api/billing/summary", { signal: controller.signal, cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((summary: { balance: number; lowCreditThreshold: number; creditsPerImage: number } | null) => {
+          if (summary) setCredits({ balance: summary.balance, low: summary.lowCreditThreshold, cost: summary.creditsPerImage });
+        })
+        .catch(() => undefined);
+    load();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  const updateBalance = (balance: unknown) => {
+    if (typeof balance === "number") setCredits((current) => (current ? { ...current, balance } : current));
+  };
+
+  // Cancel an in-flight run when leaving the page.
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // Warn before closing the tab mid-generation.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
+  function scrollTo(element: HTMLElement | null) {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    element?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  function go(next: Stage) {
+    if (busy) return;
+    setStage(next);
+    setError(null);
+    requestAnimationFrame(() => scrollTo(top.current));
+  }
+
+  function chooseCategory(id: JewelleryCategoryId) {
+    setCategory(id);
+    go(2);
+  }
+
+  function selectFile(next: File | undefined) {
+    if (!next) return;
+    const problem = checkUpload(next);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
+    setPreviewUrl(URL.createObjectURL(next));
+    setFile(next);
+    setResult(null);
+    setQuality(null);
+  }
+
+  async function generate() {
+    if (!file || busy) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    const chosen = { style, format, category };
+
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    setQuality(null);
+    setRetrying(false);
+    setStep("analysing");
+    // On small screens the progress panel sits below the summary.
+    if (window.matchMedia("(max-width: 1023px)").matches) scrollTo(resultRef.current);
+
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      body.append("style", chosen.style);
+      body.append("format", chosen.format);
+      if (chosen.category) body.append("category", chosen.category);
+
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        body,
+        headers: { Accept: "application/x-ndjson" },
+        signal: controller.signal,
+      });
+
+      if (response.status === 401) {
+        router.replace("/sign-in?next=%2Fcreate");
+        return;
+      }
+      if (!response.ok || !response.body) {
+        const payload = (await response.json().catch(() => null)) as { error?: string; balance?: number } | null;
+        updateBalance(payload?.balance);
+        throw new Error(payload?.error || FALLBACK_ERROR);
+      }
+
+      let jewelleryType: string | undefined;
+      let gotImage = false;
+      for await (const event of readEvents(response)) {
+        switch (event.type) {
+          case "progress":
+            setStep(event.step);
+            setRetrying(false);
+            break;
+          case "retrying":
+            setRetrying(true);
+            break;
+          case "analysis":
+            jewelleryType = event.jewellery.jewelleryType;
+            break;
+          case "image":
+            gotImage = true;
+            trackEvent("photo-generated", { style: chosen.style, format: chosen.format, type: chosen.category ?? "other" });
+            updateBalance(event.credits?.balance);
+            // Show the photo straight away; the quality check finishes in the background.
+            setResult({
+              image: event.image,
+              // Always-fresh, ownership-checked link (the preview URL expires after 15 minutes).
+              downloadUrl: `/api/generations/${encodeURIComponent(event.generationId)}/image?download=1`,
+              downloadName: downloadFileName(jewelleryType, event.mimeType),
+              jewelleryType,
+              style: chosen.style,
+              format: chosen.format,
+            });
+            break;
+          case "complete":
+            setQuality(event.status);
+            updateBalance(event.credits?.balance);
+            break;
+          case "error":
+            updateBalance(event.credits?.balance);
+            if (gotImage) setQuality("unverified");
+            else throw new Error(event.error || FALLBACK_ERROR);
+            break;
+        }
+      }
+      if (!gotImage) throw new Error(FALLBACK_ERROR);
+      router.refresh(); // update the credit count in the sidebar
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setResult(null);
+      setError(
+        err instanceof TypeError ? "Connection lost. Check your internet and try again." : err instanceof Error ? err.message : FALLBACK_ERROR,
+      );
+    } finally {
+      if (abort.current === controller) abort.current = null;
+      setBusy(false);
+      setStep(null);
+      setRetrying(false);
+    }
+  }
+
+  function tryAnotherStyle() {
+    setResult(null);
+    setQuality(null);
+    go(2);
+  }
+
+  function startOver() {
+    setFile(null);
+    setPreviewUrl(null);
+    setResult(null);
+    setQuality(null);
+    setError(null);
+    setCategory(null);
+    go(1);
+  }
+
+  const outOfCredits = credits !== null && credits.balance < credits.cost;
+  const lowCredits = credits !== null && !outOfCredits && credits.balance <= credits.low;
+  const ready = !!file && !busy && !outOfCredits;
+  const formatInfo = PHOTO_FORMATS[format];
+
+  return (
+    <main id="main" className="px-5 pt-8 pb-24 sm:px-8 sm:pt-10 lg:px-12">
+      <div ref={top} className="mx-auto w-full max-w-5xl scroll-mt-28">
+        {/* Progress */}
+        <div className="grid grid-cols-4 gap-1.5" aria-hidden>
+          {([1, 2, 3, 4] as Stage[]).map((n) => (
+            <span key={n} className={`h-1 ${n < stage ? "bg-obsidian" : n === stage ? "bg-champagne-deep" : "bg-obsidian/10"}`} />
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {stage > 1 ? (
+              <button
+                type="button"
+                onClick={() => go((stage - 1) as Stage)}
+                disabled={busy}
+                className="flex items-center gap-1 rounded-full border border-obsidian/25 py-1.5 pr-3.5 pl-2 text-xs font-medium tracking-[0.12em] uppercase hover:border-obsidian disabled:opacity-40"
+              >
+                <ChevronLeft aria-hidden className="size-4" />
+                Back
+              </button>
+            ) : null}
+            <p className="text-xs font-medium tracking-[0.14em] text-ink-muted uppercase">
+              Step {stage} of 4 — {STAGE_LABELS[stage]}
+            </p>
+          </div>
+          {credits ? (
+            <NextLink
+              href="/billing"
+              className="hidden items-center gap-2 rounded-full border border-obsidian/15 bg-white px-3.5 py-1.5 text-sm hover:border-obsidian/40 lg:inline-flex"
+            >
+              <Coins aria-hidden className="size-4 text-champagne-deep" />
+              <span className="font-medium tabular-nums">{credits.balance}</span> {credits.balance === 1 ? "credit" : "credits"}
+              <span className="text-ink-muted">· Add</span>
+            </NextLink>
+          ) : null}
+        </div>
+
+        {/* Choices so far */}
+        {stage > 1 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Chip onClick={() => go(1)} disabled={busy} label="Change jewellery type">
+              {category ? <JewelleryIcon id={category} className="size-4 text-champagne-deep" /> : null}
+              {category ? JEWELLERY_CATEGORIES[category].label : "Any jewellery"}
+            </Chip>
+            {stage > 2 ? (
+              <Chip onClick={() => go(2)} disabled={busy} label="Change style and size">
+                {PHOTOGRAPHY_STYLES[style].name} · {formatInfo.aspectRatio}
+              </Chip>
+            ) : null}
+            {stage > 3 && file ? (
+              <Chip onClick={() => go(3)} disabled={busy} label="Change photo">
+                1 photo
+              </Chip>
+            ) : null}
+          </div>
+        ) : null}
+
+        {(outOfCredits || lowCredits) && stage !== 4 ? (
+          <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-champagne-deep/30 bg-cream/70 px-4 py-3 text-sm">
+            <span className="flex items-center gap-2">
+              <AlertCircle aria-hidden className="size-4 text-champagne-deep" />
+              {outOfCredits
+                ? "You have no credits yet. You can set up your photo now and buy credits before creating it."
+                : `Only ${credits!.balance} ${credits!.balance === 1 ? "credit" : "credits"} left.`}
+            </span>
+            <NextLink href="/billing" className="font-medium underline underline-offset-4">
+              {outOfCredits ? "Get credits" : "Top up"}
+            </NextLink>
+          </div>
+        ) : null}
+
+        {/* Step 1: jewellery type */}
+        {stage === 1 ? (
+          <section aria-labelledby="stage-title" className="mt-8">
+            <StageTitle title="What are you photographing?" subtitle="Choose the type of jewellery. This helps the AI pose and frame it correctly." />
+            <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {JEWELLERY_CATEGORY_IDS.map((id) => {
+                const item = JEWELLERY_CATEGORIES[id];
+                const selected = id === category;
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => chooseCategory(id)}
+                      aria-pressed={selected}
+                      className={`flex h-full w-full flex-col items-center gap-3 border bg-white px-3 py-6 text-center transition-[border-color,box-shadow] hover:border-obsidian ${
+                        selected ? "border-obsidian shadow-[0_0_0_1px_var(--color-obsidian)]" : "border-obsidian/12"
+                      }`}
+                    >
+                      <JewelleryIcon id={id} className="size-10 text-champagne-deep" />
+                      <span>
+                        <span className="block font-medium">{item.label}</span>
+                        <span className="mt-0.5 block text-xs text-ink-muted">{item.sub}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* Step 2: style & size */}
+        {stage === 2 ? (
+          <section aria-labelledby="stage-title" className="mt-8">
+            <StageTitle title="Style & size" subtitle="Pick how the photo should look, then choose where you'll use it." />
+            <h3 className="eyebrow mt-8 mb-4 text-ink-muted">Photo style</h3>
+            <StylePicker value={style} onChange={setStyle} disabled={busy} />
+
+            <h3 className="eyebrow mt-10 mb-4 text-ink-muted">Photo size</h3>
+            <fieldset className="min-w-0">
+              <legend className="sr-only">Photo size</legend>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {PHOTO_FORMAT_IDS.map((id) => {
+                  const item = PHOTO_FORMATS[id];
+                  const [w, h] = item.aspectRatio.split(":").map(Number);
+                  const selected = id === format;
+                  return (
+                    <label
+                      key={id}
+                      className={`flex cursor-pointer flex-col items-center gap-3 border bg-white px-3 py-5 text-center transition-[border-color,box-shadow] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-champagne-deep ${
+                        selected ? "border-obsidian shadow-[0_0_0_1px_var(--color-obsidian)]" : "border-obsidian/12 hover:border-obsidian/50"
+                      }`}
+                    >
+                      <input type="radio" name="format" value={id} checked={selected} onChange={() => setFormat(id)} className="sr-only" />
+                      <span className="flex h-20 items-center">
+                        <span
+                          aria-hidden
+                          className={`block border ${selected ? "border-obsidian bg-cream" : "border-obsidian/30 bg-ivory"}`}
+                          style={w >= h ? { width: "4.5rem", aspectRatio: `${w} / ${h}` } : { height: "5rem", aspectRatio: `${w} / ${h}` }}
+                        />
+                      </span>
+                      <span>
+                        <span className="block font-medium">{item.label}</span>
+                        <span className="block text-xs text-ink-muted">
+                          {item.aspectRatio} · {item.useFor}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <ContinueButton onClick={() => go(3)}>Continue</ContinueButton>
+          </section>
+        ) : null}
+
+        {/* Step 3: upload */}
+        {stage === 3 ? (
+          <section aria-labelledby="stage-title" className="mt-8">
+            <StageTitle
+              title="Upload your photo"
+              subtitle={`Add one clear phone photo of your ${category && category !== "other" ? JEWELLERY_CATEGORIES[category].label.toLowerCase() : "jewellery"}.`}
+            />
+            <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
+              <div>
+                <UploadDrop previewUrl={previewUrl} fileName={file?.name} disabled={busy} onFile={selectFile} />
+                {error ? (
+                  <p role="alert" className="mt-2 text-sm text-[#9b2c2c]">
+                    {error}
+                  </p>
+                ) : null}
+              </div>
+              <div className="border border-obsidian/10 bg-white p-5 text-sm">
+                <p className="eyebrow text-champagne-deep">For the best result</p>
+                <ul className="mt-3 list-disc space-y-2 pl-4 text-ink-muted">
+                  <li>One piece (or one matching set) per photo</li>
+                  <li>Whole piece in frame and in focus</li>
+                  <li>Daylight or bright, even light</li>
+                  <li>No filters or beauty effects</li>
+                </ul>
+              </div>
+            </div>
+            <ContinueButton onClick={() => go(4)} disabled={!file}>
+              {file ? "Continue with 1 photo" : "Add a photo to continue"}
+            </ContinueButton>
+          </section>
+        ) : null}
+
+        {/* Step 4: review & create */}
+        {stage === 4 ? (
+          <section aria-labelledby="stage-title" className="mt-8">
+            <StageTitle title="Review & create" subtitle="Check your choices, then create your photo. It takes about a minute." />
+            <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12">
+              <div>
+                {previewUrl ? (
+                  <figure className="w-32">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview blob */}
+                    <img src={previewUrl} alt="Your jewellery photo" className="aspect-square w-full border border-obsidian/10 bg-white object-contain" />
+                    <figcaption className="mt-1.5 truncate text-xs text-ink-muted">{file?.name}</figcaption>
+                  </figure>
+                ) : null}
+                <dl className="mt-6 divide-y divide-obsidian/10 border border-obsidian/10 bg-white text-sm">
+                  <Row label="Jewellery type" value={category ? JEWELLERY_CATEGORIES[category].label : "Any jewellery"} />
+                  <Row label="Photo style" value={PHOTOGRAPHY_STYLES[style].name} />
+                  <Row label="Photo size" value={`${formatInfo.label} (${formatInfo.aspectRatio})`} />
+                  <div className="flex items-center justify-between gap-4 bg-cream/60 px-5 py-4">
+                    <dt className="eyebrow text-ink-muted">Total cost</dt>
+                    <dd className="text-right">
+                      <span className="font-display text-2xl">
+                        {credits?.cost ?? 1} {(credits?.cost ?? 1) === 1 ? "credit" : "credits"}
+                      </span>
+                      {credits ? <span className="block text-xs text-ink-muted">{credits.balance} available</span> : null}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="mt-6">
+                  {outOfCredits && !busy ? (
+                    <a
+                      href="/billing"
+                      target="_blank"
+                      rel="noopener"
+                      className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-14 gap-2 text-base font-medium`}
+                    >
+                      <Coins aria-hidden className="size-4" />
+                      Get credits to create
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={generate}
+                      disabled={!ready}
+                      className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-14 gap-2 text-base font-medium disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      {busy ? (
+                        <>
+                          <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
+                          {result ? "Checking quality…" : "Creating your photo…"}
+                        </>
+                      ) : (
+                        <>
+                          {result ? "Create again" : "Create 1 photo"}
+                          <ArrowRight aria-hidden className="size-4" />
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <p className="mt-2 text-center text-xs text-ink-muted">
+                    {outOfCredits ? "Credits open in a new tab, so your choices here stay saved. Come back to create." : "If a photo can't be created, its credit is returned automatically."}
+                  </p>
+                </div>
+              </div>
+
+              <aside ref={resultRef} aria-label="Your photo" className="scroll-mt-28 lg:sticky lg:top-6 lg:self-start">
+                <ResultPanel
+                  style={result?.style ?? style}
+                  previewUrl={previewUrl}
+                  busy={busy}
+                  step={step}
+                  retrying={retrying}
+                  result={result}
+                  quality={quality}
+                  error={error}
+                  onRetry={generate}
+                  onTryAnotherStyle={tryAnotherStyle}
+                  onStartOver={startOver}
+                />
+              </aside>
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+function StageTitle({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <>
+      <h1 id="stage-title" className="font-display text-[2.4rem] leading-[1.05] font-medium sm:text-5xl">
+        {title}
+      </h1>
+      <p className="mt-3 text-ink-muted">{subtitle}</p>
+    </>
+  );
+}
+
+function Chip({ children, onClick, disabled, label }: { children: ReactNode; onClick: () => void; disabled: boolean; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      className="flex items-center gap-1.5 rounded-full border border-obsidian/15 bg-white px-3 py-1 text-xs font-medium hover:border-obsidian disabled:opacity-60"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+      <dt className="eyebrow text-ink-muted">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
+    </div>
+  );
+}
+
+function ContinueButton({ children, onClick, disabled = false }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark mt-10 min-h-14 gap-2 text-sm font-medium tracking-[0.12em] uppercase disabled:cursor-not-allowed disabled:opacity-40`}
+    >
+      {children}
+      <ArrowRight aria-hidden className="size-4" />
+    </button>
+  );
+}

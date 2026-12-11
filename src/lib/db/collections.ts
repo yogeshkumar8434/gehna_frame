@@ -16,7 +16,7 @@ export interface GenerationDoc {
   jewelleryType: string | null;
   models: { vision: string | null; image: string | null };
   /** Metadata about the upload. `fileName` is display-only, never a storage key. */
-  input: { fileName: string; mimeType: string; bytes: number; style?: string };
+  input: { fileName: string; mimeType: string; bytes: number; style?: string; format?: string; category?: string | null };
   /** Private S3 object keys (`originals/{userId}/…`, `generated/{userId}/…`). Never image bytes. */
   originalImageKey: string | null;
   generatedImageKey: string | null;

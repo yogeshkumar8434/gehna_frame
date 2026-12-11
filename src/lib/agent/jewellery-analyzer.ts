@@ -27,6 +27,8 @@ export async function analyseJewellery(
   image: ImageInput,
   runner: StructuredRunner<JewelleryAnalysis>,
   options?: InvokeOptions,
+  /** What the seller says the photo shows, e.g. "a maang tikka". A hint only. */
+  sellerHint?: string | null,
 ): Promise<JewelleryAnalysis> {
   let raw: unknown;
   try {
@@ -34,7 +36,11 @@ export async function analyseJewellery(
       buildMessages(ANALYSIS_SYSTEM_PROMPT, [
         {
           type: "text",
-          text: "Analyse this uploaded product photograph and return the structured jewellery analysis.",
+          text:
+            "Analyse this uploaded product photograph and return the structured jewellery analysis." +
+            (sellerHint
+              ? ` The seller says it shows ${sellerHint}. Treat this as a hint only: describe what is actually visible.`
+              : ""),
         },
         imagePart(image),
       ]),

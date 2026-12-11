@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountActions } from "@/components/auth/AccountActions";
-import { AppTabs } from "@/components/app/AppTabs";
-import { AuthShell } from "@/components/auth/AuthShell";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { PremiumBadge } from "@/components/landing/AccountChip";
 import { CtaLink } from "@/components/landing/primitives";
@@ -18,11 +16,17 @@ export const metadata: Metadata = {
 
 export default function AccountPage() {
   return (
-    <AuthShell eyebrow="Account" title="Your account" wide tabs={<AppTabs current="account" />}>
-      <Suspense fallback={<FormSkeleton rows={2} />}>
-        <AccountDetails />
-      </Suspense>
-    </AuthShell>
+    <main id="main" className="px-5 pt-8 pb-20 sm:px-8 sm:pt-12 lg:px-12">
+      <div className="mx-auto w-full max-w-3xl">
+        <p className="eyebrow text-champagne-deep">Account</p>
+        <h1 className="mt-4 font-display text-[2.5rem] leading-[1.05] font-medium sm:text-5xl">Your account</h1>
+        <div className="mt-9 border border-obsidian/10 bg-white p-6 sm:p-8">
+          <Suspense fallback={<FormSkeleton rows={2} />}>
+            <AccountDetails />
+          </Suspense>
+        </div>
+      </div>
+    </main>
   );
 }
 

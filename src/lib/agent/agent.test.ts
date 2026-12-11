@@ -7,6 +7,7 @@ import { analyseJewellery, assertGeneratable } from "./jewellery-analyzer";
 import { runJewelleryAgent, streamJewelleryAgent, type AgentDependencies } from "./jewellery-agent";
 import { summariseReport } from "./quality-verifier";
 import { getStyle, PHOTOGRAPHY_STYLES, STYLE_IDS } from "./photography-styles";
+import { PHOTO_FORMATS } from "./photo-options";
 import { plannerSystemPrompt } from "./photography-planner";
 import type { JewelleryAnalysis, PhotographyPlan, QualityReport } from "./schemas";
 import { buildGenerationPrompt, generateJewelleryImage, type ImageGenerationClient } from "@/lib/gemini/image-generator";
@@ -197,6 +198,13 @@ describe("image generation", () => {
     assert.equal(request.model, "image-test");
     assert.equal(request.config?.candidateCount, 1);
     assert.deepEqual(request.config?.imageConfig, { aspectRatio: "4:5", imageSize: "2K" });
+
+    const square = imageClient(imageResponse([{ inlineData: { mimeType: "image/png", data: Buffer.from("sq").toString("base64") } }]));
+    await generateJewelleryImage(
+      { reference: { data: PNG, mimeType: "image/png" }, analysis, plan, style: getStyle(), format: PHOTO_FORMATS.square, model: "image-test", timeoutMs: 1000, maxRetries: 0 },
+      square,
+    );
+    assert.equal(square.requests[0].config?.imageConfig?.aspectRatio, "1:1");
     const parts = (request.contents as Array<{ parts: Array<{ inlineData?: { data: string } }> }>)[0].parts;
     assert.equal(parts[1].inlineData?.data, PNG.toString("base64"));
   });
@@ -367,6 +375,14 @@ describe("photography styles", () => {
     assert.match(prompt, /PHOTOGRAPHY STYLE\nStyle: Royal Rajasthan/);
     assert.match(prompt, /worn by an adult Indian model/);
     assert.match(prompt, /Do not redesign/);
+  });
+
+  it("frames the plan and prompt for the chosen photo size", () => {
+    const story = PHOTO_FORMATS.story;
+    assert.match(plannerSystemPrompt(getStyle(), story), /9:16 frame/);
+    assert.doesNotMatch(plannerSystemPrompt(getStyle(), story), /4:5/);
+    assert.match(plannerSystemPrompt(getStyle()), /Portrait 4:5 frame/, "defaults to the catalogue frame");
+    assert.match(buildGenerationPrompt(analysis, plan, getStyle(), story), /Composition \(9:16 frame\)/);
   });
 
   it("uses product-only rules for Signature Product Studio", () => {

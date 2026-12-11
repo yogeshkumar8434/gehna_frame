@@ -16,7 +16,7 @@ export function StylePicker({ value, onChange, disabled }: Props) {
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="sr-only">Photography style</legend>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {STYLE_IDS.map((id) => {
           const style = PHOTOGRAPHY_STYLES[id];
           const preview = STYLE_PREVIEWS[id];
@@ -45,7 +45,7 @@ export function StylePicker({ value, onChange, disabled }: Props) {
                   src={preview.image}
                   alt={preview.alt}
                   placeholder="blur"
-                  sizes="(min-width: 1024px) 180px, (min-width: 640px) 30vw, 45vw"
+                  sizes="(min-width: 1024px) 150px, (min-width: 640px) 30vw, 45vw"
                   className="h-full w-full object-cover transition-transform duration-700 ease-(--ease-luxe) group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />
                 <span
@@ -70,7 +70,7 @@ export function StylePicker({ value, onChange, disabled }: Props) {
                   </span>
                 ) : null}
                 <span className="absolute inset-x-0 bottom-0 p-2.5 text-ivory sm:p-3">
-                  <span className="block font-display text-lg leading-tight sm:text-xl">{style.name}</span>
+                  <span className="block font-display text-lg leading-tight sm:text-xl lg:text-base">{style.name}</span>
                   <span id={`style-${id}-hint`} className="mt-0.5 block text-xs text-ivory/80">
                     {preview.hint}
                   </span>

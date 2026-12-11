@@ -1,0 +1,186 @@
+import type { Metadata } from "next";
+import NextLink from "next/link";
+import { Suspense } from "react";
+import { AlertCircle, ArrowRight, Coins, Images, LifeBuoy, Sparkles } from "lucide-react";
+import { FormSkeleton } from "@/components/auth/FormSkeleton";
+import { JewelleryIcon } from "@/components/create/JewelleryIcon";
+import { CtaLink } from "@/components/landing/primitives";
+import { site } from "@/content/site";
+import { JEWELLERY_CATEGORIES, JEWELLERY_CATEGORY_IDS } from "@/lib/agent/photo-options";
+import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
+import { requireSession } from "@/lib/auth/session";
+import { loadBillingConfig } from "@/lib/billing/config";
+import { getBillingSummary } from "@/lib/billing/service";
+import { countPhotos, listPhotos } from "@/lib/db/generations";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+  robots: { index: false },
+};
+
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
+export default function DashboardPage() {
+  return (
+    <main id="main" className="px-5 pt-8 pb-20 sm:px-8 sm:pt-12 lg:px-12">
+      <div className="mx-auto w-full max-w-5xl">
+        <Suspense fallback={<FormSkeleton rows={4} />}>
+          <Dashboard />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+function styleName(id: string | null) {
+  return id && (STYLE_IDS as readonly string[]).includes(id) ? PHOTOGRAPHY_STYLES[id as StyleId].name : null;
+}
+
+async function Dashboard() {
+  const { user } = await requireSession("/dashboard");
+  const [summary, recent, total] = await Promise.all([
+    getBillingSummary(user.id).catch(() => null),
+    listPhotos(user.id, { limit: 4 }).catch(() => null),
+    countPhotos(user.id).catch(() => null),
+  ]);
+  const { trial } = loadBillingConfig();
+  const firstName = (user.name || user.email).trim().split(/\s+/)[0];
+  const balance = summary?.balance ?? null;
+  const empty = balance === 0;
+  const low = balance !== null && balance > 0 && summary !== null && balance <= summary.lowCreditThreshold;
+
+  return (
+    <>
+      {empty || low ? (
+        <div role="status" className="mb-8 flex flex-wrap items-center justify-between gap-4 border border-champagne bg-cream/70 px-5 py-4">
+          <p className="flex items-start gap-3">
+            <AlertCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
+            <span>
+              <span className="font-medium">
+                {empty ? "You don't have any credits yet." : `You're running low: ${balance} ${balance === 1 ? "credit" : "credits"} left.`}
+              </span>{" "}
+              <span className="text-ink-muted">
+                {empty && summary?.trialAvailable
+                  ? `Start with the trial pack: ${trial.credits} photos for ${inr.format(trial.priceInr)}.`
+                  : "1 credit = 1 photo."}
+              </span>
+            </span>
+          </p>
+          <CtaLink href="/billing" size="md">
+            {empty && summary?.trialAvailable ? `Get ${trial.credits} photos for ${inr.format(trial.priceInr)}` : "View plans"}
+          </CtaLink>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-display text-[2.6rem] leading-[1.05] font-medium sm:text-6xl">
+          Welcome, <em className="text-champagne-deep">{firstName}</em>
+        </h1>
+        <a
+          href={`mailto:${site.email}?subject=${encodeURIComponent("Help with GehnaFrame")}`}
+          className="flex items-center gap-2 border border-obsidian/20 px-4 py-2 text-xs font-medium tracking-[0.12em] uppercase hover:border-obsidian"
+        >
+          <LifeBuoy aria-hidden className="size-4" strokeWidth={1.5} />
+          Need help?
+        </a>
+      </div>
+
+      {/* Stats */}
+      <dl className="mt-10 grid gap-4 sm:grid-cols-3">
+        <Stat icon={<Coins aria-hidden className="size-5" strokeWidth={1.5} />} label="Credits left" value={balance ?? "—"} href="/billing" linkLabel="Add credits" />
+        <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label="Photos created" value={total ?? "—"} href="/photos" linkLabel="See all" />
+        <Stat
+          icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
+          label="Your plan"
+          value={summary?.subscription?.planName ?? "No plan"}
+          href="/billing"
+          linkLabel={summary?.subscription ? "Manage" : "Choose a plan"}
+        />
+      </dl>
+
+      {/* Start a photo */}
+      <section aria-labelledby="start-heading" className="mt-14">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="start-heading" className="font-display text-3xl font-medium">
+            What are you photographing today?
+          </h2>
+          <NextLink href="/create" className="flex items-center gap-1.5 text-sm font-medium underline decoration-champagne underline-offset-4">
+            Open the studio <ArrowRight aria-hidden className="size-4" />
+          </NextLink>
+        </div>
+        <ul className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {JEWELLERY_CATEGORY_IDS.map((id) => (
+            <li key={id}>
+              <NextLink
+                href={`/create?type=${id}`}
+                className="flex h-full flex-col items-center gap-2 border border-obsidian/10 bg-white px-2 py-5 text-center transition-colors hover:border-obsidian"
+              >
+                <JewelleryIcon id={id} className="size-8 text-champagne-deep" />
+                <span className="text-sm font-medium">{JEWELLERY_CATEGORIES[id].label}</span>
+              </NextLink>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Recent photos */}
+      <section aria-labelledby="recent-heading" className="mt-14">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="recent-heading" className="font-display text-3xl font-medium">
+            Recent photos
+          </h2>
+          {recent && recent.photos.length > 0 ? (
+            <NextLink href="/photos" className="text-sm font-medium underline decoration-champagne underline-offset-4">
+              See all photos
+            </NextLink>
+          ) : null}
+        </div>
+        {recent === null ? (
+          <p className="mt-4 text-sm text-ink-muted">Your photos couldn&apos;t be loaded. Please refresh to try again.</p>
+        ) : recent.photos.length === 0 ? (
+          <div className="mt-6 border border-dashed border-obsidian/20 bg-white px-6 py-12 text-center">
+            <p className="font-display text-2xl">Your photos will appear here</p>
+            <p className="mt-2 text-sm text-ink-muted">Pick a jewellery type above to create your first photo.</p>
+          </div>
+        ) : (
+          <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {recent.photos.map((photo) => (
+              <li key={photo.id}>
+                <a href={`/api/generations/${photo.id}/image`} target="_blank" rel="noopener noreferrer" className="group block">
+                  <span className="block aspect-[4/5] overflow-hidden border border-obsidian/10 bg-cream">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user image served by our API */}
+                    <img
+                      src={`/api/generations/${photo.id}/image`}
+                      alt={`${photo.jewelleryType ?? "Jewellery"} photo`}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  </span>
+                  <span className="mt-2 block truncate text-sm font-medium capitalize">{photo.jewelleryType ?? "Jewellery"}</span>
+                  <span className="block truncate text-xs text-ink-muted">{styleName(photo.style) ?? ""}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Stat({ icon, label, value, href, linkLabel }: { icon: React.ReactNode; label: string; value: string | number; href: string; linkLabel: string }) {
+  return (
+    <div className="flex flex-col justify-between gap-4 border border-obsidian/10 bg-white p-5">
+      <dt className="flex items-center gap-2 text-xs font-medium tracking-[0.14em] text-ink-muted uppercase">
+        <span className="text-champagne-deep">{icon}</span>
+        {label}
+      </dt>
+      <dd className="flex items-end justify-between gap-3">
+        <span className="font-display text-4xl leading-none">{value}</span>
+        <NextLink href={href} className="text-sm font-medium underline decoration-champagne underline-offset-4">
+          {linkLabel}
+        </NextLink>
+      </dd>
+    </div>
+  );
+}

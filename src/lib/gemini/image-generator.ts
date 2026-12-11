@@ -1,3 +1,4 @@
+import { DEFAULT_PHOTO_FORMAT, PHOTO_FORMATS, type PhotoFormat } from "@/lib/agent/photo-options";
 import {
   GoogleGenAI,
   type GenerateContentParameters,
@@ -27,6 +28,8 @@ export interface ImageGenerationRequest {
   /** Tried once each, in order, if the previous model fails with a capacity/server error (429/5xx). */
   fallbackModels?: string[];
   timeoutMs: number;
+  /** Output size (aspect ratio); defaults to the 4:5 catalogue frame. */
+  format?: PhotoFormat;
   /** Output resolution; defaults to "1K". */
   imageSize?: ImageSize;
   /** Retries for transient failures (429/5xx) on the last model in the chain. */
@@ -47,6 +50,7 @@ export function buildGenerationPrompt(
   analysis: JewelleryAnalysis,
   plan: PhotographyPlan,
   style: PhotographyStyle,
+  format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT],
 ): string {
   const subject = style.withModel
     ? `- Exactly one photorealistic commercial jewellery photograph, worn by an adult Indian model on the ${analysis.wornOnBodyArea}.
@@ -62,7 +66,8 @@ export function buildGenerationPrompt(
     `- ${style.withModel ? "Body area" : "Placement"}: ${plan.bodyArea}`,
     style.withModel ? `- Model styling: ${plan.modelStyling}` : null,
     `- Camera: ${plan.cameraAngle}; ${plan.cameraDistance}`,
-    `- Composition (4:5 portrait): ${plan.composition}`,
+    `- Composition (${format.aspectRatio} frame): ${plan.composition}`,
+    `- Frame: ${format.frame}`,
     style.withModel ? `- Wardrobe: ${plan.wardrobe}` : null,
     `- Background: ${plan.background}`,
     `- Lighting: ${plan.lighting}`,
@@ -135,7 +140,7 @@ export async function generateJewelleryImage(
   request: ImageGenerationRequest,
   client: ImageGenerationClient,
 ): Promise<{ image: GeneratedImage; prompt: string }> {
-  const prompt = buildGenerationPrompt(request.analysis, request.plan, request.style);
+  const prompt = buildGenerationPrompt(request.analysis, request.plan, request.style, request.format);
   const models = orderByHealth([...new Set([request.model, ...(request.fallbackModels ?? [])])]);
 
   let lastError: unknown;
@@ -190,7 +195,10 @@ async function generateWithModel(
       candidateCount: 1,
       // `outputMimeType` is not supported on the Gemini API; the model's
       // returned MIME type (normally image/png) is used as-is.
-      imageConfig: { aspectRatio: "4:5", imageSize: request.imageSize ?? "1K" },
+      imageConfig: {
+        aspectRatio: (request.format ?? PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT]).aspectRatio,
+        imageSize: request.imageSize ?? "1K",
+      },
       abortSignal: request.signal,
       httpOptions: {
         timeout: request.timeoutMs,

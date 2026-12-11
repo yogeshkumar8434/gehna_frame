@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { loadAgentConfig, MAX_UPLOAD_BYTES, validateUpload, type AllowedMimeType } from "@/lib/agent/config";
 import { AgentError, toAgentError } from "@/lib/agent/errors";
 import { streamJewelleryAgent, type AgentResult } from "@/lib/agent/jewellery-agent";
+import {
+  DEFAULT_PHOTO_FORMAT,
+  isJewelleryCategoryId,
+  isPhotoFormatId,
+  type JewelleryCategoryId,
+  type PhotoFormatId,
+} from "@/lib/agent/photo-options";
 import { buildReport, saveRunArtifacts } from "@/lib/agent/report";
 import { DEFAULT_STYLE_ID, isStyleId, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import type { GeneratedImage, ImageInput } from "@/lib/agent/schemas";
@@ -137,6 +144,8 @@ type Run = {
   fileName: string;
   reference: ImageInput;
   style: StyleId;
+  format: PhotoFormatId;
+  category: JewelleryCategoryId | undefined;
   signal: AbortSignal;
   /** Balance after this run was charged (undefined when billing is off). */
   balance?: number;
@@ -222,7 +231,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     let jewelleryType: string | undefined;
     let generated: StoredGenerated | undefined;
     try {
-      for await (const event of runAgent(run.reference, { signal: run.signal, style: run.style })) {
+      for await (const event of runAgent(run.reference, { signal: run.signal, style: run.style, format: run.format, category: run.category })) {
         switch (event.type) {
           case "progress":
           case "retrying":
@@ -392,6 +401,12 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       );
     }
 
+    // Optional: output size and jewellery type. Unknown values fall back to defaults.
+    const formatField = form.get("format");
+    const format: PhotoFormatId = isPhotoFormatId(formatField) ? formatField : DEFAULT_PHOTO_FORMAT;
+    const categoryField = form.get("category");
+    const category = isJewelleryCategoryId(categoryField) && categoryField !== "other" ? categoryField : undefined;
+
     let reference: ImageInput & { mimeType: AllowedMimeType };
     try {
       loadAgentConfig();
@@ -418,6 +433,8 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         fileName,
         original: { key: originalKey, mimeType: reference.mimeType, bytes: reference.data.length },
         style,
+        format,
+        category: category ?? null,
       });
     } catch (error) {
       console.error("[api/generate] could not create generation record:", error instanceof Error ? error.message : error);
@@ -425,7 +442,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
 
-    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, signal: request.signal };
+    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, format, category, signal: request.signal };
 
     // Reserve the credits atomically (a concurrent run may have spent them since the early check).
     if (credits) {

@@ -324,6 +324,40 @@ describe("POST /api/generate — photography style", () => {
     assert.equal(log.started[0].style, "modern_elegant");
   });
 
+  it("passes the chosen photo size and jewellery type to the agent and records them", async () => {
+    const seen: Array<{ format?: string; category?: string }> = [];
+    const inner = fakeAgent();
+    const runAgent = ((reference: Parameters<typeof streamJewelleryAgent>[0], options?: Parameters<typeof streamJewelleryAgent>[1]) => {
+      seen.push({ format: options?.format, category: options?.category });
+      return inner(reference, options);
+    }) as typeof streamJewelleryAgent;
+    const { POST, log } = setup({ runAgent });
+    const form = new FormData();
+    form.append("image", pngFile());
+    form.append("format", "story");
+    form.append("category", "maang_tikka");
+    assert.equal((await POST(new Request("http://localhost/api/generate", { method: "POST", body: form }))).status, 200);
+    assert.deepEqual(seen, [{ format: "story", category: "maang_tikka" }]);
+    assert.equal(log.started[0].format, "story");
+    assert.equal(log.started[0].category, "maang_tikka");
+  });
+
+  it("falls back to the catalogue size and no hint for unknown or 'other' values", async () => {
+    const seen: Array<{ format?: string; category?: string }> = [];
+    const inner = fakeAgent();
+    const runAgent = ((reference: Parameters<typeof streamJewelleryAgent>[0], options?: Parameters<typeof streamJewelleryAgent>[1]) => {
+      seen.push({ format: options?.format, category: options?.category });
+      return inner(reference, options);
+    }) as typeof streamJewelleryAgent;
+    const { POST } = setup({ runAgent });
+    const form = new FormData();
+    form.append("image", pngFile());
+    form.append("format", "billboard");
+    form.append("category", "other");
+    assert.equal((await POST(new Request("http://localhost/api/generate", { method: "POST", body: form }))).status, 200);
+    assert.deepEqual(seen, [{ format: "catalogue", category: undefined }]);
+  });
+
   it("rejects an unknown style before storing anything", async () => {
     const { POST, objects, log } = setup();
     const response = await POST(uploadWithStyle("vaporwave"));

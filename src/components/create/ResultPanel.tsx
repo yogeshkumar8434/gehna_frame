@@ -5,6 +5,7 @@ import { buttonVariants } from "@heroui/styles";
 import { AlertCircle, Check, Download, Loader2, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import { PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
+import { PHOTO_FORMATS, type PhotoFormatId } from "@/lib/agent/photo-options";
 import { AGENT_STEPS, type AgentStep, type QualityStatus } from "./generate-client";
 
 const STEP_LABELS: Record<AgentStep, string> = {
@@ -20,6 +21,8 @@ export type Result = {
   downloadName: string;
   jewelleryType?: string;
   style: StyleId;
+  /** Output size the photo was made in. */
+  format: PhotoFormatId;
 };
 
 type Props = {
@@ -145,7 +148,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
   const subject = result.jewelleryType ?? "jewellery";
   return (
     <div className="overflow-hidden rounded-xs bg-white shadow-[var(--surface-shadow)]">
-      <figure className="relative aspect-[4/5] bg-cream">
+      <figure className="relative bg-cream" style={{ aspectRatio: PHOTO_FORMATS[result.format].aspectRatio.replace(":", " / ") }}>
         {/* Presigned, short-lived storage URL: served as-is rather than through the image optimiser. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

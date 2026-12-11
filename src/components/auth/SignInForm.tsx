@@ -5,7 +5,7 @@ import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/client";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from "@/lib/auth/redirect";
 import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, SubmitButton } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 
@@ -80,7 +80,7 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
       <p className="text-center text-sm text-ink-muted">
         New to GehnaFrame?{" "}
         <NextLink
-          href={next === "/create" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}
+          href={next === DEFAULT_AFTER_SIGN_IN ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}
           className="font-medium text-obsidian underline-offset-4 hover:underline"
         >
           Create an account

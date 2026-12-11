@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Suspense } from "react";
 import { Download, ImagePlus } from "lucide-react";
-import { AppTabs } from "@/components/app/AppTabs";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
-import { Footer } from "@/components/landing/Footer";
-import { Navbar } from "@/components/landing/Navbar";
 import { CtaLink } from "@/components/landing/primitives";
 import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import { requireSession } from "@/lib/auth/session";
@@ -25,10 +22,8 @@ function isStyle(value: unknown): value is StyleId {
 export default function PhotosPage({ searchParams }: PageProps<"/photos">) {
   return (
     <>
-      <Navbar variant="solid" anchorBase="/" />
-      <main id="main" className="flex-1 bg-ivory pt-28 pb-20 sm:pt-36 sm:pb-28">
-        <div className="mx-auto w-full max-w-6xl px-5">
-          <AppTabs current="photos" />
+      <main id="main" className="px-5 pt-8 pb-20 sm:px-8 sm:pt-12 lg:px-12">
+        <div className="mx-auto w-full max-w-6xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="eyebrow text-champagne-deep">Gallery</p>
@@ -45,7 +40,6 @@ export default function PhotosPage({ searchParams }: PageProps<"/photos">) {
           </div>
         </div>
       </main>
-      <Footer anchorBase="/" />
     </>
   );
 }

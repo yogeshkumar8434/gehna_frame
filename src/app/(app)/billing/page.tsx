@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BillingClient } from "@/components/billing/BillingClient";
-import { AppTabs } from "@/components/app/AppTabs";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
-import { Footer } from "@/components/landing/Footer";
-import { Navbar } from "@/components/landing/Navbar";
 import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { listLedger, type LedgerItem } from "@/lib/billing/credits";
@@ -19,10 +16,8 @@ export const metadata: Metadata = {
 export default function BillingPage({ searchParams }: PageProps<"/billing">) {
   return (
     <>
-      <Navbar variant="solid" anchorBase="/" />
-      <main id="main" className="flex-1 bg-ivory pt-28 pb-20 sm:pt-36 sm:pb-28">
-        <div className="mx-auto w-full max-w-5xl px-5">
-          <AppTabs current="billing" />
+      <main id="main" className="px-5 pt-8 pb-20 sm:px-8 sm:pt-12 lg:px-12">
+        <div className="mx-auto w-full max-w-5xl">
           <p className="eyebrow text-champagne-deep">Billing</p>
           <h1 className="mt-4 font-display text-[2.5rem] leading-[1.05] font-medium sm:text-5xl">Credits & plans</h1>
           <div className="mt-10">
@@ -32,7 +27,6 @@ export default function BillingPage({ searchParams }: PageProps<"/billing">) {
           </div>
         </div>
       </main>
-      <Footer anchorBase="/" />
     </>
   );
 }
