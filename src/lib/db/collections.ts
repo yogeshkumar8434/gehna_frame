@@ -87,6 +87,8 @@ export interface PaymentDoc {
   /** Razorpay subscription id (plans). */
   razorpaySubscriptionId: string | null;
   planId: string | null;
+  /** Which one-time pack a top-up order is for (missing on older records = "topup"). */
+  pack?: "topup" | "trial";
   amountPaise: number;
   credits: number;
   status: "created" | "paid" | "failed";

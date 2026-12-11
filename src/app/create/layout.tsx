@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ArrowLeft, CircleHelp } from "lucide-react";
+import { ArrowLeft, CircleHelp, Images } from "lucide-react";
 import { PremiumBadge } from "@/components/landing/AccountChip";
 import { Wordmark } from "@/components/landing/primitives";
 import { requireSession } from "@/lib/auth/session";
@@ -48,6 +48,10 @@ async function SessionGate({ children }: { children: ReactNode }) {
             </NextLink>
           </div>
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <NextLink href="/photos" className="hidden items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-obsidian sm:flex">
+              <Images aria-hidden className="size-4" strokeWidth={1.5} />
+              My photos
+            </NextLink>
             <NextLink
               href="/how-it-works"
               className="hidden items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-obsidian md:flex"

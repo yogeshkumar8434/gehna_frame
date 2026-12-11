@@ -14,7 +14,7 @@ import { HomeStructuredData } from "@/components/seo/StructuredData";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", languages: { "en-IN": "/", "hi-IN": "/hi", "x-default": "/" } },
 };
 
 /** GehnaFrame marketing landing page. Content lives in src/content/. */

@@ -1,7 +1,7 @@
 import NextLink from "next/link";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Sparkles } from "lucide-react";
 import { PLAN_INCLUSIONS } from "@/content/plans";
-import { loadBillingConfig, savingsPercent } from "@/lib/billing/config";
+import { loadBillingConfig, pricePerPhoto, savingsPercent } from "@/lib/billing/config";
 import { PlanCard } from "./PlanCard";
 import { Container, Reveal, SectionHeading } from "./primitives";
 
@@ -9,8 +9,9 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 export function PricingSection() {
   // Read at build/render time on the server from BILLING_* env variables.
-  const { plans, topUp } = loadBillingConfig();
+  const { plans, topUp, trial } = loadBillingConfig();
   const entry = plans[0];
+  const lowest = Math.floor(Math.min(...plans.map(pricePerPhoto)));
 
   return (
     <section
@@ -29,14 +30,34 @@ export function PricingSection() {
               Simple plans. <em className="text-champagne-deep">Studio-quality results.</em>
             </>
           }
-          description={`One credit = one finished photo. Plans start at ${inr.format(entry.priceInr)} a month, and the more you shoot, the less each photo costs.`}
+          description={`One credit = one finished photo. Plans start at ${inr.format(entry.priceInr)} a month — as low as ${inr.format(lowest)} per photo on bigger plans.`}
         />
+
+        {trial.enabled ? (
+          <Reveal className="mx-auto mt-12 flex max-w-4xl flex-col items-start gap-4 border-2 border-champagne bg-cream/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <p className="flex items-start gap-3 text-[1.05rem] leading-snug">
+              <Sparkles aria-hidden className="mt-1 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
+              <span>
+                <span className="font-medium">New here? Try {trial.credits} photos for {inr.format(trial.priceInr)}.</span>{" "}
+                <span className="text-ink-muted">One-time trial pack, no subscription. Once per account.</span>
+              </span>
+            </p>
+            <NextLink
+              href="/billing"
+              data-umami-event="buy-trial"
+              data-umami-event-location="pricing"
+              className="cta-dark shrink-0 bg-obsidian px-6 py-3 text-sm font-medium text-ivory"
+            >
+              Get the trial pack
+            </NextLink>
+          </Reveal>
+        ) : null}
 
 
         <Reveal
           stagger={0.12}
           distance={32}
-          className="mx-auto mt-16 grid max-w-xl gap-8 sm:mt-20 lg:max-w-6xl lg:grid-cols-3 lg:items-stretch lg:gap-0 lg:[&>*+*]:-ml-px"
+          className="mx-auto mt-16 grid max-w-xl gap-8 sm:mt-20 md:max-w-4xl md:grid-cols-2 xl:max-w-7xl xl:grid-cols-4 xl:items-stretch xl:gap-0 xl:[&>*+*]:-ml-px"
         >
           {plans.map((plan) => (
             <PlanCard

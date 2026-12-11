@@ -27,6 +27,7 @@ import {
 } from "./razorpay";
 
 export type BillingErrorCode =
+  | "trial_used"
   | "not_configured"
   | "invalid_plan"
   | "already_subscribed"
@@ -95,17 +96,30 @@ export type BillingSummary = {
   lowCreditThreshold: number;
   creditsPerImage: number;
   subscription: SubscriptionSummary | null;
+  /** True while this account can still buy the one-time trial pack. */
+  trialAvailable: boolean;
 };
 
 export async function getBillingSummary(userId: string): Promise<BillingSummary> {
   const config = loadBillingConfig();
-  const [balance, sub] = await Promise.all([getBalance(userId), currentSubscription(userId)]);
+  const [balance, sub, trialAvailable] = await Promise.all([getBalance(userId), currentSubscription(userId), isTrialAvailable(userId)]);
   return {
     balance,
     lowCreditThreshold: config.lowCreditThreshold,
     creditsPerImage: config.creditsPerImage,
     subscription: summariseSubscription(sub, config),
+    trialAvailable,
   };
+}
+
+/**
+ * The trial pack is for first-time buyers only: once per account, and not
+ * after any earlier paid purchase (top-up or plan).
+ */
+export async function isTrialAvailable(userId: string): Promise<boolean> {
+  if (!loadBillingConfig().trial.enabled) return false;
+  const paid = await payments().findOne({ userId: oid(userId), status: "paid" }, { projection: { _id: 1 } });
+  return !paid;
 }
 
 /* -------------------------------------------------------------- Checkout */
@@ -119,16 +133,23 @@ export type CheckoutSession = {
   prefill: { email: string; name?: string };
 } & ({ kind: "topup"; orderId: string; amountPaise: number; currency: "INR" } | { kind: "subscription"; subscriptionId: string });
 
-/** Start a one-time top-up. The price comes from server config, never from the client. */
-export async function startTopUp(customer: Customer): Promise<CheckoutSession> {
+/**
+ * Start a one-time purchase: the regular top-up, or the once-per-account trial
+ * pack. The price comes from server config, never from the client.
+ */
+export async function startTopUp(customer: Customer, pack: "topup" | "trial" = "topup"): Promise<CheckoutSession> {
   const creds = credentials();
-  const { topUp } = loadBillingConfig();
+  const config = loadBillingConfig();
+  if (pack === "trial" && !(await isTrialAvailable(customer.userId))) {
+    throw new BillingError("trial_used", "The trial pack is for first purchases only. Choose a plan or a top-up instead.", 409);
+  }
+  const topUp = pack === "trial" ? config.trial : config.topUp;
   await ensureIndexes();
   const amountPaise = paise(topUp.priceInr);
   const order = await createOrder(creds, {
     amountPaise,
-    receipt: `topup_${new ObjectId().toHexString()}`,
-    notes: { userId: customer.userId, kind: "topup", credits: String(topUp.credits) },
+    receipt: `${pack}_${new ObjectId().toHexString()}`,
+    notes: { userId: customer.userId, kind: "topup", pack, credits: String(topUp.credits) },
   }).catch(providerError);
 
   const now = new Date();
@@ -139,6 +160,7 @@ export async function startTopUp(customer: Customer): Promise<CheckoutSession> {
     razorpayOrderId: order.id,
     razorpaySubscriptionId: null,
     planId: null,
+    pack,
     amountPaise,
     credits: topUp.credits,
     status: "created",
@@ -154,7 +176,7 @@ export async function startTopUp(customer: Customer): Promise<CheckoutSession> {
     amountPaise,
     currency: "INR",
     name: "GehnaFrame",
-    description: `${topUp.credits} image credits`,
+    description: pack === "trial" ? `Trial pack · ${topUp.credits} photos` : `${topUp.credits} image credits`,
     prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}) },
   };
 }
@@ -235,7 +257,7 @@ async function fulfilTopUp(payment: PaymentDoc, paymentId: string) {
     reason: "purchase",
     idempotencyKey: `razorpay:payment:${paymentId}`,
     externalRef: paymentId,
-    note: `Top-up · ${payment.credits} credits`,
+    note: payment.pack === "trial" ? `Trial pack · ${payment.credits} credits` : `Top-up · ${payment.credits} credits`,
   });
   await payments().updateOne(
     { _id: payment._id },

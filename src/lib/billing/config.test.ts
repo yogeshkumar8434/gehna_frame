@@ -5,12 +5,13 @@ import { crossedLowThreshold, findPlan, loadBillingConfig, savingsPercent } from
 import { verifyOrderPayment, verifySubscriptionPayment, verifyWebhook } from "./razorpay";
 
 describe("billing config", () => {
-  it("has three plans and a top-up pack with placeholder defaults", () => {
+  it("has four plans and a top-up pack with placeholder defaults", () => {
     const config = loadBillingConfig({});
     assert.deepEqual(config.plans.map((p) => [p.id, p.priceInr, p.creditsPerMonth]), [
       ["starter", 499, 25],
       ["growth", 1499, 90],
       ["studio", 3999, 260],
+      ["enterprise", 7999, 600],
     ]);
     assert.deepEqual(config.topUp, { priceInr: 199, credits: 8 });
     assert.equal(config.creditsPerImage, 1);
@@ -23,6 +24,7 @@ describe("billing config", () => {
     assert.equal(savingsPercent(starter, starter), null);
     assert.equal(savingsPercent(growth, starter), 16);
     assert.equal(savingsPercent(studio, starter), 22);
+    assert.equal(savingsPercent(loadBillingConfig({}).plans[3], starter), 33);
     assert.equal(savingsPercent({ priceInr: 600, creditsPerMonth: 25 }, starter), null);
   });
 
@@ -48,8 +50,17 @@ describe("billing config", () => {
     assert.throws(() => loadBillingConfig({ BILLING_CREDITS_PER_IMAGE: "1.5" }), /BILLING_CREDITS_PER_IMAGE/);
   });
 
+  it("has a paid one-time trial pack that env can resize or switch off", () => {
+    const config = loadBillingConfig({});
+    assert.equal(config.trial.priceInr, 99);
+    assert.ok(config.trial.enabled && config.trial.credits > 0);
+    assert.deepEqual(loadBillingConfig({ BILLING_TRIAL_PRICE_INR: "149", BILLING_TRIAL_CREDITS: "4" }).trial, { priceInr: 149, credits: 4, enabled: true });
+    assert.equal(loadBillingConfig({ BILLING_TRIAL_CREDITS: "0" }).trial.enabled, false);
+    assert.throws(() => loadBillingConfig({ BILLING_TRIAL_PRICE_INR: "0" }));
+  });
+
   it("ignores unknown plan ids", () => {
-    assert.equal(findPlan(loadBillingConfig({}), "enterprise"), undefined);
+    assert.equal(findPlan(loadBillingConfig({}), "platinum"), undefined);
   });
 
   it("detects the moment the balance becomes low (once)", () => {

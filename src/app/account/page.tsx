@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountActions } from "@/components/auth/AccountActions";
+import { AppTabs } from "@/components/app/AppTabs";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { PremiumBadge } from "@/components/landing/AccountChip";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function AccountPage() {
   return (
-    <AuthShell eyebrow="Account" title="Your account" wide>
+    <AuthShell eyebrow="Account" title="Your account" wide tabs={<AppTabs current="account" />}>
       <Suspense fallback={<FormSkeleton rows={2} />}>
         <AccountDetails />
       </Suspense>
@@ -96,6 +97,9 @@ async function AccountDetails() {
           <h2 id="recent-heading" className="font-display text-2xl font-medium">
             Recent photoshoots
           </h2>
+          <a href="/photos" className="text-sm font-medium underline decoration-champagne underline-offset-4">
+            See all photos
+          </a>
           <CtaLink href="/create" size="md">
             New photoshoot
           </CtaLink>

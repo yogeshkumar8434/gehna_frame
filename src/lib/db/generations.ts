@@ -147,3 +147,39 @@ export async function listRecentGenerations(userId: string, limit = 10): Promise
     hasImage: Boolean(doc.generatedImageKey),
   }));
 }
+
+export type PhotoSummary = { id: string; jewelleryType: string | null; style: string | null; createdAt: Date };
+
+/**
+ * Finished photos for the signed-in user's gallery, newest first. Pages with a
+ * `before` cursor (the createdAt of the last photo shown). Callers must pass the
+ * session's user id.
+ */
+export async function listPhotos(
+  userId: string,
+  { style, before, limit = 24 }: { style?: string; before?: Date; limit?: number } = {},
+): Promise<{ photos: PhotoSummary[]; hasMore: boolean }> {
+  const take = Math.min(Math.max(limit, 1), 60);
+  const docs = await generations()
+    .find(
+      {
+        userId: toObjectId(userId),
+        generatedImageKey: { $type: "string" },
+        ...(style ? { "input.style": style } : {}),
+        ...(before ? { createdAt: { $lt: before } } : {}),
+      },
+      { projection: { jewelleryType: 1, createdAt: 1, "input.style": 1 } },
+    )
+    .sort({ createdAt: -1 })
+    .limit(take + 1)
+    .toArray();
+  return {
+    photos: docs.slice(0, take).map((doc) => ({
+      id: doc._id.toHexString(),
+      jewelleryType: doc.jewelleryType,
+      style: doc.input?.style ?? null,
+      createdAt: doc.createdAt,
+    })),
+    hasMore: docs.length > take,
+  };
+}

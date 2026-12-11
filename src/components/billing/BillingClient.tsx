@@ -5,7 +5,7 @@ import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "@heroui/styles";
-import { AlertCircle, Check, CheckCircle2, Coins, Loader2, Plus } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Coins, Loader2, Plus, Sparkles } from "lucide-react";
 import type { PlanId } from "@/content/plans";
 import { openCheckout, type CheckoutSession } from "./razorpay-checkout";
 
@@ -38,12 +38,14 @@ type Props = {
   lowCreditThreshold: number;
   plans: BillingPlanView[];
   topUp: { priceInr: number; credits: number };
+  /** The one-time trial pack, or null once this account has bought anything. */
+  trial: { priceInr: number; credits: number } | null;
   subscription: SubscriptionView | null;
   paymentsEnabled: boolean;
   highlightPlan?: string;
 };
 
-type Busy = { kind: "topup" } | { kind: "subscription"; planId: PlanId } | { kind: "cancel" } | null;
+type Busy = { kind: "topup" } | { kind: "trial" } | { kind: "subscription"; planId: PlanId } | { kind: "cancel" } | null;
 type Notice = { tone: "success" | "error"; text: string } | null;
 
 const STATUS_LABEL: Record<string, string> = {
@@ -68,7 +70,7 @@ async function postJson<T>(url: string, body: object): Promise<T> {
   return payload;
 }
 
-export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subscription, paymentsEnabled, highlightPlan }: Props) {
+export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial, subscription, paymentsEnabled, highlightPlan }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -96,10 +98,16 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
         ...outcome.response,
       });
       setShownBalance(updated);
-      trackEvent(next.kind === "topup" ? "purchase-topup" : "purchase-plan", next.kind === "topup" ? {} : { plan: next.planId });
+      trackEvent(
+        next.kind === "subscription" ? "purchase-plan" : `purchase-${next.kind}`,
+        next.kind === "subscription" ? { plan: next.planId } : {},
+      );
       setNotice({
         tone: "success",
-        text: next.kind === "topup" ? `Payment received — ${topUp.credits} credits added.` : "You're subscribed — your monthly credits have been added.",
+        text:
+          next.kind === "subscription"
+            ? "You're subscribed — your monthly credits have been added."
+            : `Payment received — ${next.kind === "trial" && trial ? trial.credits : topUp.credits} credits added. Open the studio to create your photos.`,
       });
       router.refresh();
     } catch (error) {
@@ -156,6 +164,35 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
         <p role="status" className="border border-champagne/40 bg-cream/60 p-4 text-sm text-obsidian">
           Online payments are being set up. Please check back shortly, or contact us if you need credits now.
         </p>
+      ) : null}
+
+      {/* One-time trial pack, for first purchases only */}
+      {trial ? (
+        <section
+          aria-labelledby="trial-heading"
+          className="flex flex-col gap-5 border-2 border-champagne bg-cream/70 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+        >
+          <div>
+            <p className="eyebrow flex items-center gap-2 text-champagne-deep">
+              <Sparkles aria-hidden className="size-4" /> New here? Start small
+            </p>
+            <h2 id="trial-heading" className="mt-2 font-display text-3xl text-obsidian">
+              Trial pack · {trial.credits} photos for {inr.format(trial.priceInr)}
+            </h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              One-time payment, no subscription. Try every style on your own jewellery. Available once per account.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => buy({ kind: "trial" })}
+            disabled={!paymentsEnabled || !!busy}
+            className={`${buttonVariants({ size: "lg" })} cta-dark min-h-12 shrink-0 gap-2 px-8 font-medium disabled:opacity-40`}
+          >
+            {busy?.kind === "trial" ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : <Sparkles aria-hidden className="size-4" />}
+            Buy for {inr.format(trial.priceInr)}
+          </button>
+        </section>
       ) : null}
 
       {/* Balance + top-up */}
@@ -261,7 +298,7 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, subsc
           {subscription ? "Plans" : "Choose a monthly plan"}
         </h2>
         <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over.</p>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((plan) => {
             const current = subscription?.planId === plan.id;
             const highlighted = highlightPlan ? highlightPlan === plan.id : plan.recommended;
