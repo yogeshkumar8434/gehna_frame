@@ -1,3 +1,4 @@
+import { withApiMonitoring } from "@/lib/monitoring/api-monitor";
 import { BillingError, handleWebhook } from "@/lib/billing/service";
 import { logger } from "@/lib/logger";
 import { json } from "../shared";
@@ -9,7 +10,7 @@ import { json } from "../shared";
  * subscription.pending, subscription.halted, subscription.cancelled,
  * subscription.completed, subscription.paused, subscription.resumed.
  */
-export async function POST(request: Request) {
+export const POST = withApiMonitoring(async function post(request: Request) {
   // The signature covers the exact raw body, so read it as text before parsing.
   const raw = await request.text();
   try {
@@ -21,4 +22,4 @@ export async function POST(request: Request) {
     // 500 makes Razorpay retry later.
     return json({ error: "Webhook processing failed." }, 500);
   }
-}
+});

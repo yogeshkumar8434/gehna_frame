@@ -1,3 +1,4 @@
+import { withApiMonitoring } from "@/lib/monitoring/api-monitor";
 import { startSubscription, startTopUp } from "@/lib/billing/service";
 import { getServerFlag } from "@/lib/posthog/flags-server";
 import { apiUser, errorResponse, json, sameOrigin } from "../shared";
@@ -7,10 +8,10 @@ import { apiUser, errorResponse, json, sameOrigin } from "../shared";
  * Creates a Razorpay order/subscription priced from server config and returns
  * what Razorpay Checkout needs (public key id only — never the secret).
  */
-export async function POST(request: Request) {
+export const POST = withApiMonitoring(async function post(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Forbidden.", errorCode: "forbidden" }, 403);
   const auth = await apiUser(request);
-  if ("response" in auth) return auth.response;
+  if (auth.response) return auth.response;
 
   // Remote kill switch (PostHog feature flag "pause-checkout"); off unless set in PostHog.
   if (await getServerFlag("pause-checkout", auth.user.userId)) {
@@ -26,4 +27,4 @@ export async function POST(request: Request) {
   } catch (error) {
     return errorResponse(error, "checkout");
   }
-}
+});

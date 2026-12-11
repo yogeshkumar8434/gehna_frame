@@ -10,12 +10,14 @@ export function json(body: object, status = 200) {
 }
 
 /** The signed-in (and not blocked) user, or an error response. */
-export async function apiUser(request: Request) {
+type ApiUser = { userId: string; email: string; name: string };
+
+export async function apiUser(request: Request): Promise<{ response: NextResponse; user?: never } | { user: ApiUser; response?: never }> {
   const session = await getRequestSession(request).catch(() => null);
   if (!session || session.user.banned) {
-    return { response: json({ error: "Please sign in again.", errorCode: "unauthorized" }, 401) } as const;
+    return { response: json({ error: "Please sign in again.", errorCode: "unauthorized" }, 401) };
   }
-  return { user: { userId: session.user.id, email: session.user.email, name: session.user.name } } as const;
+  return { user: { userId: session.user.id, email: session.user.email, name: session.user.name } };
 }
 
 /** Reject cross-site form posts (browsers always send Origin on POST fetches). */

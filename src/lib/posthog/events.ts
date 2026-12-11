@@ -68,6 +68,26 @@ export type ServerEvents = {
     duration_ms: number;
   };
   purchase_completed: { kind: PaymentKind; plan?: string; amount_inr: number; credits: number; source: "checkout" | "webhook" | "renewal" };
+  /** API monitoring (src/lib/monitoring): one per failed or erroring request. Sanitized, no personal data. */
+  api_error: {
+    route: string;
+    method: string;
+    status_code: number | null;
+    service: string;
+    severity: "info" | "warning" | "error" | "critical";
+    error_name: string;
+    error_code: string | null;
+    error_message: string;
+    component: string;
+    request_id: string | null;
+    duration_ms: number | null;
+    handled: boolean;
+    related_errors: number;
+    occurred_at: string;
+    /** What happened to the admin email: skipped (not alertable), sent, deduplicated, rate_limited, disabled, failed. */
+    alert: string;
+    $process_person_profile?: false;
+  };
 };
 
 export type ClientEventName = keyof ClientEvents;

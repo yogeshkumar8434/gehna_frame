@@ -1,3 +1,4 @@
+import { noteServerError } from "@/lib/monitoring/report";
 import { captureServerException, captureServerLog } from "@/lib/posthog/server";
 
 /**
@@ -31,12 +32,14 @@ export const logger = {
   /**
    * Log an unexpected failure. Pass `expected: true` for handled, routine
    * failures (e.g. a provider returning "busy") so they go to Logs only and
-   * not to error tracking.
+   * not to error tracking or API monitoring (no admin email).
    */
   error(component: string, message: string, error?: unknown, context?: Context & { expected?: boolean }): void {
     const { expected, ...rest } = context ?? {};
     console.error(`[${component}] ${message}${error === undefined ? "" : `: ${detail(error)}`}`);
     captureServerLog("error", error === undefined ? message : `${message}: ${detail(error)}`, { component, ...rest });
     if (error !== undefined && !expected) captureServerException(error, { component, message, ...rest });
+    // API monitoring: structured log line, `api_error` event and, if warranted, an admin email.
+    if (!expected) noteServerError(component, message, error, rest);
   },
 };

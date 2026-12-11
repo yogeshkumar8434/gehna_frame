@@ -4,13 +4,15 @@ import { generationRecorder } from "@/lib/db/generations";
 import { getServerFlag } from "@/lib/posthog/flags-server";
 import { imageStore } from "@/lib/storage/s3";
 import { createGenerateHandler } from "./handler";
+import { withApiMonitoring } from "@/lib/monitoring/api-monitor";
 
 // 3 vision steps + 1 image step, each with a retry budget for provider overload
 // (see GEHNAFRAME_*_RETRY_BUDGET_MS). Raised so retries are not cut off mid-run.
 export const maxDuration = 600;
 
 /** See ./handler.ts for the request/response contract. */
-export const POST = createGenerateHandler({
+export const POST = withApiMonitoring(
+  createGenerateHandler({
   authenticate: async (request) => {
     const session = await getRequestSession(request);
     return session ? { userId: session.user.id } : null;
@@ -19,4 +21,5 @@ export const POST = createGenerateHandler({
   store: imageStore,
   credits: creditGate(),
   isPaused: (userId) => getServerFlag("pause-generation", userId),
-});
+  }),
+);

@@ -7,7 +7,7 @@ export const DEFAULT_EMAIL_FROM = `GehnaFrame <${site.email}>`;
 const siteUrl = site.url.replace(/\/+$/, "");
 const siteHost = siteUrl.replace(/^https?:\/\//, "");
 
-type Email = { to: string; subject: string; text: string; html: string; /** Where replies go (e.g. a contact-form sender). */ replyTo?: string };
+type Email = { to: string | string[]; subject: string; text: string; html: string; /** Where replies go (e.g. a contact-form sender). */ replyTo?: string };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
@@ -35,7 +35,7 @@ export async function sendEmail(email: Email): Promise<void> {
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: EMAIL_FROM,
-      to: [email.to],
+      to: Array.isArray(email.to) ? email.to : [email.to],
       subject: email.subject,
       text: email.text,
       html: email.html,

@@ -76,7 +76,7 @@ requests, `v*` tags and manual CI runs never deploy. Rollbacks use the manual
 | `EMAIL_FROM` | recommended | `src/lib/auth/email.ts` | `GehnaFrame <hello@gehnaframe.in>` (also the default). The domain must be verified in Resend — see *Transactional email* below. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | required for payments | `src/lib/env.ts` | Without them `/billing` shows "payments being set up". |
 | `RAZORPAY_WEBHOOK_SECRET` | required for payments | `src/lib/env.ts` | Webhook URL: `https://gehnaframe.in/api/billing/webhook`. |
-| `ADMIN_EMAILS` | required for `/admin` | `src/lib/env.ts` | Comma-separated verified emails. |
+| `ADMIN_EMAILS` | required for `/admin` | `src/lib/env.ts` | Comma-separated verified emails. They also receive API failure alerts through Resend ([monitoring.md](monitoring.md)). |
 | `GEMINI_IMAGE_SIZE` | optional | `src/lib/agent/config.ts` | `1K` (default) · `2K` (recommended for production) · `4K`. |
 | `GEHNAFRAME_FEATURE_QUALITY_CHECK` | optional | `src/lib/agent/config.ts` | `false` (default) / `true`. |
 | `GEMINI_VISION_MODEL`, `GEMINI_VISION_FALLBACK_MODELS`, `GEMINI_IMAGE_MODEL`, `GEMINI_IMAGE_FALLBACK_MODELS` | optional | `src/lib/agent/config.ts` | Defaults in code. |

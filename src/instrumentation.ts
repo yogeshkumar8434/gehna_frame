@@ -19,6 +19,20 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   try {
     const { captureServerException } = await import("@/lib/posthog/server");
     const digest = typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : undefined;
+    // API monitoring (log line, `api_error` event, admin email). Errors already
+    // reported by withApiMonitoring or logger.error are skipped.
+    const { reportFailure, wasMonitored, markMonitored } = await import("@/lib/monitoring/report");
+    if (!wasMonitored(error)) {
+      markMonitored(error);
+      reportFailure({
+        route: request.path,
+        method: request.method,
+        statusCode: 500,
+        error,
+        component: `next/${context.routeType}`,
+        thrown: true,
+      });
+    }
     captureServerException(error, {
       component: "next",
       path: request.path,

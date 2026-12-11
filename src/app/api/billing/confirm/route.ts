@@ -1,3 +1,4 @@
+import { withApiMonitoring } from "@/lib/monitoring/api-monitor";
 import { confirmSubscription, confirmTopUp } from "@/lib/billing/service";
 import { apiUser, errorResponse, json, sameOrigin } from "../shared";
 
@@ -14,10 +15,10 @@ type Body = {
  * Verifies the signature and adds the credits right away (the webhook does the
  * same idempotently, so credits arrive even if the browser closes first).
  */
-export async function POST(request: Request) {
+export const POST = withApiMonitoring(async function post(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Forbidden.", errorCode: "forbidden" }, 403);
   const auth = await apiUser(request);
-  if ("response" in auth) return auth.response;
+  if (auth.response) return auth.response;
 
   const body = ((await request.json().catch(() => null)) ?? {}) as Body;
   try {
@@ -37,4 +38,4 @@ export async function POST(request: Request) {
   } catch (error) {
     return errorResponse(error, "confirm");
   }
-}
+});

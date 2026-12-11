@@ -143,6 +143,7 @@ Create these in **Feature flags → New**. Keys must match `src/lib/posthog/flag
 **Error tracking**:
 - Errors appear under **Error tracking**, grouped by stack.
 - Add an alert (Error tracking → Alerts) for new issues.
+- API failures also produce an `api_error` event and an admin email: see [docs/monitoring.md](docs/monitoring.md) for the **API health** dashboard and alert setup.
 
 **Funnels** (Product analytics → New insight → Funnel). Suggested:
 1. Acquisition: `$pageview` (/) → `cta_clicked` → `sign_up_submitted` → `user_signed_up`.

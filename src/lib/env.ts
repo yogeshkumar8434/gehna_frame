@@ -44,7 +44,7 @@ const ServerEnvSchema = z.object({
   RAZORPAY_KEY_ID: optional,
   RAZORPAY_KEY_SECRET: optional,
   RAZORPAY_WEBHOOK_SECRET: optional,
-  /** Comma-separated emails allowed into /admin (signed in + verified email). */
+  /** Comma-separated emails allowed into /admin (signed in + verified email). Also receive API failure alerts (src/lib/monitoring). */
   ADMIN_EMAILS: optional,
 });
 
