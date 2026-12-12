@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Wordmark } from "@/components/landing/primitives";
+import { AdminNav, NavLinks } from "@/components/admin/AdminNav";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin" },
@@ -17,20 +18,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-4">
             <NextLink href="/" aria-label="GehnaFrame home page">
-              <Wordmark className="text-[1.2rem]" />
+              <Wordmark tone="light" className="text-[1.2rem]" />
             </NextLink>
             <span className="eyebrow text-champagne">Admin</span>
           </div>
           <nav className="flex items-center gap-5 text-sm">
-            <NextLink href="/admin" className="text-ivory/80 hover:text-ivory">
-              Users
-            </NextLink>
             <NextLink href="/create" className="text-ivory/80 hover:text-ivory">
               Studio
             </NextLink>
           </nav>
         </div>
       </header>
+      <Suspense fallback={<NavLinks pathname={null} />}>
+        <AdminNav />
+      </Suspense>
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
     </div>
   );

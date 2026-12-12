@@ -17,7 +17,7 @@ import {
   type JewelleryCategoryId,
   type PhotoFormatId,
 } from "@/lib/agent/photo-options";
-import { checkUpload, downloadFileName, readEvents, type AgentStep, type QualityStatus } from "@/components/create/generate-client";
+import { checkUpload, downloadFileName, looksLikeSupportedImage, readEvents, UNSUPPORTED_PHOTO_MESSAGE, type AgentStep, type QualityStatus } from "@/components/create/generate-client";
 import Image from "next/image";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { CategoryImage } from "@/components/create/CategoryImage";
@@ -31,6 +31,36 @@ const FALLBACK_ERROR = "Something went wrong while creating your photo. Please t
 type Stage = 1 | 2 | 3 | 4;
 const STAGE_LABELS: Record<Stage, string> = { 1: "Jewellery type", 2: "Style & size", 3: "Upload photo", 4: "Review & create" };
 
+/** Server error codes that mean "this photo can't be used": offer a different upload first. */
+const UPLOAD_PROBLEM_CODES = new Set(["invalid_upload", "unsupported_file_type", "file_too_large", "not_jewellery", "unclear_product"]);
+
+/**
+ * Local preview links, one per chosen file. Kept for the life of the page and
+ * released only when the photo is replaced: when the browser's Back button
+ * restores this page, the photo is still in state and its preview must still work.
+ */
+const previews = new WeakMap<File, string>();
+function previewFor(file: File): string {
+  let url = previews.get(file);
+  if (!url) {
+    url = URL.createObjectURL(file);
+    previews.set(file, url);
+  }
+  return url;
+}
+function releasePreview(file: File | null) {
+  const url = file ? previews.get(file) : undefined;
+  if (url && file) {
+    URL.revokeObjectURL(url);
+    previews.delete(file);
+  }
+}
+
+function stageFromUrl(): Stage | null {
+  const step = Number(new URLSearchParams(window.location.search).get("step"));
+  return step === 1 || step === 2 || step === 3 || step === 4 ? step : null;
+}
+
 export default function CreatePage() {
   const router = useRouter();
   const params = useSearchParams();
@@ -40,7 +70,7 @@ export default function CreatePage() {
   const [style, setStyle] = useState<StyleId>(DEFAULT_STYLE_ID);
   const [format, setFormat] = useState<PhotoFormatId>(DEFAULT_PHOTO_FORMAT);
   const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = file ? previewFor(file) : null;
   /** True while the request stream is open (including the quality check). */
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<AgentStep | null>(null);
@@ -48,6 +78,8 @@ export default function CreatePage() {
   const [result, setResult] = useState<Result | null>(null);
   const [quality, setQuality] = useState<QualityStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Machine-readable code of the last failure (decides whether to suggest a new upload). */
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   /** Credit balance (null until loaded, or when billing is unavailable). */
   const [credits, setCredits] = useState<{ balance: number; low: number; cost: number } | null>(null);
 
@@ -55,12 +87,24 @@ export default function CreatePage() {
   const top = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  // Release the local preview when it changes or the page unmounts.
+  const fileRef = useRef<File | null>(null);
   useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    fileRef.current = file;
+  }, [file]);
+
+  // The browser's Back / Forward buttons move between studio steps (each step has its own ?step= entry).
+  useEffect(() => {
+    const onPop = () => {
+      const requested = stageFromUrl();
+      if (!requested) return;
+      // A step that needs a photo falls back to the upload step when there isn't one.
+      setStage(requested === 4 && !fileRef.current ? 3 : requested);
+      setError(null);
+      setErrorCode(null);
     };
-  }, [previewUrl]);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // Load the credit balance, and reload it when the user comes back to this tab
   // (e.g. after buying credits in another tab).
@@ -106,9 +150,24 @@ export default function CreatePage() {
 
   function go(next: Stage) {
     if (busy) return;
+    if (next !== stage) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("step", String(next));
+      window.history.pushState(null, "", `${url.pathname}${url.search}`);
+    }
     setStage(next);
     setError(null);
+    setErrorCode(null);
     requestAnimationFrame(() => scrollTo(top.current));
+  }
+
+  /** From an error on the last step: back to the upload step with the photo cleared. */
+  function uploadDifferentPhoto() {
+    releasePreview(file);
+    setFile(null);
+    setResult(null);
+    setQuality(null);
+    go(3);
   }
 
   function chooseCategory(id: JewelleryCategoryId) {
@@ -117,17 +176,19 @@ export default function CreatePage() {
     go(2);
   }
 
-  function selectFile(next: File | undefined) {
+  async function selectFile(next: File | undefined) {
     if (!next) return;
-    const problem = checkUpload(next);
+    const problem = checkUpload(next) ?? ((await looksLikeSupportedImage(next)) ? null : UNSUPPORTED_PHOTO_MESSAGE);
     if (problem) {
       track("image_upload_rejected", { reason: next.size === 0 ? "unreadable" : /8 MB/.test(problem) ? "size" : "type" });
       setError(problem);
+      setErrorCode("unsupported_file_type");
       return;
     }
     track("image_upload_selected", { mime: next.type || "unknown", size_kb: Math.round(next.size / 1024) });
     setError(null);
-    setPreviewUrl(URL.createObjectURL(next));
+    setErrorCode(null);
+    if (next !== file) releasePreview(file);
     setFile(next);
     setResult(null);
     setQuality(null);
@@ -144,6 +205,7 @@ export default function CreatePage() {
 
     setBusy(true);
     setError(null);
+    setErrorCode(null);
     setResult(null);
     setQuality(null);
     setRetrying(false);
@@ -232,6 +294,7 @@ export default function CreatePage() {
       // Server failures are reported by the server; only unexpected browser-side errors go to error tracking.
       if (!(err instanceof Error) || (errorCode === "unknown" && !(err instanceof TypeError))) captureClientException(err, { source: "studio" });
       setResult(null);
+      setErrorCode(errorCode);
       setError(
         err instanceof TypeError ? "Connection lost. Check your internet and try again." : err instanceof Error ? err.message : FALLBACK_ERROR,
       );
@@ -250,8 +313,8 @@ export default function CreatePage() {
   }
 
   function startOver() {
+    releasePreview(file);
     setFile(null);
-    setPreviewUrl(null);
     setResult(null);
     setQuality(null);
     setError(null);
@@ -554,7 +617,9 @@ export default function CreatePage() {
                   result={result}
                   quality={quality}
                   error={error}
+                  uploadProblem={!!errorCode && UPLOAD_PROBLEM_CODES.has(errorCode)}
                   onRetry={generate}
+                  onUploadDifferent={uploadDifferentPhoto}
                   onTryAnotherStyle={tryAnotherStyle}
                   onStartOver={startOver}
                 />

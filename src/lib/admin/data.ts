@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { ObjectId, type Collection } from "mongodb";
 import { auth } from "@/lib/auth/auth";
 import { applyCredits } from "@/lib/billing/credits";
-import { creditAccounts, creditLedger, generations, subscriptions, type CreditLedgerDoc, type SubscriptionDoc } from "@/lib/db/collections";
+import { contactMessages, creditAccounts, creditLedger, generations, payments, subscriptions, type SubscriptionDoc } from "@/lib/db/collections";
+import { cancelMySubscription, recoverPayments } from "@/lib/billing/service";
+import { invoices } from "@/lib/billing/invoices";
 import { db } from "@/lib/db/mongodb";
 import { users, type UserDoc } from "@/lib/db/users";
 import { adminEmails } from "@/lib/env";
@@ -14,21 +16,25 @@ export interface AdminAuditDoc {
   _id: ObjectId;
   actorId: ObjectId;
   actorEmail: string;
-  action: "block" | "unblock" | "adjust_credits";
-  targetUserId: ObjectId;
+  action: "block" | "unblock" | "adjust_credits" | "verify_email" | "sign_out" | "cancel_subscription" | "message_status" | "recover_payments";
+  /** The affected user (null for actions on other records, e.g. a contact message). */
+  targetUserId: ObjectId | null;
+  /** Other affected record, e.g. a contact message id. */
+  targetId?: string | null;
   details: Record<string, unknown>;
   createdAt: Date;
 }
 
-const adminAudit = (): Collection<AdminAuditDoc> => db.collection<AdminAuditDoc>("admin_audit");
+export const adminAudit = (): Collection<AdminAuditDoc> => db.collection<AdminAuditDoc>("admin_audit");
 
-async function audit(actor: { id: string; email: string }, action: AdminAuditDoc["action"], targetUserId: string, details: Record<string, unknown>) {
+async function audit(actor: { id: string; email: string }, action: AdminAuditDoc["action"], targetUserId: string | null, details: Record<string, unknown>, targetId?: string) {
   await adminAudit().insertOne({
     _id: new ObjectId(),
     actorId: new ObjectId(actor.id),
     actorEmail: actor.email,
     action,
-    targetUserId: new ObjectId(targetUserId),
+    targetUserId: targetUserId ? new ObjectId(targetUserId) : null,
+    targetId: targetId ?? null,
     details,
     createdAt: new Date(),
   });
@@ -39,32 +45,81 @@ async function audit(actor: { id: string; email: string }, action: AdminAuditDoc
 export type AdminStats = {
   users: number;
   newUsers7d: number;
+  newUsersToday: number;
   blocked: number;
+  unverified: number;
   generations24h: number;
   generationsTotal: number;
+  failedGenerations24h: number;
   activePlans: number;
   paidCredits30d: number;
+  revenueTodayPaise: number;
+  revenue30dPaise: number;
+  revenueTotalPaise: number;
+  paidInvoices30d: number;
+  pendingPayments24h: number;
+  newMessages: number;
 };
+
+function startOfTodayIst(): Date {
+  const ist = new Date(Date.now() + 5.5 * 3600_000);
+  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 5.5 * 3600_000);
+}
 
 export async function adminStats(): Promise<AdminStats> {
   const day = new Date(Date.now() - 24 * 3600 * 1000);
   const week = new Date(Date.now() - 7 * 24 * 3600 * 1000);
   const month = new Date(Date.now() - 30 * 24 * 3600 * 1000);
-  const [usersCount, newUsers7d, blocked, generations24h, generationsTotal, activePlans, paid] = await Promise.all([
-    users().estimatedDocumentCount(),
-    users().countDocuments({ createdAt: { $gte: week } }),
-    users().countDocuments({ banned: true }),
-    generations().countDocuments({ createdAt: { $gte: day } }),
-    generations().estimatedDocumentCount(),
-    subscriptions().countDocuments({ status: { $in: ["active", "authenticated", "pending"] } }),
-    creditLedger()
-      .aggregate<{ total: number }>([
-        { $match: { reason: { $in: ["purchase", "subscription"] }, createdAt: { $gte: month } } },
-        { $group: { _id: null, total: { $sum: "$amount" } } },
+  const today = startOfTodayIst();
+  const revenue = (since?: Date) =>
+    invoices()
+      .aggregate<{ total: number; count: number }>([
+        ...(since ? [{ $match: { paidAt: { $gte: since } } }] : []),
+        { $group: { _id: null, total: { $sum: "$amountPaise" }, count: { $sum: 1 } } },
       ])
-      .toArray(),
-  ]);
-  return { users: usersCount, newUsers7d, blocked, generations24h, generationsTotal, activePlans, paidCredits30d: paid[0]?.total ?? 0 };
+      .toArray()
+      .then((r) => r[0] ?? { total: 0, count: 0 });
+  const [usersCount, newUsers7d, newUsersToday, blocked, unverified, generations24h, generationsTotal, failed24h, activePlans, paid, revToday, rev30, revAll, pending, newMessages] =
+    await Promise.all([
+      users().estimatedDocumentCount(),
+      users().countDocuments({ createdAt: { $gte: week } }),
+      users().countDocuments({ createdAt: { $gte: today } }),
+      users().countDocuments({ banned: true }),
+      users().countDocuments({ emailVerified: false }),
+      generations().countDocuments({ createdAt: { $gte: day } }),
+      generations().estimatedDocumentCount(),
+      generations().countDocuments({ createdAt: { $gte: day }, status: "failed" }),
+      subscriptions().countDocuments({ status: { $in: ["active", "authenticated", "pending"] } }),
+      creditLedger()
+        .aggregate<{ total: number }>([
+          { $match: { reason: { $in: ["purchase", "subscription"] }, createdAt: { $gte: month } } },
+          { $group: { _id: null, total: { $sum: "$amount" } } },
+        ])
+        .toArray(),
+      revenue(today),
+      revenue(month),
+      revenue(),
+      payments().countDocuments({ status: "created", createdAt: { $gte: day } }),
+      contactMessages().countDocuments({ status: { $ne: "handled" } }),
+    ]);
+  return {
+    users: usersCount,
+    newUsers7d,
+    newUsersToday,
+    blocked,
+    unverified,
+    generations24h,
+    generationsTotal,
+    failedGenerations24h: failed24h,
+    activePlans,
+    paidCredits30d: paid[0]?.total ?? 0,
+    revenueTodayPaise: revToday.total,
+    revenue30dPaise: rev30.total,
+    revenueTotalPaise: revAll.total,
+    paidInvoices30d: rev30.count,
+    pendingPayments24h: pending,
+    newMessages,
+  };
 }
 
 /* --------------------------------------------------------------- Users */
@@ -86,7 +141,9 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 
 export const ADMIN_PAGE_SIZE = 25;
 
-export async function listUsersForAdmin(options: { query?: string; filter?: "all" | "blocked"; page?: number }) {
+export type UserFilter = "all" | "blocked" | "unverified" | "admins";
+
+export async function listUsersForAdmin(options: { query?: string; filter?: UserFilter; page?: number }) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const q = options.query?.trim().slice(0, 100);
   const filter: Record<string, unknown> = {};
@@ -95,6 +152,8 @@ export async function listUsersForAdmin(options: { query?: string; filter?: "all
     filter.$or = [{ email: pattern }, { name: pattern }, ...(ObjectId.isValid(q) ? [{ _id: new ObjectId(q) }] : [])];
   }
   if (options.filter === "blocked") filter.banned = true;
+  if (options.filter === "unverified") filter.emailVerified = false;
+  if (options.filter === "admins") filter.email = { $in: [...adminEmails()].map((e) => new RegExp(`^${escapeRegex(e)}$`, "i")) };
 
   const [docs, total] = await Promise.all([
     users()
@@ -142,10 +201,8 @@ export type AdminUserDetail = {
   user: UserDoc;
   isAdmin: boolean;
   balance: number;
-  ledger: CreditLedgerDoc[];
   subscription: SubscriptionDoc | null;
-  generations: { id: string; status: string; jewelleryType: string | null; style?: string; createdAt: Date; error: string | null }[];
-  audit: AdminAuditDoc[];
+  counts: { photos: number; failedPhotos: number; payments: number; invoices: number; spentPaise: number; messages: number };
 };
 
 export async function getUserForAdmin(id: string): Promise<AdminUserDetail | null> {
@@ -153,28 +210,30 @@ export async function getUserForAdmin(id: string): Promise<AdminUserDetail | nul
   const _id = new ObjectId(id);
   const user = await users().findOne({ _id });
   if (!user) return null;
-  const [account, ledger, subscription, runs, log] = await Promise.all([
+  const [account, subscription, photos, failedPhotos, paymentCount, invoiceTotals, messages] = await Promise.all([
     creditAccounts().findOne({ userId: _id }),
-    creditLedger().find({ userId: _id }).sort({ createdAt: -1 }).limit(30).toArray(),
     subscriptions().findOne({ userId: _id }, { sort: { createdAt: -1 } }),
-    generations().find({ userId: _id }).sort({ createdAt: -1 }).limit(20).toArray(),
-    adminAudit().find({ targetUserId: _id }).sort({ createdAt: -1 }).limit(20).toArray(),
+    generations().countDocuments({ userId: _id }),
+    generations().countDocuments({ userId: _id, status: "failed" }),
+    payments().countDocuments({ userId: _id }),
+    invoices()
+      .aggregate<{ total: number; count: number }>([{ $match: { userId: _id } }, { $group: { _id: null, total: { $sum: "$amountPaise" }, count: { $sum: 1 } } }])
+      .toArray(),
+    contactMessages().countDocuments({ email: user.email }),
   ]);
   return {
     user,
     isAdmin: adminEmails().has(user.email.toLowerCase()),
     balance: account?.balance ?? 0,
-    ledger,
     subscription,
-    generations: runs.map((run) => ({
-      id: run._id.toHexString(),
-      status: run.status,
-      jewelleryType: run.jewelleryType,
-      style: run.input.style,
-      createdAt: run.createdAt,
-      error: run.error?.message ?? null,
-    })),
-    audit: log,
+    counts: {
+      photos,
+      failedPhotos,
+      payments: paymentCount,
+      invoices: invoiceTotals[0]?.count ?? 0,
+      spentPaise: invoiceTotals[0]?.total ?? 0,
+      messages,
+    },
   };
 }
 
@@ -232,4 +291,65 @@ export async function adjustUserCredits(actor: Actor, userId: string, amount: nu
   });
   if (result.applied) await audit(actor, "adjust_credits", userId, { amount, note: cleanNote, balanceAfter: result.balance });
   return result;
+}
+
+/** Mark an email address as verified (e.g. the customer confirmed it by replying to support). */
+export async function verifyUserEmail(actor: Actor, userId: string) {
+  if (!ObjectId.isValid(userId)) throw new AdminActionError("User not found.");
+  const target = await users().findOne({ _id: new ObjectId(userId) }, { projection: { emailVerified: 1 } });
+  if (!target) throw new AdminActionError("User not found.");
+  if (target.emailVerified) throw new AdminActionError("This email is already verified.");
+  const ctx = await auth.$context;
+  await ctx.internalAdapter.updateUser(userId, { emailVerified: true });
+  await audit(actor, "verify_email", userId, {});
+}
+
+/** End every session of a user (e.g. a shared password). They can sign in again. */
+export async function signOutUserEverywhere(actor: Actor, userId: string) {
+  if (!ObjectId.isValid(userId) || !(await users().countDocuments({ _id: new ObjectId(userId) }, { limit: 1 }))) throw new AdminActionError("User not found.");
+  if (userId === actor.id) throw new AdminActionError("Use the account page to sign yourself out.");
+  const ctx = await auth.$context;
+  await ctx.internalAdapter.deleteUserSessions(userId);
+  await audit(actor, "sign_out", userId, {});
+}
+
+/** Stop a customer's plan from renewing (at the end of the paid month, like the customer's own Cancel button). */
+export async function cancelUserSubscription(actor: Actor, userId: string) {
+  if (!ObjectId.isValid(userId)) throw new AdminActionError("User not found.");
+  try {
+    await cancelMySubscription(userId);
+  } catch (error) {
+    if (error instanceof Error && error.name === "BillingError") throw new AdminActionError(error.message);
+    throw error;
+  }
+  await audit(actor, "cancel_subscription", userId, {});
+}
+
+/** Mark a contact message handled (or back to new), with an optional internal note. */
+export async function setMessageStatus(actor: Actor, messageId: string, status: "new" | "handled", note: string) {
+  if (!ObjectId.isValid(messageId)) throw new AdminActionError("Message not found.");
+  const cleanNote = note.trim().slice(0, 500);
+  const result = await contactMessages().updateOne(
+    { _id: new ObjectId(messageId) },
+    {
+      $set: {
+        status,
+        handledAt: status === "handled" ? new Date() : null,
+        handledBy: status === "handled" ? actor.email : null,
+        ...(cleanNote ? { adminNote: cleanNote } : {}),
+      },
+    },
+  );
+  if (result.matchedCount === 0) throw new AdminActionError("Message not found.");
+  const target = await contactMessages().findOne({ _id: new ObjectId(messageId) }, { projection: { email: 1 } });
+  const user = target ? await users().findOne({ email: target.email }, { projection: { _id: 1 } }) : null;
+  await audit(actor, "message_status", user?._id.toHexString() ?? null, { status, ...(cleanNote ? { note: cleanNote } : {}) }, messageId);
+}
+
+/** Ask Razorpay about this customer's unconfirmed payments (last 30 days) and add any credits they paid for. */
+export async function recoverUserPayments(actor: Actor, userId: string): Promise<number> {
+  if (!ObjectId.isValid(userId)) throw new AdminActionError("User not found.");
+  const { credited } = await recoverPayments(userId);
+  await audit(actor, "recover_payments", userId, { credited });
+  return credited;
 }

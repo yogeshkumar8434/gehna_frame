@@ -10,12 +10,17 @@ import {
   type SubscriptionDoc,
   type SubscriptionStatus,
 } from "@/lib/db/collections";
-import { serverEnv } from "@/lib/env";
+import { isRazorpayConfigured, serverEnv } from "@/lib/env";
 import { findPlan, loadBillingConfig, type BillingConfig, type BillingPlan } from "./config";
 import { applyCredits, getBalance } from "./credits";
+import { recordInvoiceSafely } from "./invoices";
 import {
   cancelSubscription as rzpCancel,
+  capturePayment,
   createOrder,
+  fetchOrderPayments,
+  fetchPayment,
+  fetchSubscriptionInvoices,
   createPlan,
   createSubscription,
   fetchSubscription,
@@ -57,7 +62,13 @@ function credentials(): RazorpayCredentials & { webhookSecret?: string } {
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
     throw new BillingError("not_configured", "Payments are not available yet. Please try again later.", 503);
   }
-  return { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET };
+  return {
+    keyId: env.RAZORPAY_KEY_ID,
+    keySecret: env.RAZORPAY_KEY_SECRET,
+    webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+    // Tests only: both must be set to talk to a local fake Razorpay.
+    ...(env.RAZORPAY_API_BASE && process.env.GF_ALLOW_FAKE_RAZORPAY === "1" ? { apiBase: env.RAZORPAY_API_BASE } : {}),
+  };
 }
 
 const paise = (inr: number) => Math.round(inr * 100);
@@ -120,8 +131,12 @@ export async function getBillingSummary(userId: string): Promise<BillingSummary>
  */
 export async function isTrialAvailable(userId: string): Promise<boolean> {
   if (!loadBillingConfig().trial.enabled) return false;
-  const paid = await payments().findOne({ userId: oid(userId), status: "paid" }, { projection: { _id: 1 } });
-  return !paid;
+  const [paid, plan] = await Promise.all([
+    payments().findOne({ userId: oid(userId), status: "paid" }, { projection: { _id: 1 } }),
+    // Plans don't create payment records: any plan that got past checkout counts too.
+    subscriptions().findOne({ userId: oid(userId), status: { $ne: "created" } }, { projection: { _id: 1 } }),
+  ]);
+  return !paid && !plan;
 }
 
 /* -------------------------------------------------------------- Checkout */
@@ -139,19 +154,27 @@ export type CheckoutSession = {
  * Start a one-time purchase: the regular top-up, or the once-per-account trial
  * pack. The price comes from server config, never from the client.
  */
-export async function startTopUp(customer: Customer, pack: "topup" | "trial" = "topup"): Promise<CheckoutSession> {
+export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "plan" = "topup", planId?: unknown): Promise<CheckoutSession> {
   const creds = credentials();
   const config = loadBillingConfig();
   if (pack === "trial" && !(await isTrialAvailable(customer.userId))) {
     throw new BillingError("trial_used", "The trial pack is for first purchases only. Choose a plan or a top-up instead.", 409);
   }
-  const topUp = pack === "trial" ? config.trial : config.topUp;
+  // Plan-sized refills are for subscribers who ran out before their next renewal.
+  const plan = pack === "plan" ? findPlan(config, planId) : null;
+  if (pack === "plan") {
+    if (!plan) throw new BillingError("invalid_plan", "Please choose a valid plan.", 400);
+    if (!(await currentSubscription(customer.userId))) {
+      throw new BillingError("not_found", "Extra plan credits are for members with a monthly plan. Choose a plan or a top-up instead.", 409);
+    }
+  }
+  const topUp = plan ? { priceInr: plan.priceInr, credits: plan.creditsPerMonth } : pack === "trial" ? config.trial : config.topUp;
   await ensureIndexes();
   const amountPaise = paise(topUp.priceInr);
   const order = await createOrder(creds, {
     amountPaise,
     receipt: `${pack}_${new ObjectId().toHexString()}`,
-    notes: { userId: customer.userId, kind: "topup", pack, credits: String(topUp.credits) },
+    notes: { userId: customer.userId, kind: "topup", pack, credits: String(topUp.credits), ...(plan ? { planId: plan.id } : {}) },
   }).catch(providerError);
 
   const now = new Date();
@@ -161,7 +184,7 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" = "
     kind: "topup",
     razorpayOrderId: order.id,
     razorpaySubscriptionId: null,
-    planId: null,
+    planId: plan?.id ?? null,
     pack,
     amountPaise,
     credits: topUp.credits,
@@ -178,7 +201,7 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" = "
     amountPaise,
     currency: "INR",
     name: "GehnaFrame",
-    description: pack === "trial" ? `Trial pack · ${topUp.credits} photos` : `${topUp.credits} image credits`,
+    description: plan ? `${plan.name} credits · ${topUp.credits} photos (one-time)` : pack === "trial" ? `Trial pack · ${topUp.credits} photos` : `${topUp.credits} image credits`,
     prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}) },
   };
 }
@@ -206,13 +229,13 @@ export async function startSubscription(customer: Customer, planId: unknown): Pr
   const plan = findPlan(config, planId);
   if (!plan) throw new BillingError("invalid_plan", "Please choose a valid plan.", 400);
 
+  // Switching is allowed: the new plan starts today and the old one stops
+  // renewing once the new plan's first payment succeeds (retireOlderSubscriptions).
   const live = await currentSubscription(customer.userId);
-  if (live) {
+  if (live && live.planId === plan.id && !live.cancelAtPeriodEnd) {
     throw new BillingError(
       "already_subscribed",
-      live.cancelAtPeriodEnd
-        ? "Your current plan is ending. You can choose a new plan once it has ended."
-        : "You already have a plan. Cancel it first to switch to another plan.",
+      `You're already on the ${plan.name} plan. Use "Buy more credits" to add ${plan.creditsPerMonth} credits now.`,
       409,
     );
   }
@@ -251,6 +274,40 @@ export async function startSubscription(customer: Customer, planId: unknown): Pr
 
 /* ----------------------------------------------------------- Fulfilment */
 
+/** "Trial pack · 3 photo credits", "Starter credits (one-time) · 25 photo credits", "Credit top-up · 10 photo credits". */
+function topUpLabel(payment: Pick<PaymentDoc, "pack" | "planId">, amount: string): string {
+  if (payment.pack === "trial") return `Trial pack · ${amount}`;
+  if (payment.pack === "plan") {
+    const name = (payment.planId && findPlan(loadBillingConfig(), payment.planId)?.name) || "Plan";
+    return `${name} credits (one-time) · ${amount}`;
+  }
+  return `Credit top-up · ${amount}`;
+}
+
+/**
+ * After a new plan's payment succeeds, older plans still renewing are told to
+ * stop at the end of their paid month (or straight away if no month is
+ * running). Credits already given stay. Never throws: logged and alerted.
+ */
+async function retireOlderSubscriptions(current: SubscriptionDoc) {
+  try {
+    const older = await subscriptions()
+      .find({ userId: current.userId, _id: { $ne: current._id }, createdAt: { $lt: current.createdAt }, status: { $in: LIVE_STATUSES }, cancelAtPeriodEnd: false })
+      .toArray();
+    if (older.length === 0) return;
+    const creds = credentials();
+    for (const sub of older) {
+      const atCycleEnd = sub.status === "active";
+      const remote = await rzpCancel(creds, sub.razorpaySubscriptionId, atCycleEnd).catch(providerError);
+      await syncSubscription(remote);
+      if (atCycleEnd) await subscriptions().updateOne({ _id: sub._id }, { $set: { cancelAtPeriodEnd: true, updatedAt: new Date() } });
+      logger.info("billing", `plan switch: ${sub.planId} → ${current.planId}, old plan stops renewing`);
+    }
+  } catch (error) {
+    logger.error("billing", "could not stop the previous plan after a plan switch", error);
+  }
+}
+
 /** Credit a paid top-up exactly once (checkout callback and webhook may both arrive). */
 async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "checkout" | "webhook") {
   const result = await applyCredits({
@@ -259,16 +316,31 @@ async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "chec
     reason: "purchase",
     idempotencyKey: `razorpay:payment:${paymentId}`,
     externalRef: paymentId,
-    note: payment.pack === "trial" ? `Trial pack · ${payment.credits} credits` : `Top-up · ${payment.credits} credits`,
+    note: topUpLabel(payment, `${payment.credits} credits`),
   });
   await payments().updateOne(
     { _id: payment._id },
     { $set: { status: "paid", razorpayPaymentId: paymentId, updatedAt: new Date() } },
   );
+  // Idempotent: the checkout callback and the webhook produce one invoice between them.
+  const trial = payment.pack === "trial";
+  await recordInvoiceSafely({
+    userId: payment.userId,
+    kind: trial ? "trial" : "topup",
+    description: topUpLabel(payment, `${payment.credits} photo credits`),
+    planId: payment.planId ?? null,
+    credits: payment.credits,
+    amountPaise: payment.amountPaise,
+    razorpayPaymentId: paymentId,
+    razorpayOrderId: payment.razorpayOrderId,
+    razorpaySubscriptionId: null,
+    paidAt: new Date(),
+  });
   // Analytics: once per payment (the checkout callback and webhook may both arrive).
   if (result.applied) {
     captureServerEvent(payment.userId.toHexString(), "purchase_completed", {
-      kind: payment.pack === "trial" ? "trial" : "topup",
+      kind: payment.pack === "trial" ? "trial" : payment.pack === "plan" ? "pack" : "topup",
+      ...(payment.planId ? { plan: payment.planId } : {}),
       amount_inr: payment.amountPaise / 100,
       credits: payment.credits,
       source,
@@ -289,6 +361,19 @@ async function fulfilSubscriptionPayment(sub: SubscriptionDoc, paymentId: string
     externalRef: paymentId,
     note: `${planName} plan · monthly credits`,
   });
+  await recordInvoiceSafely({
+    userId: sub.userId,
+    kind: "subscription",
+    description: `${planName} plan · 1 month · ${sub.creditsPerMonth} photo credits`,
+    planId: sub.planId,
+    credits: sub.creditsPerMonth,
+    amountPaise: sub.amountPaise,
+    razorpayPaymentId: paymentId,
+    razorpayOrderId: null,
+    razorpaySubscriptionId: sub.razorpaySubscriptionId,
+    paidAt: new Date(),
+  });
+  await retireOlderSubscriptions(sub);
   if (result.applied) {
     captureServerEvent(sub.userId.toHexString(), "purchase_completed", {
       kind: "subscription",
@@ -327,7 +412,132 @@ export async function confirmTopUp(userId: string, input: { orderId: unknown; pa
   if (!verifyOrderPayment(keySecret, payment.razorpayOrderId!, input.paymentId, input.signature)) {
     throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
   }
+  await ensureCaptured(payment, input.paymentId);
   return fulfilTopUp(payment, input.paymentId, "checkout");
+}
+
+/**
+ * Make sure the money was really taken before adding credits: capture the
+ * payment if it is only authorized (accounts without auto-capture), refuse if
+ * Razorpay says it failed. If Razorpay can't be reached, the valid signature
+ * is proof enough and the credits are added.
+ */
+async function ensureCaptured(payment: PaymentDoc, paymentId: string) {
+  const creds = credentials();
+  let remote;
+  try {
+    remote = await fetchPayment(creds, paymentId);
+  } catch (error) {
+    logger.warn("billing", `could not double-check payment with Razorpay; trusting the signed checkout response (${error instanceof Error ? error.message : "error"})`);
+    return;
+  }
+  if (remote.order_id && remote.order_id !== payment.razorpayOrderId) {
+    throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
+  }
+  if (remote.status === "captured") return;
+  if (remote.status === "authorized") {
+    await captureOnce(creds, paymentId, payment.amountPaise);
+    return;
+  }
+  throw new BillingError("provider_error", "That payment didn't complete, so you haven't been charged for it.", 402);
+}
+
+/** Capture, tolerating "already captured" (auto-capture or a parallel request got there first). */
+async function captureOnce(creds: RazorpayCredentials, paymentId: string, amountPaise: number) {
+  try {
+    await capturePayment(creds, paymentId, amountPaise);
+  } catch (error) {
+    const again = await fetchPayment(creds, paymentId).catch(() => null);
+    if (again?.status === "captured") return;
+    throw providerError(error);
+  }
+}
+
+/* ------------------------------------------------- Missed-payment recovery */
+
+/**
+ * Ask Razorpay what happened to one of our orders and add the credits if any
+ * attempt on it was paid. Safe to run any number of times (credits are keyed
+ * by payment id). Covers: the browser closing before confirming, a failed
+ * attempt followed by a successful retry, and webhooks that never arrived.
+ */
+export async function settleTopUpOrder(payment: PaymentDoc, source: "checkout" | "webhook" = "webhook"): Promise<"paid" | "pending" | "failed"> {
+  if (payment.status === "paid") return "paid";
+  if (!payment.razorpayOrderId) return "pending";
+  const creds = credentials();
+  const { items } = await fetchOrderPayments(creds, payment.razorpayOrderId).catch(providerError);
+  await payments().updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
+  const matching = items.filter((p) => !p.amount || p.amount === payment.amountPaise);
+  // Only captured money counts: an uncaptured payment Razorpay auto-refunded shows as "refunded" and must not add credits.
+  const captured = matching.find((p) => p.status === "captured");
+  if (captured) {
+    await fulfilTopUp(payment, captured.id, source);
+    return "paid";
+  }
+  const authorized = matching.find((p) => p.status === "authorized");
+  if (authorized) {
+    await captureOnce(creds, authorized.id, payment.amountPaise);
+    await fulfilTopUp(payment, authorized.id, source);
+    return "paid";
+  }
+  // Only failed attempts (or none). Leave it open for a day in case the customer retries.
+  if (items.length > 0 && items.every((p) => p.status === "failed") && Date.now() - payment.createdAt.getTime() > 24 * 3600_000) {
+    await payments().updateOne({ _id: payment._id, status: "created" }, { $set: { status: "failed", updatedAt: new Date() } });
+    return "failed";
+  }
+  return "pending";
+}
+
+/** Credit every charged month of a subscription we may have missed. */
+export async function settleSubscription(sub: SubscriptionDoc): Promise<number> {
+  const creds = credentials();
+  const { items } = await fetchSubscriptionInvoices(creds, sub.razorpaySubscriptionId).catch(providerError);
+  await subscriptions().updateOne({ _id: sub._id }, { $set: { lastCheckedAt: new Date() } });
+  let credited = 0;
+  for (const invoice of items) {
+    if (invoice.status !== "paid" || !invoice.payment_id) continue;
+    const result = await fulfilSubscriptionPayment(sub, invoice.payment_id, "renewal");
+    if (result.applied) credited++;
+  }
+  if (items.some((i) => i.status === "paid")) {
+    await fetchSubscription(creds, sub.razorpaySubscriptionId).then(syncSubscription).catch(() => undefined);
+  }
+  return credited;
+}
+
+const RECHECK_AFTER_MS = 60_000;
+
+/**
+ * Recover this customer's recent unconfirmed payments (last 30 days). Runs
+ * when they open Plans & credits and after any checkout window closes.
+ * Each order is checked at most once a minute.
+ */
+export async function recoverPayments(userId: string): Promise<{ credited: number }> {
+  if (!isRazorpayConfigured()) return { credited: 0 };
+  await ensureIndexes();
+  const since = new Date(Date.now() - 30 * 24 * 3600_000);
+  const recheck = new Date(Date.now() - RECHECK_AFTER_MS);
+  const due = { $or: [{ lastCheckedAt: { $exists: false } }, { lastCheckedAt: null }, { lastCheckedAt: { $lt: recheck } }] };
+  const [openOrders, recentSubs] = await Promise.all([
+    payments().find({ userId: oid(userId), kind: "topup", status: "created", createdAt: { $gte: since }, ...due }).sort({ createdAt: -1 }).limit(5).toArray(),
+    subscriptions().find({ userId: oid(userId), createdAt: { $gte: since }, ...due }).sort({ createdAt: -1 }).limit(3).toArray(),
+  ]);
+  let credited = 0;
+  for (const order of openOrders) {
+    try {
+      if ((await settleTopUpOrder(order, "checkout")) === "paid") credited++;
+    } catch (error) {
+      logger.error("billing", "payment recovery failed for an order", error);
+    }
+  }
+  for (const sub of recentSubs) {
+    try {
+      credited += await settleSubscription(sub);
+    } catch (error) {
+      logger.error("billing", "payment recovery failed for a subscription", error);
+    }
+  }
+  return { credited };
 }
 
 export async function confirmSubscription(userId: string, input: { subscriptionId: unknown; paymentId: unknown; signature: unknown }) {
@@ -400,6 +610,11 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
     if ((event === "order.paid" || event === "payment.captured") && payment?.id && payment.order_id) {
       const record = await payments().findOne({ razorpayOrderId: payment.order_id, kind: "topup" });
       if (record) await fulfilTopUp(record, payment.id, "webhook");
+    }
+    // Accounts without auto-capture: capture, then credit.
+    if (event === "payment.authorized" && payment?.order_id) {
+      const record = await payments().findOne({ razorpayOrderId: payment.order_id, kind: "topup" });
+      if (record) await settleTopUpOrder(record, "webhook");
     }
 
     if (remoteSub?.id) {

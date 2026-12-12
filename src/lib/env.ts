@@ -44,6 +44,12 @@ const ServerEnvSchema = z.object({
   RAZORPAY_KEY_ID: optional,
   RAZORPAY_KEY_SECRET: optional,
   RAZORPAY_WEBHOOK_SECRET: optional,
+  /** Tests only: point the Razorpay client at a local fake. Never set in production. */
+  RAZORPAY_API_BASE: optional.pipe(z.string().url().optional()),
+  /** Invoice seller details (optional). Shown on customer invoices; GST lines appear only when INVOICE_GSTIN is set. */
+  INVOICE_LEGAL_NAME: optional,
+  INVOICE_ADDRESS: optional,
+  INVOICE_GSTIN: optional.pipe(z.string().regex(/^[0-9A-Z]{15}$/, "INVOICE_GSTIN must be a 15-character GSTIN").optional()),
   /** Comma-separated emails allowed into /admin (signed in + verified email). Also receive API failure alerts (src/lib/monitoring). */
   ADMIN_EMAILS: optional,
 });

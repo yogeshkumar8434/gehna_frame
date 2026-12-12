@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { buttonVariants } from "@heroui/styles";
-import { AlertCircle, Check, Download, Loader2, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, Check, Download, Loader2, RotateCcw, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
 import { PHOTO_FORMATS, type PhotoFormatId } from "@/lib/agent/photo-options";
@@ -35,7 +35,10 @@ type Props = {
   result: Result | null;
   quality: QualityStatus | null;
   error: string | null;
+  /** The failure was about the photo itself (wrong type, unreadable, not jewellery…). */
+  uploadProblem?: boolean;
   onRetry: () => void;
+  onUploadDifferent: () => void;
   onTryAnotherStyle: () => void;
   onStartOver: () => void;
 };
@@ -74,15 +77,21 @@ export function ResultPanel(props: Props) {
             <p className="text-sm font-medium text-obsidian">That didn&apos;t work</p>
             <p className="mt-0.5 text-sm text-ink-muted">{error}</p>
           </div>
-          {previewUrl ? (
+          <div className="flex shrink-0 flex-col gap-2">
             <button
               type="button"
-              onClick={props.onRetry}
-              className={`${buttonVariants({ size: "sm" })} cta-outline-dark shrink-0`}
+              onClick={props.onUploadDifferent}
+              className={`${buttonVariants({ size: "sm" })} ${props.uploadProblem ? "cta-dark" : "cta-outline-dark"} gap-1.5`}
             >
-              Try again
+              <Upload aria-hidden className="size-3.5" />
+              Upload a different photo
             </button>
-          ) : null}
+            {previewUrl && !props.uploadProblem ? (
+              <button type="button" onClick={props.onRetry} className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}>
+                Try again
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </figure>

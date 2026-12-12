@@ -10,7 +10,7 @@
 import type { JewelleryCategoryId, PhotoFormatId } from "@/lib/agent/photo-options";
 import type { StyleId } from "@/lib/agent/photography-styles";
 
-type PaymentKind = "subscription" | "topup" | "trial";
+type PaymentKind = "subscription" | "topup" | "trial" | "pack" | "switch";
 
 /** Sent from the browser. */
 export type ClientEvents = {

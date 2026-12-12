@@ -7,6 +7,10 @@ import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { listLedger, type LedgerItem } from "@/lib/billing/credits";
 import { getBillingSummary } from "@/lib/billing/service";
+import { formatInr } from "@/lib/billing/invoice-format";
+import { listInvoicesForUser } from "@/lib/billing/invoices";
+import NextLink from "next/link";
+import { FileText } from "lucide-react";
 import { isRazorpayConfigured } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -45,7 +49,7 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeS
 
 async function BillingDetails({ searchParams }: { searchParams: PageProps<"/billing">["searchParams"] }) {
   const { user } = await requireSession("/billing");
-  const [{ plan }, summary, ledger, checkoutPaused] = await Promise.all([
+  const [{ plan, invoices: invoicePage }, summary, ledger, checkoutPaused] = await Promise.all([
     searchParams,
     getBillingSummary(user.id),
     listLedger(user.id, 15).catch(() => [] as LedgerItem[]),
@@ -70,6 +74,10 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
         checkoutPaused={checkoutPaused}
         highlightPlan={typeof plan === "string" ? plan : undefined}
       />
+
+      <Suspense fallback={<FormSkeleton rows={2} />}>
+        <InvoiceList userId={user.id} page={Number(Array.isArray(invoicePage) ? invoicePage[0] : invoicePage) || 1} />
+      </Suspense>
 
       <section aria-labelledby="history-heading">
         <h2 id="history-heading" className="font-display text-2xl text-obsidian">
@@ -97,5 +105,62 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
         )}
       </section>
     </div>
+  );
+}
+
+const invoiceDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+/** Paid invoices, newest first, 10 per page. Each opens a printable / downloadable invoice. */
+async function InvoiceList({ userId, page }: { userId: string; page: number }) {
+  const list = await listInvoicesForUser(userId, page).catch(() => null);
+  const href = (p: number) => `/billing?invoices=${p}#invoices`;
+  return (
+    <section id="invoices" aria-labelledby="invoices-heading" className="scroll-mt-24">
+      <h2 id="invoices-heading" className="font-display text-2xl text-obsidian">
+        Invoices
+      </h2>
+      {!list ? (
+        <p className="mt-3 text-sm text-ink-muted">We couldn&rsquo;t load your invoices just now. Please refresh the page.</p>
+      ) : list.total === 0 ? (
+        <p className="mt-3 text-sm text-ink-muted">No invoices yet. An invoice appears here after each payment.</p>
+      ) : (
+        <>
+          <ul className="mt-4 divide-y divide-obsidian/10 border-y border-obsidian/10">
+            {list.rows.map((invoice) => (
+              <li key={invoice._id.toHexString()} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm">
+                <span className="flex items-start gap-3">
+                  <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" strokeWidth={1.5} />
+                  <span>
+                    <span className="font-medium text-obsidian">{invoice.description}</span>
+                    <span className="block text-xs text-ink-muted">
+                      {invoice.number} · {invoiceDate.format(invoice.paidAt)}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex items-center gap-5">
+                  <span className="font-medium tabular-nums">{formatInr(invoice.amountPaise)}</span>
+                  <NextLink
+                    href={`/invoices/${invoice._id.toHexString()}`}
+                    prefetch={false}
+                    className="font-medium underline decoration-champagne underline-offset-4 hover:decoration-obsidian"
+                  >
+                    View &amp; download
+                  </NextLink>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {list.pages > 1 ? (
+            <nav aria-label="Invoice pages" className="mt-3 flex items-center justify-between text-sm">
+              {list.page > 1 ? <NextLink href={href(list.page - 1)}>← Newer</NextLink> : <span />}
+              <span className="text-ink-muted">
+                Page {list.page} of {list.pages}
+              </span>
+              {list.page < list.pages ? <NextLink href={href(list.page + 1)}>Older →</NextLink> : <span />}
+            </nav>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }

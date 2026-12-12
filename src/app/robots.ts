@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Private, signed-in or transactional pages.
-      disallow: ["/api/", "/admin", "/account", "/billing", "/create", "/dashboard", "/photos", "/reset-password", "/verify-email"],
+      disallow: ["/api/", "/admin", "/account", "/billing", "/create", "/dashboard", "/invoices", "/photos", "/reset-password", "/verify-email"],
     },
     sitemap: `${site.url}/sitemap.xml`,
   };

@@ -157,6 +157,31 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Last line of defence for the sign-in kill switches: every way of getting
+        // a session passes through here (password sign-in, the auto sign-in after
+        // clicking an email-verification link, the Google callback), so a paused
+        // method can't be reached by a route the request hook doesn't list.
+        // Admin actions (e.g. impersonation) are never blocked.
+        before: async (_session, ctx) => {
+          const path = ctx?.path ?? "";
+          if (!path || path.startsWith("/admin")) return;
+          const viaEmail = path === "/sign-in/email" || path === "/sign-up/email" || path === "/verify-email";
+          const viaGoogle = path.startsWith("/callback/google") || path === "/sign-in/social";
+          if (!viaEmail && !viaGoogle) return;
+          const open = await authAvailability();
+          if (viaEmail && !open.email) {
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              code: "EMAIL_SIGN_IN_PAUSED",
+              message: "Email sign-in is paused for a short while. Please continue with Google.",
+            });
+          }
+          if (viaGoogle && !open.google) {
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              code: "GOOGLE_SIGN_IN_PAUSED",
+              message: "Google sign-in is paused for a short while. Please use your email and password.",
+            });
+          }
+        },
         after: async (session) => {
           captureServerEvent(session.userId, "user_logged_in", {});
         },

@@ -6,7 +6,7 @@ import { json } from "../shared";
 /**
  * POST /api/billing/webhook — Razorpay webhooks.
  * Configure in Razorpay Dashboard → Webhooks with RAZORPAY_WEBHOOK_SECRET and events:
- * order.paid, payment.captured, subscription.activated, subscription.charged,
+ * order.paid, payment.captured, payment.authorized, subscription.activated, subscription.charged,
  * subscription.pending, subscription.halted, subscription.cancelled,
  * subscription.completed, subscription.paused, subscription.resumed.
  */

@@ -88,12 +88,17 @@ export interface PaymentDoc {
   /** Razorpay subscription id (plans). */
   razorpaySubscriptionId: string | null;
   planId: string | null;
-  /** Which one-time pack a top-up order is for (missing on older records = "topup"). */
-  pack?: "topup" | "trial";
+  /**
+   * Which one-time pack a top-up order is for (missing on older records = "topup").
+   * "plan": a one-time refill the size of a monthly plan (planId says which), for subscribers.
+   */
+  pack?: "topup" | "trial" | "plan";
   amountPaise: number;
   credits: number;
   status: "created" | "paid" | "failed";
   razorpayPaymentId: string | null;
+  /** Last time we asked Razorpay about this order (missed-payment recovery). */
+  lastCheckedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -124,6 +129,8 @@ export interface SubscriptionDoc {
   currentEnd: Date | null;
   /** True once the user asked to cancel at the end of the period. */
   cancelAtPeriodEnd: boolean;
+  /** Last time we asked Razorpay for this subscription's paid invoices. */
+  lastCheckedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -154,6 +161,12 @@ export interface ContactMessageDoc {
   ipHash: string;
   /** Whether the notification email to the inbox was sent. */
   emailed: boolean;
+  /** Admin follow-up. Missing on older messages, which count as "new". */
+  status?: "new" | "handled";
+  handledAt?: Date | null;
+  handledBy?: string | null;
+  /** Internal note from the admin (never shown to the sender). */
+  adminNote?: string | null;
   createdAt: Date;
 }
 

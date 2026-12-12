@@ -9,7 +9,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const API = "https://api.razorpay.com/v1";
 
-export type RazorpayCredentials = { keyId: string; keySecret: string };
+/** `apiBase` is only set by tests (a local fake Razorpay); production always uses the real API. */
+export type RazorpayCredentials = { keyId: string; keySecret: string; apiBase?: string };
 
 export class RazorpayError extends Error {
   constructor(
@@ -32,7 +33,7 @@ export type RazorpaySubscription = {
 };
 
 async function call<T>(creds: RazorpayCredentials, method: "GET" | "POST", path: string, body?: object): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await fetch(`${creds.apiBase ?? API}${path}`, {
     method,
     headers: {
       Authorization: `Basic ${Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString("base64")}`,
@@ -86,6 +87,41 @@ export function createSubscription(
 
 export function fetchSubscription(creds: RazorpayCredentials, id: string) {
   return call<RazorpaySubscription>(creds, "GET", `/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/** The fields of a payment we use: status and amount, and how it was paid (never card numbers or UPI ids). */
+export type RazorpayPaymentSummary = {
+  id: string;
+  /** created | authorized | captured | refunded | failed */
+  status?: string;
+  amount?: number;
+  currency?: string;
+  order_id?: string | null;
+  method?: string | null;
+  bank?: string | null;
+  wallet?: string | null;
+  created_at?: number;
+};
+
+/** Every payment attempt on an order (a customer can fail, retry and succeed on the same order). */
+export function fetchOrderPayments(creds: RazorpayCredentials, orderId: string) {
+  return call<{ items: RazorpayPaymentSummary[] }>(creds, "GET", `/orders/${encodeURIComponent(orderId)}/payments`);
+}
+
+/** Capture an authorized payment (only needed when auto-capture is off in the Razorpay account). */
+export function capturePayment(creds: RazorpayCredentials, paymentId: string, amountPaise: number) {
+  return call<RazorpayPaymentSummary>(creds, "POST", `/payments/${encodeURIComponent(paymentId)}/capture`, { amount: amountPaise, currency: "INR" });
+}
+
+export type RazorpayInvoice = { id: string; status: string; payment_id: string | null; amount: number; subscription_id?: string | null };
+
+/** Invoices Razorpay raised for a subscription; a "paid" one is a charged month. */
+export function fetchSubscriptionInvoices(creds: RazorpayCredentials, subscriptionId: string) {
+  return call<{ items: RazorpayInvoice[] }>(creds, "GET", `/invoices?subscription_id=${encodeURIComponent(subscriptionId)}&count=100`);
+}
+
+export function fetchPayment(creds: RazorpayCredentials, id: string) {
+  return call<RazorpayPaymentSummary>(creds, "GET", `/payments/${encodeURIComponent(id)}`);
 }
 
 export function cancelSubscription(creds: RazorpayCredentials, id: string, atCycleEnd: boolean) {

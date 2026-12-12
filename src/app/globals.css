@@ -107,45 +107,73 @@
     text-transform: uppercase;
   }
 
-  /* Brand CTA treatments, layered on HeroUI's `.button` base via buttonVariants(). */
+  /*
+   * Brand CTA treatments, layered on HeroUI's `.button` base via buttonVariants().
+   * HeroUI paints hover/pressed backgrounds from its own --button-bg-* variables
+   * (its default "primary" accent is near-black), so these classes set those
+   * variables instead of raw backgrounds. Otherwise an outline button turns
+   * black on hover and its dark label disappears.
+   */
   .cta-dark {
-    background: var(--color-obsidian);
-    color: var(--color-ivory);
+    --button-bg: var(--color-obsidian);
+    --button-bg-hover: #2b2823;
+    --button-bg-pressed: #2b2823;
+    --button-fg: var(--color-ivory);
+    background-color: var(--button-bg);
+    color: var(--button-fg);
     border-radius: 0.125rem;
     letter-spacing: 0.04em;
-  }
-  .cta-dark:hover {
-    background: #2b2823;
   }
   .cta-light {
-    background: var(--color-ivory);
-    color: var(--color-obsidian);
+    --button-bg: var(--color-ivory);
+    --button-bg-hover: #ffffff;
+    --button-bg-pressed: #ffffff;
+    --button-fg: var(--color-obsidian);
+    background-color: var(--button-bg);
+    color: var(--button-fg);
     border-radius: 0.125rem;
     letter-spacing: 0.04em;
   }
-  .cta-light:hover {
-    background: #ffffff;
-  }
   .cta-outline-light {
-    background: transparent;
-    color: var(--color-ivory);
+    --button-bg: transparent;
+    --button-bg-hover: rgb(247 243 236 / 0.06);
+    --button-bg-pressed: rgb(247 243 236 / 0.1);
+    --button-fg: var(--color-ivory);
+    background-color: var(--button-bg);
+    color: var(--button-fg);
     border: 1px solid rgb(247 243 236 / 0.35);
     border-radius: 0.125rem;
     letter-spacing: 0.04em;
   }
   .cta-outline-light:hover {
     border-color: var(--color-champagne);
-    background: rgb(247 243 236 / 0.06);
   }
   .cta-outline-dark {
-    background: transparent;
-    color: var(--color-obsidian);
+    --button-bg: transparent;
+    --button-bg-hover: rgb(23 22 19 / 0.04);
+    --button-bg-pressed: rgb(23 22 19 / 0.08);
+    --button-fg: var(--color-obsidian);
+    background-color: var(--button-bg);
+    color: var(--button-fg);
     border: 1px solid rgb(23 22 19 / 0.25);
     border-radius: 0.125rem;
     letter-spacing: 0.04em;
   }
   .cta-outline-dark:hover {
     border-color: var(--color-obsidian);
+  }
+  /* Plain (non-HeroUI) elements using the dark CTA still darken on hover. */
+  .cta-dark:not(.button):hover {
+    background-color: var(--button-bg-hover);
+  }
+  .cta-light:not(.button):hover {
+    background-color: var(--button-bg-hover);
+  }
+  .cta-outline-light:not(.button):hover {
+    background-color: var(--button-bg-hover);
+  }
+  .cta-outline-dark:not(.button):hover {
+    background-color: var(--button-bg-hover);
   }
 
   /* Subtle photograph entrance for the hero — pure CSS so it never delays LCP. */
@@ -250,5 +278,17 @@
   .demo-root *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Invoices (and anything else) print on clean A4 pages. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
   }
 }

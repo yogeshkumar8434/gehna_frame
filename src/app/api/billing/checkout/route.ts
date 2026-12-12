@@ -4,7 +4,7 @@ import { getServerFlag } from "@/lib/posthog/flags-server";
 import { apiUser, errorResponse, json, sameOrigin } from "../shared";
 
 /**
- * POST /api/billing/checkout  { "kind": "topup" } | { "kind": "trial" } | { "kind": "subscription", "planId": "growth" }
+ * POST /api/billing/checkout  { "kind": "topup" } | { "kind": "trial" } | { "kind": "pack", "planId": "starter" } | { "kind": "subscription", "planId": "growth" }
  * Creates a Razorpay order/subscription priced from server config and returns
  * what Razorpay Checkout needs (public key id only — never the secret).
  */
@@ -22,6 +22,7 @@ export const POST = withApiMonitoring(async function post(request: Request) {
   try {
     if (body?.kind === "topup") return json(await startTopUp(auth.user));
     if (body?.kind === "trial") return json(await startTopUp(auth.user, "trial"));
+    if (body?.kind === "pack") return json(await startTopUp(auth.user, "plan", body.planId));
     if (body?.kind === "subscription") return json(await startSubscription(auth.user, body.planId));
     return json({ error: "Choose a plan or credit pack.", errorCode: "invalid_request" }, 400);
   } catch (error) {

@@ -31,6 +31,25 @@ export function checkUpload(file: File): string | null {
   return null;
 }
 
+/**
+ * Check the file's first bytes really are JPEG, PNG or WebP (the same check the
+ * server makes). Catches e.g. iPhone HEIC photos renamed to .jpg before upload.
+ */
+export async function looksLikeSupportedImage(file: File): Promise<boolean> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const ascii = (from: number, to: number) => String.fromCharCode(...head.slice(from, to));
+    if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return true;
+    if ([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, i) => head[i] === byte)) return true;
+    return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+  } catch {
+    return true; // Can't read it here: let the server decide.
+  }
+}
+
+export const UNSUPPORTED_PHOTO_MESSAGE =
+  "This photo's format isn't supported (it may be HEIC or another format renamed to JPG/PNG/WebP). Please choose a JPG, PNG or WebP photo, or take a screenshot of it and upload that.";
+
 /** Read newline-delimited JSON events from the streaming API response. */
 export async function* readEvents(response: Response): AsyncGenerator<StreamEvent> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();

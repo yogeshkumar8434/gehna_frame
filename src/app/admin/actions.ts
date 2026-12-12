@@ -1,7 +1,17 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { AdminActionError, adjustUserCredits, blockUser, unblockUser } from "@/lib/admin/data";
+import {
+  AdminActionError,
+  adjustUserCredits,
+  blockUser,
+  cancelUserSubscription,
+  recoverUserPayments,
+  setMessageStatus,
+  signOutUserEverywhere,
+  unblockUser,
+  verifyUserEmail,
+} from "@/lib/admin/data";
 import { requireAdmin } from "@/lib/admin/guard";
 import { InsufficientCreditsError } from "@/lib/billing/credits";
 import { logger } from "@/lib/logger";
@@ -54,5 +64,47 @@ export async function adjustCreditsAction(_prev: ActionState, form: FormData): P
     return { ok: true, message: `Done. New balance: ${result.balance} credits.` };
   } catch (error) {
     return failure(error, "adjust credits");
+  }
+}
+
+/** Small helper for one-click admin actions: guard, run, refresh, friendly result. */
+async function run(context: string, success: string, fn: (admin: { id: string; email: string }) => Promise<unknown>): Promise<ActionState> {
+  const admin = await requireAdmin();
+  try {
+    await fn(admin);
+    refresh();
+    return { ok: true, message: success };
+  } catch (error) {
+    return failure(error, context);
+  }
+}
+
+export async function verifyEmailAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return run("verify email", "Email marked as verified.", (admin) => verifyUserEmail(admin, text(form, "userId")));
+}
+
+export async function signOutEverywhereAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return run("sign out", "Signed out of every device.", (admin) => signOutUserEverywhere(admin, text(form, "userId")));
+}
+
+export async function cancelPlanAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return run("cancel plan", "Plan cancelled. It stops renewing at the end of the paid month.", (admin) => cancelUserSubscription(admin, text(form, "userId")));
+}
+
+export async function messageStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const status = text(form, "status") === "new" ? "new" : "handled";
+  return run("message status", status === "handled" ? "Marked as handled." : "Moved back to new.", (admin) =>
+    setMessageStatus(admin, text(form, "messageId"), status, text(form, "note")),
+  );
+}
+
+export async function recoverPaymentsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  try {
+    const credited = await recoverUserPayments(admin, text(form, "userId"));
+    refresh();
+    return { ok: true, message: credited > 0 ? `Found ${credited} missed payment${credited === 1 ? "" : "s"} and added the credits.` : "Checked with Razorpay: nothing missing." };
+  } catch (error) {
+    return failure(error, "recover payments");
   }
 }

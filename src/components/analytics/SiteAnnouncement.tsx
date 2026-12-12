@@ -38,7 +38,7 @@ export function SiteAnnouncement() {
   return (
     <div
       role="status"
-      className={`fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-3 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center text-sm shadow-lg ${
+      className={`fixed inset-x-0 bottom-0 z-50 print:hidden flex items-center justify-center gap-3 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center text-sm shadow-lg ${
         announcement.tone === "warning" ? "bg-champagne-deep text-ivory" : "bg-obsidian text-ivory"
       }`}
     >

@@ -51,7 +51,14 @@ export type CheckoutOutcome =
   | { status: "dismissed" }
   | { status: "failed"; message: string };
 
-/** Open Razorpay Checkout and resolve when the user pays, closes it, or the payment fails. */
+/**
+ * Open Razorpay Checkout and resolve when the user pays or closes it.
+ *
+ * A failed attempt does NOT end the checkout: Razorpay keeps its window open
+ * so the customer can retry with another method, and a later success must
+ * still be confirmed. The failure only becomes the outcome if they then close
+ * the window without paying.
+ */
 export async function openCheckout(session: CheckoutSession): Promise<CheckoutOutcome> {
   const Razorpay = await loadRazorpay();
   return new Promise<CheckoutOutcome>((resolve) => {
@@ -72,11 +79,15 @@ export async function openCheckout(session: CheckoutSession): Promise<CheckoutOu
         ? { order_id: session.orderId, amount: session.amountPaise, currency: session.currency }
         : { subscription_id: session.subscriptionId }),
       handler: (response: RazorpayHandlerResponse) => done({ status: "paid", response }),
-      modal: { ondismiss: () => done({ status: "dismissed" }), confirm_close: true },
+      modal: {
+        ondismiss: () => done(lastFailure ? { status: "failed", message: lastFailure } : { status: "dismissed" }),
+        confirm_close: true,
+      },
     });
-    instance.on("payment.failed", (response) =>
-      done({ status: "failed", message: response.error?.description || "The payment didn't go through. Please try again or use another method." }),
-    );
+    let lastFailure: string | null = null;
+    instance.on("payment.failed", (response) => {
+      lastFailure = response.error?.description || "The payment didn't go through. Please try again or use another method.";
+    });
     instance.open();
   });
 }

@@ -3,7 +3,7 @@
 import { captureClientException, track } from "@/lib/analytics";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buttonVariants } from "@heroui/styles";
 import { AlertCircle, Check, CheckCircle2, Coins, Loader2, PhoneCall, Plus, Sparkles } from "lucide-react";
 import type { PlanId } from "@/content/plans";
@@ -47,7 +47,7 @@ type Props = {
   highlightPlan?: string;
 };
 
-type Busy = { kind: "topup" } | { kind: "trial" } | { kind: "subscription"; planId: PlanId } | { kind: "cancel" } | null;
+type Busy = { kind: "topup" } | { kind: "trial" } | { kind: "pack"; planId: PlanId } | { kind: "subscription"; planId: PlanId } | { kind: "cancel" } | null;
 type Notice = { tone: "success" | "error"; text: string } | null;
 
 const STATUS_LABEL: Record<string, string> = {
@@ -79,6 +79,11 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [shownBalance, setShownBalance] = useState(balance);
 
+  const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? id;
+  const creditsFor = (next: Exclude<Busy, null | { kind: "cancel" }>) =>
+    next.kind === "trial" && trial ? trial.credits : next.kind === "pack" ? (plans.find((p) => p.id === next.planId)?.creditsPerMonth ?? 0) : topUp.credits;
+  const currentPlan = subscription ? plans.find((p) => p.id === subscription.planId) : undefined;
+
   // An empty balance is a starting point (new accounts begin at 0), not a warning.
   const empty = shownBalance === 0;
   const low = !empty && shownBalance <= lowCreditThreshold;
@@ -87,32 +92,50 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
     if (busy) return;
     setBusy(next);
     setNotice(null);
-    const tracked = { kind: next.kind, ...(next.kind === "subscription" ? { plan: next.planId } : {}) };
+    const switching = next.kind === "subscription" && !!subscription;
+    const tracked = { kind: switching ? ("switch" as const) : next.kind, ...("planId" in next ? { plan: next.planId } : {}) };
     try {
       track("checkout_started", tracked);
       const session = await postJson<CheckoutSession>("/api/billing/checkout", next);
       const outcome = await openCheckout(session);
-      if (outcome.status === "dismissed") {
-        track("checkout_dismissed", tracked);
-        return;
-      }
-      if (outcome.status === "failed") {
+      if (outcome.status !== "paid") {
+        // The window closed without a confirmed success. Ask the server to check
+        // with Razorpay anyway: money taken on any attempt must become credits.
+        const recovered = await recover();
+        if (recovered) {
+          track("checkout_completed", tracked);
+          return;
+        }
+        if (outcome.status === "dismissed") {
+          track("checkout_dismissed", tracked);
+          return;
+        }
         track("checkout_failed", { ...tracked, reason: "payment_failed" });
-        setNotice({ tone: "error", text: outcome.message });
+        setNotice({ tone: "error", text: `${outcome.message.trim().replace(/[.!]?$/, ".")} You haven't been charged for this attempt.` });
         return;
       }
-      const { balance: updated } = await postJson<{ balance: number }>("/api/billing/confirm", {
-        kind: session.kind,
-        ...outcome.response,
-      });
+      let updated: number;
+      try {
+        ({ balance: updated } = await postJson<{ balance: number }>("/api/billing/confirm", {
+          kind: session.kind,
+          ...outcome.response,
+        }));
+      } catch (error) {
+        // Razorpay says it was paid but our confirmation failed (network, server): recover from Razorpay.
+        if (error instanceof SessionExpiredError || !(await recover())) throw error;
+        track("checkout_completed", tracked);
+        return;
+      }
       setShownBalance(updated);
       track("checkout_completed", tracked);
       setNotice({
         tone: "success",
         text:
           next.kind === "subscription"
-            ? "You're subscribed. Your monthly credits have been added."
-            : `Payment received. ${next.kind === "trial" && trial ? trial.credits : topUp.credits} credits added. Open the studio to create your photos.`,
+            ? switching
+              ? `You're now on the ${planName(next.planId)} plan and its credits have been added. Your previous plan won't renew; credits you already had stay.`
+              : "You're subscribed. Your monthly credits have been added."
+            : `Payment received. ${creditsFor(next)} credits added. Open the studio to create your photos.`,
       });
       router.refresh();
     } catch (error) {
@@ -127,12 +150,38 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
         text:
           error instanceof Error
             ? error.message
-            : "Something went wrong. If you were charged, your credits will appear within a few minutes.",
+            : "Something went wrong. If you were charged, your credits will appear within a few minutes (refresh this page to check).",
       });
     } finally {
       setBusy(null);
     }
   }
+
+  /** Check with Razorpay for payments we haven't credited yet. True if credits were added. */
+  async function recover(): Promise<boolean> {
+    try {
+      const result = await postJson<{ credited: number; balance: number }>("/api/billing/sync", {});
+      if (result.credited > 0) {
+        setShownBalance(result.balance);
+        setNotice({ tone: "success", text: "Payment received and your credits have been added. Open the studio to create your photos." });
+        router.refresh();
+        return true;
+      }
+    } catch {
+      // The server also re-checks the next time this page is opened.
+    }
+    return false;
+  }
+
+  // On opening this page, credit any payment Razorpay took that we never confirmed
+  // (closed tab, failed-then-retried, missed webhook). Runs once, in the background.
+  const recovered = useRef(false);
+  useEffect(() => {
+    if (recovered.current || !paymentsEnabled) return;
+    recovered.current = true;
+    void recover();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page view
+  }, []);
 
   async function cancel() {
     setBusy({ kind: "cancel" });
@@ -303,27 +352,71 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
       ) : null}
 
       {/* Plans */}
-      <section aria-labelledby="plans-heading">
+      <section aria-labelledby="plans-heading" id="plans" className="scroll-mt-24">
         <h2 id="plans-heading" className="font-display text-3xl text-obsidian">
-          {subscription ? "Plans" : "Choose a monthly plan"}
+          {subscription ? "Need more photos?" : "Choose a monthly plan"}
         </h2>
-        <p className="mt-1 text-sm text-ink-muted">Fresh credits every month. Unused credits roll over.</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {subscription
+            ? "Ran out before your plan renews? Buy your plan's credits again any time, or move to a bigger plan. Unused credits always roll over."
+            : "Fresh credits every month. Unused credits roll over."}
+        </p>
+
+        {subscription && currentPlan && !subscription.cancelAtPeriodEnd ? (
+          <div className="mt-6 flex flex-col gap-4 border-2 border-obsidian bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="eyebrow text-champagne-deep">Your plan · {currentPlan.name}</p>
+              <p className="mt-2 font-display text-2xl text-obsidian">
+                {currentPlan.creditsPerMonth} more credits now · {inr.format(currentPlan.priceInr)}
+              </p>
+              <p className="mt-1 text-sm text-ink-muted">One-time payment at your plan&rsquo;s price. Your plan keeps renewing as usual.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => buy({ kind: "pack", planId: currentPlan.id })}
+              disabled={!paymentsEnabled || !!busy}
+              className={`${buttonVariants({ size: "lg" })} cta-dark min-h-12 shrink-0 gap-2 px-8 font-medium disabled:opacity-40`}
+            >
+              {busy?.kind === "pack" ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : <Plus aria-hidden className="size-4" />}
+              Buy {currentPlan.creditsPerMonth} credits
+            </button>
+          </div>
+        ) : null}
+
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {plans.map((plan) => {
             const current = subscription?.planId === plan.id;
-            const highlighted = highlightPlan ? highlightPlan === plan.id : plan.recommended;
+            // While a plan is renewing, its own card points to the refill above instead of a second subscription.
+            const isRenewingPlan = current && !subscription?.cancelAtPeriodEnd;
+            const highlighted = !isRenewingPlan && (highlightPlan ? highlightPlan === plan.id : !subscription && plan.recommended);
             const working = busy?.kind === "subscription" && busy.planId === plan.id;
+            const upgrade = !!subscription && plan.priceInr > subscription.priceInr;
+            const label = isRenewingPlan
+              ? "Your current plan"
+              : !subscription
+                ? `Choose ${plan.name}`
+                : current
+                  ? `Restart ${plan.name}`
+                  : `${upgrade ? "Upgrade" : "Switch"} to ${plan.name}`;
             return (
               <article
                 key={plan.id}
                 aria-labelledby={`plan-${plan.id}`}
-                className={`flex flex-col border p-6 ${highlighted ? "border-obsidian bg-obsidian text-ivory on-dark" : "border-obsidian/10 bg-white text-obsidian"}`}
+                className={`flex flex-col border p-6 ${
+                  highlighted
+                    ? "border-obsidian bg-obsidian text-ivory on-dark"
+                    : isRenewingPlan
+                      ? "border-obsidian/40 bg-cream/50 text-obsidian"
+                      : "border-obsidian/10 bg-white text-obsidian"
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 id={`plan-${plan.id}`} className="font-display text-2xl">
                     {plan.name}
                   </h3>
-                  {plan.recommended ? (
+                  {isRenewingPlan ? (
+                    <span className="eyebrow text-[0.6rem] text-champagne-deep">Current</span>
+                  ) : plan.recommended ? (
                     <span className={`eyebrow text-[0.6rem] ${highlighted ? "text-champagne" : "text-champagne-deep"}`}>Popular</span>
                   ) : null}
                 </div>
@@ -346,19 +439,21 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
                 <button
                   type="button"
                   onClick={() => buy({ kind: "subscription", planId: plan.id })}
-                  disabled={!paymentsEnabled || !!busy || !!subscription}
-                  className={`${buttonVariants({ size: "lg", fullWidth: true })} ${highlighted ? "cta-light" : "cta-outline-dark"} mt-6 min-h-12 gap-2 font-medium disabled:opacity-40`}
+                  disabled={!paymentsEnabled || !!busy || isRenewingPlan}
+                  className={`${buttonVariants({ size: "lg", fullWidth: true })} ${highlighted ? "cta-light" : isRenewingPlan ? "cta-outline-dark" : "cta-dark"} mt-6 min-h-12 gap-2 font-medium disabled:opacity-40`}
                 >
                   {working ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : null}
-                  {current ? "Current plan" : `Choose ${plan.name}`}
+                  {label}
                 </button>
+                {subscription && !isRenewingPlan ? (
+                  <p className={`mt-2 text-xs ${highlighted ? "text-taupe" : "text-ink-muted"}`}>
+                    Starts today with {plan.creditsPerMonth} credits.{current ? "" : ` Your ${subscription.planName} plan stops renewing.`}
+                  </p>
+                ) : null}
               </article>
             );
           })}
         </div>
-        {subscription && !subscription.cancelAtPeriodEnd ? (
-          <p className="mt-3 text-xs text-ink-muted">To switch plans, cancel your current plan first.</p>
-        ) : null}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-champagne-deep/30 bg-cream/60 px-5 py-4 text-sm">
           <p>
             <span className="font-medium">Need more than {Math.max(...plans.map((p) => p.creditsPerMonth))} photos a month?</span>{" "}

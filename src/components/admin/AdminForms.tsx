@@ -3,7 +3,17 @@
 import { useActionState, useId, useState } from "react";
 import { buttonVariants } from "@heroui/styles";
 import { Loader2 } from "lucide-react";
-import { adjustCreditsAction, blockUserAction, unblockUserAction, type ActionState } from "@/app/admin/actions";
+import {
+  adjustCreditsAction,
+  blockUserAction,
+  cancelPlanAction,
+  messageStatusAction,
+  recoverPaymentsAction,
+  signOutEverywhereAction,
+  unblockUserAction,
+  verifyEmailAction,
+  type ActionState,
+} from "@/app/admin/actions";
 
 function Result({ state }: { state: ActionState }) {
   if (!state) return null;
@@ -97,5 +107,116 @@ export function CreditsForm({ userId }: { userId: string }) {
       </div>
       <Result state={state} />
     </form>
+  );
+}
+
+type SimpleAction = (prev: ActionState, form: FormData) => Promise<ActionState>;
+
+/** One button that runs an admin action, with an optional "are you sure?" step. */
+function ActionButton({
+  action,
+  fields,
+  label,
+  confirm,
+  tone = "outline",
+  help,
+}: {
+  action: SimpleAction;
+  fields: Record<string, string>;
+  label: string;
+  confirm?: string;
+  tone?: "outline" | "dark";
+  help?: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, null);
+  const [asking, setAsking] = useState(false);
+  return (
+    <form action={formAction} onSubmit={() => setAsking(false)}>
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      {confirm && !asking ? (
+        <button type="button" onClick={() => setAsking(true)} className={`${buttonVariants({ size: "sm" })} ${tone === "dark" ? "cta-dark" : "cta-outline-dark"}`}>
+          {label}
+        </button>
+      ) : (
+        <span className="flex flex-wrap items-center gap-2">
+          {confirm ? <span className="text-sm text-ink-muted">{confirm}</span> : null}
+          <button type="submit" disabled={pending} className={`${buttonVariants({ size: "sm" })} ${tone === "dark" || confirm ? "cta-dark" : "cta-outline-dark"} gap-2`}>
+            {pending ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : null}
+            {confirm ? "Yes, continue" : label}
+          </button>
+          {confirm ? (
+            <button type="button" onClick={() => setAsking(false)} className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}>
+              Cancel
+            </button>
+          ) : null}
+        </span>
+      )}
+      {help ? <p className="mt-1.5 text-xs text-ink-muted">{help}</p> : null}
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function VerifyEmailButton({ userId }: { userId: string }) {
+  return <ActionButton action={verifyEmailAction} fields={{ userId }} label="Mark email verified" confirm="Mark this email as verified?" />;
+}
+
+export function SignOutButton({ userId }: { userId: string }) {
+  return (
+    <ActionButton
+      action={signOutEverywhereAction}
+      fields={{ userId }}
+      label="Sign out everywhere"
+      confirm="End all their sessions?"
+      help="They stay active and can sign in again."
+    />
+  );
+}
+
+export function CancelPlanButton({ userId }: { userId: string }) {
+  return (
+    <ActionButton
+      action={cancelPlanAction}
+      fields={{ userId }}
+      label="Cancel plan"
+      confirm="Stop this plan renewing?"
+      help="Same as the customer's own Cancel: it ends after the paid month; credits already given stay."
+    />
+  );
+}
+
+export function MessageStatusForm({ messageId, status, note }: { messageId: string; status: "new" | "handled"; note?: string | null }) {
+  const [state, action, pending] = useActionState(messageStatusAction, null);
+  const noteId = useId();
+  const next = status === "handled" ? "new" : "handled";
+  return (
+    <form action={action} className="mt-3">
+      <input type="hidden" name="messageId" value={messageId} />
+      <input type="hidden" name="status" value={next} />
+      <label htmlFor={noteId} className="text-xs text-ink-muted">
+        Internal note (optional, never sent to the customer)
+      </label>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <input id={noteId} name="note" maxLength={500} defaultValue={note ?? ""} placeholder="e.g. Replied by email, refunded 5 credits" className={`${field} mt-0 min-w-56 flex-1`} />
+        <button type="submit" disabled={pending} className={`${buttonVariants({ size: "sm" })} ${next === "handled" ? "cta-dark" : "cta-outline-dark"} gap-2`}>
+          {pending ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : null}
+          {next === "handled" ? "Mark handled" : "Reopen"}
+        </button>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function RecoverPaymentsButton({ userId }: { userId: string }) {
+  return (
+    <ActionButton
+      action={recoverPaymentsAction}
+      fields={{ userId }}
+      label="Check Razorpay for missed payments"
+      help="Use when a customer says they paid but got no credits. Safe to run any time: nothing is added twice."
+    />
   );
 }
