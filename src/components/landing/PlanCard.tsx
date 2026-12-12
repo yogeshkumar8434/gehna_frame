@@ -17,6 +17,8 @@ export type PlanCardData = {
   priceInr: number;
   creditsPerMonth: number;
   recommended: boolean;
+  /** "Most Popular" / "Best Value". */
+  badge: string | null;
 };
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -24,7 +26,7 @@ const inrPaise = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   minimumFractionDigits: 0,
-  maximumFractionDigits: 1,
+  maximumFractionDigits: 2,
 });
 
 /** One monthly pricing plan. `savings` is the whole-percent saving per photo vs the entry plan. */
@@ -41,9 +43,13 @@ export function PlanCard({ plan, ctaHref, savings }: { plan: PlanCardData; ctaHr
           : "border border-obsidian/12 bg-ivory text-obsidian"
       }`}
     >
-      {featured ? (
-        <span className="absolute -top-3 left-8 bg-champagne px-3 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-obsidian uppercase sm:left-10 lg:top-3">
-          Most popular
+      {plan.badge ? (
+        <span
+          className={`absolute -top-3 left-8 px-3 py-1 text-[0.625rem] font-semibold tracking-[0.18em] uppercase sm:left-10 ${
+            featured ? "bg-champagne text-obsidian lg:top-3" : "border border-champagne-deep/50 bg-ivory text-champagne-deep"
+          }`}
+        >
+          {plan.badge}
         </span>
       ) : null}
 
@@ -65,6 +71,7 @@ export function PlanCard({ plan, ctaHref, savings }: { plan: PlanCardData; ctaHr
             {inr.format(plan.priceInr)}
             <span className={`ml-2 font-sans text-sm ${muted}`}>/ month</span>
           </p>
+          <p className={`mt-2 text-xs tracking-[0.12em] uppercase ${muted}`}>Billed monthly</p>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className="text-[0.95rem] font-medium">{plan.creditsPerMonth.toLocaleString("en-IN")} photos every month</p>
             {savings ? (
@@ -120,7 +127,7 @@ export function CustomOrderCard() {
     >
       <Card.Header className="flex flex-col items-start gap-0 p-0">
         <Card.Title id="plan-custom" className="font-display text-[2rem] leading-none font-medium">
-          Custom order
+          Enterprise
         </Card.Title>
         <Card.Description className="mt-4 min-h-12 text-[0.95rem] leading-relaxed text-ink-muted">
           For wholesalers, manufacturers and brands with hundreds of designs.
@@ -128,12 +135,12 @@ export function CustomOrderCard() {
       </Card.Header>
       <Card.Content className="mt-8 flex flex-1 flex-col p-0">
         <div className="border-y border-obsidian/12 py-6">
-          <p className="font-display text-[2.75rem] leading-none font-medium">Let&rsquo;s talk</p>
-          <p className="mt-4 text-[0.95rem] font-medium">Pricing made for your volume</p>
+          <p className="font-display text-[2.75rem] leading-none font-medium">Custom</p>
+          <p className="mt-4 text-[0.95rem] font-medium">Pricing and credits made for your volume</p>
           <p className="mt-1 text-sm text-ink-muted">We call you back to understand your catalogue.</p>
         </div>
         <ul className="mt-6 space-y-3 text-[0.95rem]">
-          {["Custom price for large volumes", "Help choosing styles", "A real person calls you"].map((feature) => (
+          {["Custom pricing and credit allocation", "Everything in Brand / Studio", "Talk to our team about a tailored plan"].map((feature) => (
             <li key={feature} className="flex gap-3">
               <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" strokeWidth={1.5} />
               {feature}

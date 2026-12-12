@@ -57,13 +57,17 @@ const benefits = (lowest: string) => [
   { icon: RotateCcw, title: "फ़ोटो न बने तो क्रेडिट वापस", body: "अगर कोई फ़ोटो नहीं बन पाती, तो उसका क्रेडिट अपने आप आपके अकाउंट में लौट आता है।" },
 ];
 
+const BADGE_HI: Record<string, string> = { "Most Popular": "सबसे लोकप्रिय", "Best Value": "सबसे किफ़ायती" };
+const inrPerPhoto = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
 const PLAN_HI: Record<PlanId, string> = {
   starter: "छोटी दुकान और Instagram सेलर्स के लिए",
   growth: "हर हफ़्ते नए डिज़ाइन डालने वाले ऑनलाइन स्टोर के लिए",
   studio: "बड़े कैटलॉग वाले ब्रांड के लिए",
 };
 
-const FAQS = [
+function faqs(trial: { enabled: boolean; priceInr: number; credits: number }) {
+  return [
   {
     q: "GehnaFrame क्या है?",
     a: "GehnaFrame ज्वेलरी बिज़नेस के लिए एक AI फ़ोटोग्राफ़ी टूल है। आप अपनी ज्वेलरी की फ़ोटो अपलोड करते हैं, और यह उसी ज्वेलरी की नई, प्रोफ़ेशनल फ़ोटो बनाता है, चाहे मॉडल पर पहनी हुई हो या सिर्फ़ प्रोडक्ट की।",
@@ -78,7 +82,9 @@ const FAQS = [
   },
   {
     q: "क्या कोई फ़्री ट्रायल है?",
-    a: "मुफ़्त क्रेडिट नहीं मिलते। नए लोगों के लिए ₹99 का ट्रायल पैक है, जिसमें 3 फ़ोटो बनती हैं। यह हर अकाउंट पर सिर्फ़ एक बार, पहली खरीद के रूप में मिलता है।",
+    a: trial.enabled
+      ? `मुफ़्त क्रेडिट नहीं मिलते। नए लोगों के लिए ${inr.format(trial.priceInr)} का ट्रायल पैक है, जिसमें ${trial.credits} फ़ोटो बनती हैं। यह एक बार का भुगतान है, कोई सब्सक्रिप्शन नहीं, और हर अकाउंट पर सिर्फ़ एक बार, पहली खरीद के रूप में मिलता है।`
+      : "मुफ़्त क्रेडिट नहीं मिलते। आप कोई भी मंथली प्लान या टॉप-अप पैक लेकर शुरू कर सकते हैं।",
   },
   {
     q: "अगर फ़ोटो न बने तो?",
@@ -88,11 +94,13 @@ const FAQS = [
     q: "बचे हुए क्रेडिट का क्या होता है?",
     a: "मंथली प्लान के बचे हुए क्रेडिट अगले महीने में जुड़ जाते हैं। टॉप-अप और ट्रायल पैक के क्रेडिट कभी एक्सपायर नहीं होते।",
   },
-];
+  ];
+}
 
 export default function HindiHome() {
-  const { plans, trial, topUp } = loadBillingConfig();
+  const { plans, trial, topUp, resolution } = loadBillingConfig();
   const lowest = Math.floor(Math.min(...plans.map(pricePerPhoto)));
+  const FAQS = faqs(trial);
   const pair = showcasePairs.jhumkaRoyal;
 
   const faqJsonLd = {
@@ -277,7 +285,11 @@ export default function HindiHome() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xl font-semibold">{plan.name}</h3>
-                    {plan.recommended ? <span className="bg-obsidian px-2 py-0.5 text-xs text-champagne">सबसे लोकप्रिय</span> : null}
+                    {plan.badge ? (
+                      <span className={plan.recommended ? "bg-obsidian px-2 py-0.5 text-xs text-champagne" : "border border-champagne-deep/50 px-2 py-0.5 text-xs text-champagne-deep"}>
+                        {BADGE_HI[plan.badge] ?? plan.badge}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-1 min-h-12 text-sm text-ink-muted">{PLAN_HI[plan.id]}</p>
                   <p className="mt-4">
@@ -286,10 +298,10 @@ export default function HindiHome() {
                   </p>
                   <p className="mt-1 font-medium">
                     हर महीने {plan.creditsPerMonth} फ़ोटो{" "}
-                    <span className="text-sm font-normal text-ink-muted">(≈ {inr.format(Math.round(pricePerPhoto(plan)))} प्रति फ़ोटो)</span>
+                    <span className="text-sm font-normal text-ink-muted">(≈ {inrPerPhoto.format(pricePerPhoto(plan))} प्रति फ़ोटो)</span>
                   </p>
                   <ul className="mt-4 flex-1 space-y-2 text-sm">
-                    {["सभी छह स्टाइल", "डाउनलोड से पहले तुलना", "बचे क्रेडिट अगले महीने जुड़ते हैं"].map((f) => (
+                    {[`${resolution} क्वालिटी की फ़ोटो`, "सभी छह स्टाइल", "फ़ुल-रिज़ॉल्यूशन डाउनलोड, कोई वॉटरमार्क नहीं", "बचे क्रेडिट अगले महीने जुड़ते हैं"].map((f) => (
                       <li key={f} className="flex gap-2">
                         <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" />
                         {f}
@@ -302,12 +314,12 @@ export default function HindiHome() {
                 </li>
               ))}
               <li className="flex flex-col border border-champagne-deep/40 bg-cream p-6">
-                <h3 className="text-xl font-semibold">कस्टम ऑर्डर</h3>
+                <h3 className="text-xl font-semibold">Enterprise</h3>
                 <p className="mt-1 min-h-12 text-sm text-ink-muted">होलसेलर, मैन्युफ़ैक्चरर और सैकड़ों डिज़ाइन वाले ब्रांड के लिए</p>
                 <p className="mt-4 font-display text-4xl">बात करें</p>
                 <p className="mt-1 font-medium">आपकी ज़रूरत के हिसाब से कीमत</p>
                 <ul className="mt-4 flex-1 space-y-2 text-sm">
-                  {["ज़्यादा फ़ोटो पर खास कीमत", "स्टाइल चुनने में मदद", "हमारी टीम आपको कॉल करेगी"].map((f) => (
+                  {["आपके लिए कस्टम कीमत और क्रेडिट", "Brand / Studio की सभी सुविधाएँ", "हमारी टीम आपको कॉल करेगी"].map((f) => (
                     <li key={f} className="flex gap-2">
                       <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" />
                       {f}
@@ -321,7 +333,7 @@ export default function HindiHome() {
             </ul>
             <p className="mt-6 text-sm text-ink-muted">
               ज़्यादा फ़ोटो चाहिए? टॉप-अप: {topUp.credits} फ़ोटो {inr.format(topUp.priceInr)} में, कभी एक्सपायर नहीं। प्लान हर महीने
-              रिन्यू होते हैं; सभी भुगतान अंतिम हैं।{" "}
+              अपने आप रिन्यू होते हैं, जब तक आप कैंसल न करें। ट्रायल और टॉप-अप एक बार का भुगतान हैं। दिखाई गई कीमत ही पूरी कीमत है, चेकआउट पर कोई अतिरिक्त शुल्क नहीं। सभी भुगतान अंतिम हैं।{" "}
               <NextLink href="/refund-policy" lang="en" className="text-obsidian underline decoration-champagne underline-offset-4">
                 रिफ़ंड पॉलिसी
               </NextLink>

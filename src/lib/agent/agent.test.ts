@@ -583,12 +583,12 @@ describe("agent config flags", () => {
     process.env = { ...saved };
   });
 
-  it("defaults to fast settings: 1K images and the quality check off", () => {
+  it("defaults to 2K images (what pricing promises) and the quality check off", () => {
     process.env.GEMINI_API_KEY = "k";
     delete process.env.GEMINI_IMAGE_SIZE;
     delete process.env.GEHNAFRAME_FEATURE_QUALITY_CHECK;
     const loaded = loadAgentConfig();
-    assert.equal(loaded.imageSize, "1K");
+    assert.equal(loaded.imageSize, "2K");
     assert.equal(loaded.features.qualityCheck, false);
   });
 
@@ -599,7 +599,9 @@ describe("agent config flags", () => {
     const loaded = loadAgentConfig();
     assert.equal(loaded.imageSize, "2K");
     assert.equal(loaded.features.qualityCheck, true);
-    process.env.GEMINI_IMAGE_SIZE = "8K";
+    process.env.GEMINI_IMAGE_SIZE = "1k";
     assert.equal(loadAgentConfig().imageSize, "1K");
+    process.env.GEMINI_IMAGE_SIZE = "8K";
+    assert.equal(loadAgentConfig().imageSize, "2K");
   });
 });

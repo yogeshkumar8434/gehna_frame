@@ -23,7 +23,7 @@ export class RazorpayError extends Error {
 }
 
 export type RazorpayOrder = { id: string; amount: number; currency: string; status: string };
-export type RazorpayPlan = { id: string };
+export type RazorpayPlan = { id: string; period?: string; interval?: number; item?: { amount?: number; currency?: string } };
 export type RazorpaySubscription = {
   id: string;
   plan_id: string;
@@ -69,6 +69,10 @@ export function createPlan(creds: RazorpayCredentials, input: { name: string; am
     interval: 1,
     item: { name: input.name, amount: input.amountPaise, currency: "INR", description: input.description },
   });
+}
+
+export function fetchPlan(creds: RazorpayCredentials, id: string) {
+  return call<RazorpayPlan>(creds, "GET", `/plans/${encodeURIComponent(id)}`);
 }
 
 export function createSubscription(

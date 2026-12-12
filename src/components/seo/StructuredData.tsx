@@ -1,5 +1,4 @@
 import { faqs } from "@/content/landing";
-import { PLAN_COPY } from "@/content/plans";
 import { site } from "@/content/site";
 import { loadBillingConfig } from "@/lib/billing/config";
 
@@ -10,7 +9,7 @@ import { loadBillingConfig } from "@/lib/billing/config";
  * the markup always matches what visitors see.
  */
 export function HomeStructuredData() {
-  const { plans } = loadBillingConfig();
+  const { plans, trial, topUp, resolution } = loadBillingConfig();
   const orgId = `${site.url}/#organization`;
 
   const graph = [
@@ -46,14 +45,43 @@ export function HomeStructuredData() {
       operatingSystem: "Web browser",
       description: site.description,
       publisher: { "@id": orgId },
-      offers: plans.map((plan) => ({
-        "@type": "Offer",
-        name: PLAN_COPY.find((p) => p.id === plan.id)?.name ?? plan.id,
-        price: plan.priceInr,
-        priceCurrency: "INR",
-        url: `${site.url}/#pricing`,
-        description: `${plan.creditsPerMonth} photos every month`,
-      })),
+      offers: [
+        ...(trial.enabled
+          ? [
+              {
+                "@type": "Offer",
+                name: "Trial pack",
+                price: trial.priceInr,
+                priceCurrency: "INR",
+                url: `${site.url}/#pricing`,
+                description: `${trial.credits} photos in ${resolution}, one-time payment`,
+              },
+            ]
+          : []),
+        ...plans.map((plan) => ({
+          "@type": "Offer",
+          name: plan.name,
+          price: plan.priceInr,
+          priceCurrency: "INR",
+          url: `${site.url}/#pricing`,
+          description: `${plan.creditsPerMonth} photos in ${resolution} every month, billed monthly`,
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: plan.priceInr,
+            priceCurrency: "INR",
+            billingDuration: "P1M",
+            unitCode: "MON",
+          },
+        })),
+        {
+          "@type": "Offer",
+          name: "Top-up pack",
+          price: topUp.priceInr,
+          priceCurrency: "INR",
+          url: `${site.url}/#pricing`,
+          description: `${topUp.credits} photos in ${resolution}, one-time payment, credits never expire`,
+        },
+      ],
     },
     {
       "@type": "FAQPage",

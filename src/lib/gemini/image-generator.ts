@@ -204,7 +204,7 @@ async function generateWithModel(
       // returned MIME type (normally image/png) is used as-is.
       imageConfig: {
         aspectRatio: (request.format ?? PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT]).aspectRatio,
-        imageSize: request.imageSize ?? "1K",
+        imageSize: request.imageSize ?? "2K",
       },
       abortSignal: request.signal,
       httpOptions: {

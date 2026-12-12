@@ -97,6 +97,8 @@ export interface PaymentDoc {
   credits: number;
   status: "created" | "paid" | "failed";
   razorpayPaymentId: string | null;
+  /** Set when Razorpay reports a refund on this payment (refunds are issued manually). */
+  refundedAt?: Date | null;
   /** Last time we asked Razorpay about this order (missed-payment recovery). */
   lastCheckedAt?: Date | null;
   createdAt: Date;

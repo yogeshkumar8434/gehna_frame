@@ -10,6 +10,7 @@ import type { PlanId } from "@/content/plans";
 import { openCheckout, type CheckoutSession } from "./razorpay-checkout";
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const inrPerPhoto = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 
 export type BillingPlanView = {
@@ -20,6 +21,7 @@ export type BillingPlanView = {
   priceInr: number;
   creditsPerMonth: number;
   recommended: boolean;
+  badge: string | null;
 };
 
 export type SubscriptionView = {
@@ -416,8 +418,8 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
                   </h3>
                   {isRenewingPlan ? (
                     <span className="eyebrow text-[0.6rem] text-champagne-deep">Current</span>
-                  ) : plan.recommended ? (
-                    <span className={`eyebrow text-[0.6rem] ${highlighted ? "text-champagne" : "text-champagne-deep"}`}>Popular</span>
+                  ) : plan.badge ? (
+                    <span className={`eyebrow text-[0.6rem] ${highlighted ? "text-champagne" : "text-champagne-deep"}`}>{plan.badge}</span>
                   ) : null}
                 </div>
                 <p className="mt-4 font-display text-4xl leading-none">
@@ -426,8 +428,9 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
                 </p>
                 <p className={`mt-2 flex items-center gap-2 text-sm ${highlighted ? "text-taupe" : "text-ink-muted"}`}>
                   <Coins aria-hidden className="size-4" />
-                  {plan.creditsPerMonth} photos / month
+                  {plan.creditsPerMonth} photos / month · {inrPerPhoto.format(plan.priceInr / plan.creditsPerMonth)} per photo
                 </p>
+                <p className={`mt-1 text-xs ${highlighted ? "text-taupe" : "text-ink-muted"}`}>Billed monthly. Renews until you cancel.</p>
                 <ul className="mt-5 flex-1 space-y-2 text-sm">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex gap-2">
@@ -465,7 +468,9 @@ export function BillingClient({ balance, lowCreditThreshold, plans, topUp, trial
           </NextLink>
         </div>
         <p className="mt-6 text-xs text-ink-muted">
-          Payments are processed securely by Razorpay (UPI, cards, netbanking). All payments are final; see our{" "}
+          Prices are in Indian rupees and are the full amount you pay, with no extra fees added at checkout. Monthly plans renew
+          automatically each month until you cancel; trial and top-up packs are one-time payments. Payments are processed securely by
+          Razorpay (UPI, cards, netbanking). All payments are final; see our{" "}
           <NextLink href="/refund-policy" className="underline underline-offset-2">
             Cancellation &amp; Refund Policy
           </NextLink>

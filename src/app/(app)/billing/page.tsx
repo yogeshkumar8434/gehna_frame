@@ -62,8 +62,17 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
       <BillingClient
         balance={summary.balance}
         lowCreditThreshold={summary.lowCreditThreshold}
-        plans={config.plans}
-        topUp={config.topUp}
+        plans={config.plans.map(({ id, name, audience, features, priceInr, creditsPerMonth, recommended, badge }) => ({
+          id,
+          name,
+          audience,
+          features,
+          priceInr,
+          creditsPerMonth,
+          recommended,
+          badge,
+        }))}
+        topUp={{ priceInr: config.topUp.priceInr, credits: config.topUp.credits }}
         trial={summary.trialAvailable ? { priceInr: config.trial.priceInr, credits: config.trial.credits } : null}
         subscription={
           summary.subscription

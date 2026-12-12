@@ -11,6 +11,7 @@ import {
   type SubscriptionStatus,
 } from "@/lib/db/collections";
 import { isRazorpayConfigured, serverEnv } from "@/lib/env";
+import { amountMatches } from "./amounts";
 import { findPlan, loadBillingConfig, type BillingConfig, type BillingPlan } from "./config";
 import { applyCredits, getBalance } from "./credits";
 import { recordInvoiceSafely } from "./invoices";
@@ -23,6 +24,7 @@ import {
   fetchSubscriptionInvoices,
   createPlan,
   createSubscription,
+  fetchPlan,
   fetchSubscription,
   verifyOrderPayment,
   verifySubscriptionPayment,
@@ -71,7 +73,6 @@ function credentials(): RazorpayCredentials & { webhookSecret?: string } {
   };
 }
 
-const paise = (inr: number) => Math.round(inr * 100);
 const oid = (id: string) => new ObjectId(id);
 
 /* ---------------------------------------------------------------- Summary */
@@ -168,9 +169,9 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "
       throw new BillingError("not_found", "Extra plan credits are for members with a monthly plan. Choose a plan or a top-up instead.", 409);
     }
   }
-  const topUp = plan ? { priceInr: plan.priceInr, credits: plan.creditsPerMonth } : pack === "trial" ? config.trial : config.topUp;
+  const topUp = plan ? { priceInr: plan.priceInr, pricePaise: plan.pricePaise, credits: plan.creditsPerMonth } : pack === "trial" ? config.trial : config.topUp;
   await ensureIndexes();
-  const amountPaise = paise(topUp.priceInr);
+  const amountPaise = topUp.pricePaise;
   const order = await createOrder(creds, {
     amountPaise,
     receipt: `${pack}_${new ObjectId().toHexString()}`,
@@ -208,12 +209,26 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "
 
 /** Find (or create once) the Razorpay plan matching this plan's current price and credits. */
 async function razorpayPlanFor(creds: RazorpayCredentials, plan: BillingPlan): Promise<string> {
-  const key = `${plan.id}:${paise(plan.priceInr)}:${plan.creditsPerMonth}`;
+  // One Razorpay plan per (plan, price, credits): a price change gets a new
+  // Razorpay plan, and existing subscriptions stay on their old one untouched.
+  const key = `${plan.id}:${plan.pricePaise}:${plan.creditsPerMonth}`;
   const existing = await razorpayPlans().findOne({ _id: key });
   if (existing) return existing.razorpayPlanId;
+  if (plan.razorpayPlanId) {
+    // A plan made in the Razorpay dashboard (RAZORPAY_PLAN_<ID>): only use it if it charges exactly our price.
+    const remote = await fetchPlan(creds, plan.razorpayPlanId).catch(providerError);
+    if (remote.item?.amount !== plan.pricePaise || (remote.item?.currency ?? "INR") !== "INR" || (remote.period && remote.period !== "monthly")) {
+      logger.error("billing", `RAZORPAY_PLAN_${plan.id.toUpperCase()} does not match the ${plan.name} price; refusing to use it`);
+      throw new BillingError("not_configured", "This plan is being updated. Please try again shortly.", 503);
+    }
+    await razorpayPlans()
+      .insertOne({ _id: key, razorpayPlanId: plan.razorpayPlanId, createdAt: new Date() })
+      .catch(() => undefined);
+    return (await razorpayPlans().findOne({ _id: key }))!.razorpayPlanId;
+  }
   const created = await createPlan(creds, {
     name: `GehnaFrame ${plan.name}`,
-    amountPaise: paise(plan.priceInr),
+    amountPaise: plan.pricePaise,
     description: `${plan.creditsPerMonth} image credits per month`,
   }).catch(providerError);
   // If two requests raced, keep whichever was stored first.
@@ -252,7 +267,7 @@ export async function startSubscription(customer: Customer, planId: unknown): Pr
     userId: oid(customer.userId),
     planId: plan.id,
     creditsPerMonth: plan.creditsPerMonth,
-    amountPaise: paise(plan.priceInr),
+    amountPaise: plan.pricePaise,
     razorpaySubscriptionId: sub.id,
     razorpayPlanId,
     status: "created",
@@ -307,6 +322,7 @@ async function retireOlderSubscriptions(current: SubscriptionDoc) {
     logger.error("billing", "could not stop the previous plan after a plan switch", error);
   }
 }
+
 
 /** Credit a paid top-up exactly once (checkout callback and webhook may both arrive). */
 async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "checkout" | "webhook") {
@@ -496,6 +512,10 @@ export async function settleSubscription(sub: SubscriptionDoc): Promise<number> 
   let credited = 0;
   for (const invoice of items) {
     if (invoice.status !== "paid" || !invoice.payment_id) continue;
+    if (!amountMatches({ amount: invoice.amount }, sub.amountPaise, "at_least")) {
+      logger.error("billing", `subscription invoice amount mismatch; credits NOT added (expected ${sub.amountPaise} paise)`);
+      continue;
+    }
     const result = await fulfilSubscriptionPayment(sub, invoice.payment_id, "renewal");
     if (result.applied) credited++;
   }
@@ -576,7 +596,8 @@ export async function cancelMySubscription(userId: string) {
 type WebhookPayload = {
   event?: string;
   payload?: {
-    payment?: { entity?: { id?: string; order_id?: string | null; status?: string } };
+    payment?: { entity?: { id?: string; order_id?: string | null; status?: string; amount?: number; currency?: string } };
+    refund?: { entity?: { id?: string; payment_id?: string; amount?: number } };
     subscription?: { entity?: RazorpaySubscription };
   };
 };
@@ -609,7 +630,13 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
 
     if ((event === "order.paid" || event === "payment.captured") && payment?.id && payment.order_id) {
       const record = await payments().findOne({ razorpayOrderId: payment.order_id, kind: "topup" });
-      if (record) await fulfilTopUp(record, payment.id, "webhook");
+      if (record) {
+        if (!amountMatches(payment, record.amountPaise)) {
+          logger.error("billing", `webhook amount/currency mismatch on an order; credits NOT added (expected ${record.amountPaise} paise)`);
+        } else {
+          await fulfilTopUp(record, payment.id, "webhook");
+        }
+      }
     }
     // Accounts without auto-capture: capture, then credit.
     if (event === "payment.authorized" && payment?.order_id) {
@@ -617,10 +644,25 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
       if (record) await settleTopUpOrder(record, "webhook");
     }
 
+    // Refunds are issued by hand from the Razorpay dashboard. Record them on the
+    // payment; whoever issued the refund decides whether to take the credits back
+    // (Admin → customer → Credits). Credits are never removed automatically.
+    if ((event === "refund.processed" || event === "refund.created" || event === "payment.refunded") && (body.payload?.refund?.entity?.payment_id || payment?.id)) {
+      const paymentId = body.payload?.refund?.entity?.payment_id ?? payment?.id;
+      await payments().updateOne({ razorpayPaymentId: paymentId }, { $set: { refundedAt: new Date(), updatedAt: new Date() } });
+      logger.warn("billing", `refund recorded for a payment (${body.payload?.refund?.entity?.amount ?? "?"} paise)`);
+    }
+
     if (remoteSub?.id) {
       const sub = await subscriptions().findOne({ razorpaySubscriptionId: remoteSub.id });
       if (sub) {
-        if (event === "subscription.charged" && payment?.id) await fulfilSubscriptionPayment(sub, payment.id, "renewal");
+        if (event === "subscription.charged" && payment?.id) {
+          if (!amountMatches(payment, sub.amountPaise, "at_least")) {
+            logger.error("billing", `subscription charge amount/currency mismatch; credits NOT added (expected ${sub.amountPaise} paise)`);
+          } else {
+            await fulfilSubscriptionPayment(sub, payment.id, "renewal");
+          }
+        }
         if (event.startsWith("subscription.")) await syncSubscription(remoteSub);
       }
     }

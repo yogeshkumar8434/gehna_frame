@@ -58,6 +58,16 @@ export type ServerEvents = {
     type: string;
     duration_ms: number;
     image_model: string;
+    /** GEMINI_IMAGE_SIZE asked for, and the pixel size actually returned. */
+    image_size_requested?: string;
+    output_width?: number | null;
+    output_height?: number | null;
+    output_bytes?: number;
+    /** True when a fallback model produced the photo. */
+    fallback_used?: boolean;
+    credits_charged?: number;
+    /** Estimate from AI_IMAGE_COST_USD; not an invoice. Null when no price is configured. */
+    estimated_cost_usd?: number | null;
   };
   photo_generation_failed: {
     generation_id: string;
@@ -66,6 +76,8 @@ export type ServerEvents = {
     error_code: string;
     outcome: "failed" | "rejected" | "cancelled";
     duration_ms: number;
+    image_size_requested?: string;
+    credits_refunded?: number;
   };
   purchase_completed: { kind: PaymentKind; plan?: string; amount_inr: number; credits: number; source: "checkout" | "webhook" | "renewal" };
   /** API monitoring (src/lib/monitoring): one per failed or erroring request. Sanitized, no personal data. */

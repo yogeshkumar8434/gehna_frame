@@ -236,7 +236,12 @@ export const faqs: Faq[] = [
   {
     question: "How do image credits work?",
     answer:
-      "Each photo you create uses one image credit. Monthly plans add a fresh batch of credits every month, and you can buy a top-up pack whenever you run low. If a photo can't be created, its credit is returned automatically.",
+      "Each successfully created photo uses one image credit. Monthly plans add a fresh batch of credits every month, and unused plan credits roll over. You can buy a one-time top-up pack whenever you run low, and top-up credits never expire. If a photo can't be created, its credit is returned automatically, and automatic retries never cost extra.",
+  },
+  {
+    question: "Are there any extra charges?",
+    answer:
+      "No. The price shown on the plan or pack is the full amount you pay at checkout, in Indian rupees. Monthly plans renew automatically each month until you cancel, and you can cancel any time from your billing page. Trial and top-up packs are one-time payments with no subscription.",
   },
   {
     question: "Can I get a refund?",

@@ -69,10 +69,17 @@ function booleanEnv(name: string, fallback: boolean): boolean {
   return fallback;
 }
 
-function imageSizeEnv(): ImageSize {
+/** Requested output size (GEMINI_IMAGE_SIZE, default 2K). Never throws. */
+export function imageSizeEnv(): ImageSize {
   const raw = process.env.GEMINI_IMAGE_SIZE?.trim().toUpperCase();
   const match = IMAGE_SIZES.find((size) => size.toUpperCase() === raw);
-  return match ?? "1K";
+  // 2K is what the pricing promises; GEMINI_IMAGE_SIZE can still choose another size.
+  return match ?? "2K";
+}
+
+/** The first-choice image model (GEMINI_IMAGE_MODEL). Never throws. */
+export function primaryImageModel(): string {
+  return process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
 }
 
 export function loadAgentConfig(): AgentConfig {
@@ -95,7 +102,7 @@ export function loadAgentConfig(): AgentConfig {
     ]),
     // The established, generally-available model first: newer models are often
     // saturated right after launch. Newer models are fallbacks, never lite ones.
-    imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
+    imageModel: primaryImageModel(),
     imageFallbackModels: listEnv("GEMINI_IMAGE_FALLBACK_MODELS", [
       "gemini-3.1-flash-image",
       "gemini-nano-banana-2.1",

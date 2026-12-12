@@ -1,7 +1,7 @@
 import NextLink from "next/link";
 import { Check, Plus, Sparkles } from "lucide-react";
 import { PLAN_INCLUSIONS } from "@/content/plans";
-import { loadBillingConfig, pricePerPhoto, savingsPercent } from "@/lib/billing/config";
+import { loadBillingConfig, lowestPricePerPhoto, pricePerPhoto, savingsPercent, wholeRupeesFloor } from "@/lib/billing/config";
 import { CustomOrderCard, PlanCard } from "./PlanCard";
 import { Container, Reveal, SectionHeading } from "./primitives";
 import { trackAttrs } from "@/lib/posthog/events";
@@ -10,9 +10,12 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 export function PricingSection() {
   // Read at build/render time on the server from BILLING_* env variables.
-  const { plans, topUp, trial } = loadBillingConfig();
+  const config = loadBillingConfig();
+  const { plans, topUp, trial, resolution } = config;
   const entry = plans[0];
-  const lowest = Math.floor(Math.min(...plans.map(pricePerPhoto)));
+  const lowest = wholeRupeesFloor(lowestPricePerPhoto(config));
+  // The plan that gives the lowest per-photo price (explained under the heading).
+  const cheapest = plans.reduce((best, plan) => (pricePerPhoto(plan) < pricePerPhoto(best) ? plan : best), plans[0]);
 
   return (
     <section
@@ -28,11 +31,15 @@ export function PricingSection() {
           eyebrow="Pricing"
           title={
             <>
-              Simple plans. <em className="text-champagne-deep">Studio-quality results.</em>
+              Luxury jewellery photography. <em className="text-champagne-deep">Without the luxury price.</em>
             </>
           }
-          description={`One credit = one finished photo. Plans start at ${inr.format(entry.priceInr)} a month, and go as low as ${inr.format(lowest)} per photo on bigger plans.`}
+          description={`Turn your jewellery photos into professional ${resolution} images with AI. Premium jewellery photography from ${inr.format(lowest)} per photo. One credit is one finished photo.`}
         />
+        <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-ink-muted">
+          {inr.format(lowest)} per photo is the {cheapest.name} plan ({inr.format(cheapest.priceInr)} for {cheapest.creditsPerMonth} photos a month) when
+          you use all its monthly credits. Plans start at {inr.format(entry.priceInr)} a month.
+        </p>
 
         {trial.enabled ? (
           <Reveal className="mx-auto mt-12 flex max-w-4xl flex-col items-start gap-4 border-2 border-champagne bg-cream/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
@@ -62,7 +69,17 @@ export function PricingSection() {
           {plans.map((plan) => (
             <PlanCard
               key={plan.id}
-              plan={plan}
+              plan={{
+                id: plan.id,
+                name: plan.name,
+                audience: plan.audience,
+                idealFor: plan.idealFor,
+                features: plan.features,
+                priceInr: plan.priceInr,
+                creditsPerMonth: plan.creditsPerMonth,
+                recommended: plan.recommended,
+                badge: plan.badge,
+              }}
               savings={savingsPercent(plan, entry)}
               ctaHref={`/billing?plan=${plan.id}`}
             />
@@ -74,7 +91,7 @@ export function PricingSection() {
           <div className="lg:col-span-7">
             <h3 className="eyebrow text-champagne-deep">Every plan includes</h3>
             <ul className="mt-5 grid gap-x-8 gap-y-3 text-[0.95rem] sm:grid-cols-2">
-              {PLAN_INCLUSIONS.map((item) => (
+              {PLAN_INCLUSIONS.map((line) => line.replaceAll("{resolution}", resolution)).map((item) => (
                 <li key={item} className="flex gap-3">
                   <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-champagne-deep" strokeWidth={1.5} />
                   {item}
@@ -82,7 +99,8 @@ export function PricingSection() {
               ))}
             </ul>
             <p className="mt-6 text-sm text-ink-muted">
-              Plans renew monthly. All payments are final.{" "}
+              Prices are in Indian rupees and are the full amount you pay, with no extra fees at checkout. Plans are billed monthly and renew
+              automatically until you cancel; the trial and top-up packs are one-time payments. All payments are final.{" "}
               <NextLink href="/refund-policy" className="text-obsidian underline decoration-champagne underline-offset-4">
                 Cancellation &amp; Refund Policy
               </NextLink>

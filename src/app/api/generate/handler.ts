@@ -1,6 +1,6 @@
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { loadAgentConfig, MAX_UPLOAD_BYTES, validateUpload, type AllowedMimeType } from "@/lib/agent/config";
+import { imageSizeEnv, loadAgentConfig, MAX_UPLOAD_BYTES, primaryImageModel, validateUpload, type AllowedMimeType } from "@/lib/agent/config";
 import { AgentError, toAgentError } from "@/lib/agent/errors";
 import { streamJewelleryAgent, type AgentResult } from "@/lib/agent/jewellery-agent";
 import {
@@ -14,7 +14,8 @@ import { buildReport, saveRunArtifacts } from "@/lib/agent/report";
 import { DEFAULT_STYLE_ID, isStyleId, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import type { GeneratedImage, ImageInput } from "@/lib/agent/schemas";
 import type { GenerationFailure, GenerationOutcome, GenerationRecorder } from "@/lib/db/generation-types";
-import { verifiedImageMime } from "@/lib/storage/image-integrity";
+import { imageDimensions, verifiedImageMime } from "@/lib/storage/image-integrity";
+import { estimateImageCostUsd } from "@/lib/monitoring/ai-costs";
 import { extensionFor, newImageKey } from "@/lib/storage/image-keys";
 import { StorageError, type ImageStore } from "@/lib/storage/types";
 import { logger } from "@/lib/logger";
@@ -181,6 +182,27 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     }
   }
 
+  /** Resolution, fallback and cost facts for analytics. No image content, URLs or personal data. */
+  function outputTelemetry(image: GeneratedImage, run: Run) {
+    const requested = imageSizeEnv();
+    const size = imageDimensions(image.data);
+    const longEdge = size ? Math.max(size.width, size.height) : null;
+    // 2K output has a long edge of about 2048 px (1K about 1024, 4K about 4096).
+    const expected = { "512": 512, "1K": 1024, "2K": 2048, "4K": 4096 }[requested];
+    if (longEdge !== null && longEdge < expected * 0.75) {
+      logger.warn("api/generate", `image smaller than requested ${requested}: ${size!.width}x${size!.height} from ${image.model}`);
+    }
+    return {
+      image_size_requested: requested,
+      output_width: size?.width ?? null,
+      output_height: size?.height ?? null,
+      output_bytes: image.data.length,
+      fallback_used: image.model !== primaryImageModel(),
+      credits_charged: run.balance === undefined ? 0 : 1,
+      estimated_cost_usd: estimateImageCostUsd(image.model),
+    };
+  }
+
   const creditsInfo = (run: Run) => (run.balance === undefined ? {} : { credits: { balance: run.balance } });
 
   /** Validate, upload and record the generated image; return short-lived URLs for it. */
@@ -279,6 +301,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
               type: jewelleryType ?? run.category ?? "unknown",
               duration_ms: Date.now() - startedAt,
               image_model: event.result.image.model,
+              ...outputTelemetry(event.result.image, run),
             });
             return { ...body, ...creditsInfo(run) };
           }
@@ -289,6 +312,13 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       const imagesDeleted = generated ? false : await deleteQuietly(store, [run.originalKey], run.generationId);
       const failure = failureFor(error, run.signal, jewelleryType);
       await recorder.failed(run.generationId, failure, { imagesDeleted });
+      // No photo delivered → no charge.
+      let refunded = false;
+      if (!generated) {
+        const balance = await refundQuietly(run);
+        if (balance !== undefined) run.balance = balance;
+        refunded = balance !== undefined;
+      }
       captureServerEvent(run.userId, "photo_generation_failed", {
         generation_id: run.generationId,
         style: run.style,
@@ -296,12 +326,9 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         error_code: failure.code,
         outcome: failure.status,
         duration_ms: Date.now() - startedAt,
+        image_size_requested: imageSizeEnv(),
+        credits_refunded: refunded ? 1 : 0,
       });
-      // No photo delivered → no charge.
-      if (!generated) {
-        const balance = await refundQuietly(run);
-        if (balance !== undefined) run.balance = balance;
-      }
       throw error;
     }
   }

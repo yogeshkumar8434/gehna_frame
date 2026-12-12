@@ -230,7 +230,7 @@ export default function HowItWorksPage() {
                 Ready to photograph your collection?
               </h2>
               <p className="mt-3 max-w-xl text-taupe">
-                Plans start at ₹{loadBillingConfig().plans[0]?.priceInr} a month. One credit = one finished photograph.
+                Plans start at {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.min(...loadBillingConfig().plans.map((p) => p.priceInr)))} a month. One credit = one finished photograph.
               </p>
             </div>
             <div className="flex flex-wrap gap-4">
