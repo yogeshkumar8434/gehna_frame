@@ -1,5 +1,6 @@
-import { faqs } from "@/content/landing";
 import { site } from "@/content/site";
+import { LANGUAGE_TAG, localizedHref, type Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { loadBillingConfig } from "@/lib/billing/config";
 
 /**
@@ -8,9 +9,12 @@ import { loadBillingConfig } from "@/lib/billing/config";
  * the FAQ. Every value comes from the same content/config the page renders, so
  * the markup always matches what visitors see.
  */
-export function HomeStructuredData() {
+export function HomeStructuredData({ locale = "en" }: { locale?: Locale } = {}) {
   const { plans, trial, resolution } = loadBillingConfig();
   const orgId = `${site.url}/#organization`;
+  const home = locale === "en" ? site.url : `${site.url}${localizedHref("/", locale)}`;
+  const pricing = `${home}#pricing`;
+  const inLanguage = LANGUAGE_TAG[locale];
 
   const graph = [
     {
@@ -34,13 +38,14 @@ export function HomeStructuredData() {
       "@id": `${site.url}/#website`,
       name: site.name,
       url: site.url,
-      inLanguage: "en-IN",
+      inLanguage: ["en-IN", "hi-IN"],
       publisher: { "@id": orgId },
     },
     {
       "@type": "SoftwareApplication",
       name: `${site.name}: AI jewellery photography`,
-      url: site.url,
+      url: home,
+      inLanguage,
       applicationCategory: "DesignApplication",
       operatingSystem: "Web browser",
       description: site.description,
@@ -53,7 +58,7 @@ export function HomeStructuredData() {
                 name: "Trial pack",
                 price: trial.priceInr,
                 priceCurrency: "INR",
-                url: `${site.url}/#pricing`,
+                url: pricing,
                 description: `${trial.credits} photos in ${resolution}, one-time payment`,
               },
             ]
@@ -63,14 +68,15 @@ export function HomeStructuredData() {
           name: `${plan.name} pack`,
           price: plan.priceInr,
           priceCurrency: "INR",
-          url: `${site.url}/#pricing`,
+          url: pricing,
           description: `${plan.credits} photos in ${resolution}, one-time payment, credits never expire`,
         })),
       ],
     },
     {
       "@type": "FAQPage",
-      mainEntity: faqs.map((f) => ({
+      inLanguage,
+      mainEntity: homeText[locale].faq.items.map((f) => ({
         "@type": "Question",
         name: f.question,
         acceptedAnswer: { "@type": "Answer", text: f.answer },

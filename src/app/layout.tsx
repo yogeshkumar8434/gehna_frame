@@ -48,13 +48,13 @@ const manrope = Manrope({
 
 /** 150–160 characters: what it is, who it's for, and why click. */
 const SEO_DESCRIPTION =
-  "Turn a phone photo of your jewellery into studio-quality model and product photographs in minutes. Six luxury styles for Indian jewellery brands and sellers.";
+  "Turn a phone photo of your jewellery into professional 2K studio, model and ecommerce photographs with AI. Six styles for jewellers, from one photo.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
     // Primary search phrase first, brand last (~55 characters).
-    default: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    default: `AI Jewellery Photography & Product Photoshoot | ${site.name}`,
     template: `%s | ${site.name}`,
   },
   description: SEO_DESCRIPTION,
@@ -81,14 +81,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: site.name,
-    title: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    title: `AI Jewellery Photography & Product Photoshoot | ${site.name}`,
     description: SEO_DESCRIPTION,
     url: site.url,
     locale: "en_IN",
   },
   twitter: {
     card: "summary_large_image",
-    title: `AI Jewellery Photography for Online Stores | ${site.name}`,
+    title: `AI Jewellery Photography & Product Photoshoot | ${site.name}`,
     description: SEO_DESCRIPTION,
   },
   // Optional HTML-tag verification for Google Search Console (DNS verification needs nothing here).

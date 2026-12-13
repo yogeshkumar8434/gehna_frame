@@ -21,7 +21,7 @@ export const commonText = defineMessages({
     skipToContent: "Skip to content",
     nav: {
       main: "Main",
-      homeLink: "GehnaFrame home page",
+      homeLink: "home page",
       howItWorks: "How It Works",
       gallery: "Gallery",
       features: "Features",
@@ -62,6 +62,7 @@ export const commonText = defineMessages({
       signIn: "Sign in",
       pricing: "Pricing",
       guide: "How it works guide",
+      blog: "Jewellery photography guides",
       byType: "Photoshoots by jewellery type",
       bulk: "Custom / bulk orders",
       contact: "Contact",
@@ -134,7 +135,7 @@ export const commonText = defineMessages({
     skipToContent: "सीधे सामग्री पर जाएँ",
     nav: {
       main: "मुख्य",
-      homeLink: "GehnaFrame होम पेज",
+      homeLink: "होम पेज",
       howItWorks: "कैसे काम करता है",
       gallery: "गैलरी",
       features: "खूबियाँ",
@@ -174,6 +175,7 @@ export const commonText = defineMessages({
       signIn: "साइन इन",
       pricing: "कीमत",
       guide: "यह कैसे काम करता है: पूरी गाइड",
+      blog: "ज्वेलरी फ़ोटोग्राफ़ी गाइड (अंग्रेज़ी)",
       byType: "ज्वेलरी के हिसाब से फ़ोटोशूट",
       bulk: "कस्टम / बल्क ऑर्डर",
       contact: "संपर्क करें",

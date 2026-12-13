@@ -284,6 +284,15 @@ jobs:
           echo "latest → $latest_digest"
           [ "$sha_digest" = "$latest_digest" ] || { echo "::error::latest does not point at sha-$SHA"; exit 1; }
 
+      # IndexNow (free; Bing and partners): remember which public pages exist
+      # now, so after the deploy only new, changed or removed pages are sent.
+      - name: IndexNow, snapshot sitemap before deploy
+        if: steps.current.outputs.skip == 'false'
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+        run: node scripts/indexnow.mjs snapshot "$RUNNER_TEMP/sitemap-before.json"
+
       - name: Deploy and verify
         if: steps.current.outputs.skip == 'false'
         env:
@@ -297,6 +306,14 @@ jobs:
           # repository Variable), so they must deploy even though the SHA is live.
           FORCE_REDEPLOY: ${{ github.run_attempt != '1' }}
         run: bash scripts/coolify-deploy.sh
+
+      # Runs only after the new version is live (the deploy step waits for it).
+      - name: IndexNow, submit changed pages
+        if: steps.current.outputs.skip == 'false'
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://gehnaframe.in' }}
+        run: node scripts/indexnow.mjs submit "$RUNNER_TEMP/sitemap-before.json"
 
   coolify-check:
     name: Test Coolify connection (no deploy)

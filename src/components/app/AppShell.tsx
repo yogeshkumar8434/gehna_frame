@@ -62,8 +62,9 @@ export function AppShell({ user, balance, premium, planName, locale, children }:
     <div className="flex min-h-screen flex-1 bg-ivory">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-obsidian/10 bg-white lg:flex">
-        <NextLink href="/" aria-label={nav.homeLink} className="block px-6 pt-7 pb-6">
+        <NextLink href="/" className="block px-6 pt-7 pb-6">
           <Wordmark className="text-[1.4rem]" />
+          <span className="sr-only font-sans">, {nav.homeLink}</span>
           <span className="mt-1 block text-[0.6rem] tracking-[0.3em] text-ink-muted uppercase">{t.tagline}</span>
         </NextLink>
         <nav aria-label={t.navLabel} className="flex-1 overflow-y-auto border-t border-obsidian/10 py-4">
@@ -95,8 +96,9 @@ export function AppShell({ user, balance, premium, planName, locale, children }:
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 lg:hidden">
           <div className="flex h-14 items-center justify-between gap-3 border-b border-obsidian/10 bg-ivory px-4">
-            <NextLink href="/" aria-label={nav.homeLink}>
+            <NextLink href="/">
               <Wordmark className="text-[1.2rem]" />
+              <span className="sr-only font-sans">, {nav.homeLink}</span>
             </NextLink>
             <div className="flex items-center gap-2">
               {credits}

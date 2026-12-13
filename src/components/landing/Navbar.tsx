@@ -82,8 +82,10 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         aria-label={t.main}
         className="mx-auto flex h-16 w-full max-w-[90rem] items-center justify-between gap-6 px-5 sm:h-[4.5rem] sm:px-8 lg:px-12 xl:px-16"
       >
-        <NextLink href={home || "#top"} aria-label={t.homeLink} className="shrink-0">
+        {/* No aria-label: the accessible name must start with the visible logo text. */}
+        <NextLink href={home || "#top"} className="shrink-0">
           <Wordmark tone={solid ? "dark" : "light"} />
+          <span className="sr-only font-sans">, {t.homeLink}</span>
         </NextLink>
 
         <ul className="hidden items-center gap-7 lg:flex xl:gap-9">

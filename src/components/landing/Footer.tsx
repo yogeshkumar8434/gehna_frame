@@ -20,13 +20,14 @@ export function Footer({ anchorBase = "", locale = DEFAULT_LOCALE }: { anchorBas
     { label: t.nav.howItWorks, href: `${home}#how-it-works` },
     { label: t.nav.gallery, href: `${home}#gallery` },
     { label: t.nav.features, href: `${home}#features` },
-    { label: t.nav.pricing, href: `${home}#pricing` },
+    { label: t.nav.pricing, href: to("/pricing") },
     { label: t.nav.faqs, href: `${home}#faq` },
   ];
   const start: FooterLink[] = [
     { label: f.startCreating, href: site.links.create },
     { label: f.signIn, href: site.links.signIn },
     { label: f.guide, href: to("/how-it-works") },
+    { label: f.blog, href: "/blog" },
     { label: f.byType, href: to("/ai-jewellery-photoshoot") },
     { label: f.bulk, href: to("/custom-order") },
   ];

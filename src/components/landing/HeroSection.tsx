@@ -60,17 +60,15 @@ export function HeroSection({ locale }: { locale: Locale }) {
       <Container className="relative grid items-center gap-12 pt-[max(40svh,16rem)] pb-16 sm:pt-32 lg:min-h-[100svh] lg:grid-cols-12 lg:gap-10 lg:pt-28 lg:pb-20">
         {/* Copy */}
         <div className="relative z-10 lg:col-span-7 xl:col-span-6">
-          <div className="hero-rise hidden sm:block" style={{ "--rise": "12px" } as CSSProperties}>
-            <p className="eyebrow flex items-center gap-3 text-champagne">
-              <span aria-hidden className="h-px w-8 bg-champagne" />
-              {hero.eyebrow}
-            </p>
-          </div>
-
-          <h1
-            id="hero-heading"
-            className="font-display text-display-xl font-medium tracking-[-0.02em] text-ivory sm:mt-7"
-          >
+          {/* The eyebrow is part of the H1, so the heading names what we do ("AI jewellery photography"), not only the slogan. */}
+          <h1 id="hero-heading" className="font-display text-display-xl font-medium tracking-[-0.02em] text-ivory">
+            <span className="hero-rise mb-5 block sm:mb-7" style={{ "--rise": "12px" } as CSSProperties}>
+              <span className="eyebrow flex items-center gap-3 text-champagne">
+                <span aria-hidden className="h-px w-8 bg-champagne" />
+                {hero.eyebrow}
+              </span>
+              <span className="sr-only">: </span>
+            </span>
             {/* flex (not block) wrappers avoid the extra line-box gap under inline-block children */}
             <span className="flex">
               <HeadlineLine text={lineOne} className="pb-[0.08em]" />

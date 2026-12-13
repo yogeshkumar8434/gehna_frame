@@ -1,7 +1,6 @@
 import { HomeStructuredData } from "@/components/seo/StructuredData";
-import { LANGUAGE_TAG, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { commonText } from "@/i18n/messages/common";
-import { homeText } from "@/i18n/messages/home";
 import { BeforeAfterComparison } from "./BeforeAfterComparison";
 import { BenefitsSection } from "./BenefitsSection";
 import { FAQSection } from "./FAQSection";
@@ -16,22 +15,6 @@ import { TestimonialsSection } from "./TestimonialsSection";
 import { WhyGehnaFrame } from "./WhyGehnaFrame";
 import { JewelleryRibbon } from "./motion/JewelleryRibbon";
 
-/** FAQPage JSON-LD in the page's language (the Hindi page's FAQ). */
-function FaqStructuredData({ locale }: { locale: Locale }) {
-  const json = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    inLanguage: LANGUAGE_TAG[locale],
-    mainEntity: homeText[locale].faq.items.map((f) => ({
-      "@type": "Question",
-      name: f.question,
-      acceptedAnswer: { "@type": "Answer", text: f.answer },
-    })),
-  };
-  // Escape "<" so the JSON can never close the script tag.
-  const html = JSON.stringify(json).replace(/</g, "\\u003c");
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: html }} />;
-}
 
 /**
  * The marketing home page, shared by / (English) and /hi (Hindi): the same
@@ -62,12 +45,8 @@ export function HomePage({ locale }: { locale: Locale }) {
         <FinalCTA locale={locale} />
       </main>
       <Footer locale={locale} />
-      {/*
-        HomeStructuredData (Organization, WebSite, offers and the English FAQ)
-        belongs to the English page. The Hindi page gets its FAQ in Hindi only,
-        so search engines never see two FAQPage blocks on one URL.
-      */}
-      {locale === "en" ? <HomeStructuredData /> : <FaqStructuredData locale={locale} />}
+      {/* Organization, WebSite, offers (real prices) and the FAQ in this page's language. */}
+      <HomeStructuredData locale={locale} />
     </>
   );
 }

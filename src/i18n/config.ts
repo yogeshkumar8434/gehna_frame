@@ -36,6 +36,7 @@ const LOCALIZED_ROUTES: RegExp[] = [
   /^\/custom-order$/,
   /^\/privacy$/,
   /^\/refund-policy$/,
+  /^\/pricing$/,
   /^\/ai-jewellery-photoshoot(\/[a-z0-9-]+)?$/,
 ];
 

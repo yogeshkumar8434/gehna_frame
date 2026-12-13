@@ -1,5 +1,37 @@
+@layer theme, base, components, utilities;
 @import "tailwindcss";
-@import "@heroui/styles";
+/*
+ * HeroUI: only the components the app uses (plus the ones they render
+ * internally), in HeroUI's own order. The full "@heroui/styles" bundle added
+ * about 500 KB of CSS for ~70 unused components to every page.
+ * Using a new HeroUI component? Add its stylesheet here (and any it renders:
+ * see the imports in node_modules/@heroui/react/dist/components/<name>/).
+ */
+@import "tw-animate-css";
+@import "@heroui/styles/base" layer(base);
+@import "@heroui/styles/base/scrollbar.css" layer(base);
+@import "@heroui/styles/components/close-button.css" layer(components);
+@import "@heroui/styles/components/description.css" layer(components);
+@import "@heroui/styles/components/field-error.css" layer(components);
+@import "@heroui/styles/components/label.css" layer(components);
+@import "@heroui/styles/components/accordion.css" layer(components);
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/button-group.css" layer(components);
+@import "@heroui/styles/components/toggle-button.css" layer(components);
+@import "@heroui/styles/components/toggle-button-group.css" layer(components);
+@import "@heroui/styles/components/chip.css" layer(components);
+@import "@heroui/styles/components/alert.css" layer(components);
+@import "@heroui/styles/components/input.css" layer(components);
+@import "@heroui/styles/components/input-group.css" layer(components);
+@import "@heroui/styles/components/textfield.css" layer(components);
+@import "@heroui/styles/components/textarea.css" layer(components);
+@import "@heroui/styles/components/card.css" layer(components);
+@import "@heroui/styles/components/surface.css" layer(components);
+@import "@heroui/styles/components/drawer.css" layer(components);
+@import "@heroui/styles/components/combo-box.css" layer(components);
+@import "@heroui/styles/themes/default" layer(theme);
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/variants";
 
 /* ------------------------------------------------------------------
  * GehnaFrame design tokens
@@ -229,7 +261,11 @@
     }
   }
 
-  /* Subtle photograph entrance for the hero — pure CSS so it never delays LCP. */
+  /*
+   * Subtle photograph entrance for the hero: a gentle settle, no fade. The
+   * photo is the page's LCP element, and starting it at opacity 0 delayed LCP
+   * by about a second on mobile (Lighthouse: 3.6 s -> 2.4 s without the fade).
+   */
   @media (prefers-reduced-motion: no-preference) {
     .photo-enter {
       animation: photo-enter 1.8s var(--ease-luxe) both;
@@ -238,11 +274,9 @@
 
   @keyframes photo-enter {
     from {
-      opacity: 0;
       transform: scale(1.05);
     }
     to {
-      opacity: 1;
       transform: scale(1);
     }
   }

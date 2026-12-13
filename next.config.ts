@@ -60,6 +60,16 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
+        // Hindi pages: the root <html> is shared with English, so tell crawlers
+        // (Bing reads this) the document language in the response itself.
+        source: "/hi",
+        headers: [{ key: "Content-Language", value: "hi-IN" }],
+      },
+      {
+        source: "/hi/:path*",
+        headers: [{ key: "Content-Language", value: "hi-IN" }],
+      },
+      {
         // Progress events are streamed as NDJSON; ask proxies not to buffer them.
         source: "/api/generate",
         headers: [{ key: "X-Accel-Buffering", value: "no" }],
