@@ -17,6 +17,7 @@ next-env.d.ts
 
 # Local generation artefacts and tooling
 output
+public/_v
 .git
 .github
 .claude
@@ -28,6 +29,8 @@ npm-debug.log*
 # Not needed to build or run the app
 docs
 scripts
+# ...except the image-size generator, which `npm run build` runs first (prebuild).
+!scripts/generate-image-variants.mjs
 README.md
 AGENTS.md
 Dockerfile
