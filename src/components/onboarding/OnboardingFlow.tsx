@@ -130,7 +130,7 @@ export function OnboardingFlow({ profile, next, initialStep = 1 }: { profile: Bu
                 </h1>
                 <p className="mt-3 max-w-xl leading-relaxed text-ink-muted">{t.logo.intro}</p>
                 <div className="mt-8">
-                  <LogoUploader initialHasLogo={!!saved?.hasLogo} onChange={setHasLogo} onBusyChange={setUploading} />
+                  <LogoUploader initialHasLogo={!!saved?.hasLogo} initialSize={saved?.logoSize} onChange={setHasLogo} onBusyChange={setUploading} />
                 </div>
                 <div className="mt-10 flex flex-col-reverse gap-3 border-t border-obsidian/10 pt-6 sm:flex-row sm:items-center sm:justify-end">
                   {!hasLogo ? (

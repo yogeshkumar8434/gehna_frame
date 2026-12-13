@@ -385,6 +385,21 @@ describe("photography styles", () => {
     assert.match(buildGenerationPrompt(analysis, plan, getStyle(), story), /Composition \(9:16 frame\)/);
   });
 
+  it("makes Bridal Heritage unmistakably bridal without extra jewellery", () => {
+    const bridal = getStyle("bridal_heritage");
+    const planner = plannerSystemPrompt(bridal);
+    assert.match(planner, /STYLE SIGNATURE/);
+    assert.match(planner, /Framing for this style/);
+    assert.doesNotMatch(planner, /necklace -> neck, collarbone/, "bridal framing replaces the tight crop");
+    const prompt = buildGenerationPrompt(analysis, plan, bridal);
+    assert.match(prompt, /dupatta/);
+    assert.match(prompt, /mehendi/);
+    assert.match(prompt, /ONLY jewellery/);
+    assert.doesNotMatch(prompt, /\n\n\n/, "no stray blank lines");
+    // Styles without a signature keep their prompts as before.
+    assert.doesNotMatch(buildGenerationPrompt(analysis, plan, getStyle("modern_elegant")), /STYLE SIGNATURE/);
+  });
+
   it("uses product-only rules for Signature Product Studio", () => {
     const studio = getStyle("signature_studio");
     assert.match(plannerSystemPrompt(studio), /Product-only rules/);

@@ -28,6 +28,7 @@ const SHARED_RULES = `Non-negotiable for every style:
 const MODEL_RULES = `Model-wearing rules:
 - Show only the body area needed to wear the piece; never a full-body or full-face portrait (ring -> hand and fingers; bangle/kada -> wrist and forearm; necklace -> neck, collarbone and neckline; earring -> ear, jawline and a hint of cheek; maang tikka -> forehead hairline and parting, eyes may be cropped; nose ring -> nose and partial face profile; anklet -> ankle and foot; waist chain -> waist over a saree drape).
 - Adult Indian model, realistic anatomy, natural Indian skin texture with visible pores; no plastic or airbrushed skin.
+- The product is the only jewellery the model wears: no other earrings, studs, necklace, nose ring, tikka, rings or bangles, even in bridal or festive styles.
 - Elegant, appropriate clothing wherever the upper body or torso is visible; never an unclothed or bare-body appearance. Wardrobe follows the style but must not compete with the piece.`;
 
 const PRODUCT_ONLY_RULES = `Product-only rules (this style has NO model):
@@ -37,14 +38,34 @@ const PRODUCT_ONLY_RULES = `Product-only rules (this style has NO model):
 
 const OUTPUT_RULES = `The imagePrompt must be a complete, self-contained photography brief (not a list of field names) that an image model can follow, it must express the chosen style, and it must explicitly instruct the model to reproduce the exact jewellery from the reference photo without redesigning it.`;
 
+/** Model rules, with the style's own framing in place of the default tight crop when it has one. */
+function modelRules(style: PhotographyStyle): string {
+  if (!style.framing) return MODEL_RULES;
+  // MODEL_RULES = heading + bullets; the first bullet is the default tight crop.
+  const [heading, , ...others] = MODEL_RULES.split("\n");
+  return [heading, `- Framing for this style (replaces the usual tight crop): ${style.framing} Never a full-body or wide portrait.`, ...others].join("\n");
+}
+
+/** The style's must-have cues, as a planning instruction. */
+function signatureRules(style: PhotographyStyle): string | null {
+  if (!style.signature?.length) return null;
+  return `STYLE SIGNATURE — the photo must be instantly recognisable as "${style.name}". Put every one of these into modelStyling, wardrobe, background, lighting and the imagePrompt (adapting colours to suit the piece), without letting any of them cover or compete with the jewellery:\n${style.signature.map((cue) => `- ${cue}`).join("\n")}`;
+}
+
 export function plannerSystemPrompt(style: PhotographyStyle, format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT]): string {
   return [
     PLANNER_ROLE,
-    SHARED_RULES.replace("{FRAME}", format.frame),
-    style.withModel ? MODEL_RULES : PRODUCT_ONLY_RULES,
+    SHARED_RULES.replace("{FRAME}", format.frame).replace(
+      "Close-up or macro framing.",
+      style.withModel && style.framing ? "Close framing as described for this style below." : "Close-up or macro framing.",
+    ),
+    style.withModel ? modelRules(style) : PRODUCT_ONLY_RULES,
+    signatureRules(style),
     `CHOSEN STYLE\n${styleBrief(style)}\nThis style is especially suited to: ${style.bestFor}`,
     OUTPUT_RULES,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function analysisSummary(analysis: JewelleryAnalysis): string {

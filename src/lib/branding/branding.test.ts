@@ -88,24 +88,36 @@ describe("normaliseLogo", () => {
 });
 
 describe("logoPlacement", () => {
-  it("sizes to 16% of the width with a 3.5% margin", () => {
-    const p = logoPlacement(2000, 2000, 400, 200);
-    assert.equal(p.margin, 70);
-    assert.equal(p.width, 320);
-    assert.equal(p.height, 160);
-    assert.equal(p.left, 2000 - 70 - 320);
-    assert.equal(p.top, 2000 - 70 - 160);
+  it("defaults to small: a wide logo is 11% of the width, with a 3% margin", () => {
+    const p = logoPlacement(2000, 2000, 400, 100);
+    assert.equal(p.margin, 60);
+    assert.equal(p.width, 220);
+    assert.equal(p.height, 55);
+    assert.equal(p.left, 2000 - 60 - 220);
+    assert.equal(p.top, 2000 - 60 - 55);
   });
 
-  it("keeps at least 96 px, at most 22% of the width", () => {
-    assert.equal(logoPlacement(500, 500, 100, 50).width, 96);
-    assert.equal(logoPlacement(300, 300, 100, 50).width, 66);
+  it("limits square and tall logos by height, so they don't dominate the photo", () => {
+    // The 1932 px square photo from the user's report: a square mark is now ~126 px, not ~310 px.
+    const square = logoPlacement(1932, 1932, 500, 500);
+    assert.equal(square.height, Math.round(1932 * 0.065));
+    assert.equal(square.width, square.height);
+    const tall = logoPlacement(1920, 1080, 100, 200);
+    assert.equal(tall.height, Math.round(1080 * 0.065));
   });
 
-  it("caps tall logos at 16% of the shorter side", () => {
-    const p = logoPlacement(1920, 1080, 100, 200);
-    assert.equal(p.height, Math.round(1080 * 0.16));
-    assert.equal(p.width, Math.round((1080 * 0.16) / 2));
+  it("grows with medium and large, and stays inside the photo", () => {
+    const small = logoPlacement(2000, 2000, 1, 1, "small");
+    const medium = logoPlacement(2000, 2000, 1, 1, "medium");
+    const large = logoPlacement(2000, 2000, 1, 1, "large");
+    assert.ok(small.width < medium.width && medium.width < large.width);
+    assert.equal(large.height, Math.round(2000 * 0.12));
+    for (const p of [small, medium, large]) assert.ok(p.left >= p.margin && p.top >= p.margin);
+  });
+
+  it("keeps tiny photos readable and ignores unknown sizes", () => {
+    assert.equal(logoPlacement(300, 300, 100, 50).width, 48);
+    assert.deepEqual(logoPlacement(2000, 2000, 1, 1, "huge" as never), logoPlacement(2000, 2000, 1, 1));
   });
 });
 

@@ -72,6 +72,8 @@ async function main() {
     for (const [key, check] of Object.entries(verification.report.checks)) {
       console.log(`  ${check.pass ? "✔" : "✘"} ${key}: ${check.reason}`);
     }
+  } else if (verification.status === "skipped") {
+    console.log("\nStatus: SKIPPED — quality check is off (GEHNAFRAME_FEATURE_QUALITY_CHECK).");
   } else {
     console.log(`\nStatus: UNVERIFIED — quality check could not run: ${verification.error}`);
   }

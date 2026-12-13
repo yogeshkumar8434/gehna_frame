@@ -43,3 +43,6 @@ next-env.d.ts
 # GehnaFrame local agent output
 /output/
 !.env.example
+
+# Responsive image copies (npm run images; made before dev/build)
+/public/_v/

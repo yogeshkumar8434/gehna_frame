@@ -44,7 +44,7 @@ export function BusinessProfileForm({
         <h3 className="mb-5 text-base font-medium text-obsidian">
           {t.logo.title} <span className="text-sm font-normal text-ink-muted">{t.logo.titleOptional}</span>
         </h3>
-        <LogoUploader initialHasLogo={!!profile?.hasLogo} />
+        <LogoUploader initialHasLogo={!!profile?.hasLogo} initialSize={profile?.logoSize} />
       </div>
     </section>
   );

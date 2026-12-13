@@ -1,3 +1,4 @@
+import type { LogoSize } from "@/lib/branding/placement";
 import { isStateCode, type StateCode } from "./states";
 
 /**
@@ -39,6 +40,8 @@ export type BusinessDetails = {
 /** The profile as the app and API see it (no database ids, no storage keys). */
 export type BusinessProfile = BusinessDetails & {
   hasLogo: boolean;
+  /** How big the logo is on photos (default "small"). */
+  logoSize: LogoSize;
   logoUpdatedAt: string | null;
   completedAt: string | null;
 };

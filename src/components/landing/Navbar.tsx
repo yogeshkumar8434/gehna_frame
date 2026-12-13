@@ -74,7 +74,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,color] duration-500 ease-[var(--ease-luxe)] ${
         solid
-          ? "border-b border-obsidian/10 bg-ivory/95 text-obsidian backdrop-blur-sm"
+          ? "border-b border-obsidian/10 bg-ivory/[0.97] text-obsidian"
           : "on-dark border-b border-transparent bg-transparent text-ivory"
       }`}
     >

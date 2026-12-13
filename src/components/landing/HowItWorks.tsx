@@ -29,7 +29,7 @@ function UploadVisual({ locale, example: stepsExample }: VisualProps) {
         sizes={TILE_SIZES}
         className="h-full w-full object-cover"
       />
-      <span className="absolute top-3 left-3 bg-obsidian/75 px-2 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-ivory uppercase backdrop-blur-sm">
+      <span className="absolute top-3 left-3 bg-obsidian/75 px-2 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-ivory uppercase">
         {homeText[locale].how.yourPhonePhoto}
       </span>
     </div>

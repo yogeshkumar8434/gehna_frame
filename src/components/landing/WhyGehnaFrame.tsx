@@ -41,7 +41,7 @@ export function WhyGehnaFrame({ locale }: { locale: Locale }) {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="relative -mt-24 mr-0 ml-6 border border-champagne/35 bg-obsidian/95 p-6 backdrop-blur-sm sm:ml-14 sm:p-7 lg:-mr-10">
+                <div className="relative -mt-24 mr-0 ml-6 border border-champagne/35 bg-obsidian/95 p-6 sm:ml-14 sm:p-7 lg:-mr-10">
                   <p className="eyebrow text-champagne">{t.planTitle}</p>
                   <dl className="mt-5 divide-y divide-ivory/10">
                     {t.planRows.map((row) => (

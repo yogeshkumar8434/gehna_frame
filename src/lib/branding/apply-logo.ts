@@ -1,6 +1,6 @@
 import sharp, { type OverlayOptions } from "sharp";
 import { sniffImageMime } from "@/lib/agent/config";
-import { chooseTreatment, logoPlacement, PLATE_DARK, PLATE_LIGHT, PLATE_PAD_RATIO, PLATE_RADIUS_RATIO, type LogoTreatment } from "./placement";
+import { chooseTreatment, logoPlacement, type LogoSize, PLATE_DARK, PLATE_LIGHT, PLATE_PAD_RATIO, PLATE_RADIUS_RATIO, type LogoTreatment } from "./placement";
 
 export { chooseTreatment, type LogoTreatment };
 
@@ -24,6 +24,8 @@ export { chooseTreatment, type LogoTreatment };
  */
 export type ApplyLogoOptions = {
   position?: "bottom-right";
+  /** Small (default), medium or large; see LOGO_SIZES in placement.ts. */
+  size?: LogoSize;
   /** Where warnings go (the server passes logger.warn). Defaults to console.warn. */
   onWarning?: (message: string) => void;
 };
@@ -71,7 +73,7 @@ export async function applyLogo(image: Buffer, logo: Buffer, options: ApplyLogoO
       warn("applyLogo skipped: logo size unknown");
       return image;
     }
-    const place = logoPlacement(W, H, logoMeta.width, logoMeta.height);
+    const place = logoPlacement(W, H, logoMeta.width, logoMeta.height, options.size);
     if (place.width < 8 || place.height < 8) {
       warn(`applyLogo skipped: photo too small (${W}x${H})`);
       return image;

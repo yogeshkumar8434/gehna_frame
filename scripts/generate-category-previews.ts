@@ -8,7 +8,7 @@
  *   npm run previews:categories -- nose_ring:royal_rajasthan --force
  *
  * Text prompts only (no reference or third-party photos). Saved as 640×800
- * WebP in src/assets/style-previews/{type}/{style}.webp. Review every image
+ * WebP in src/assets/style-previews/{type}/{type}__{style}.webp (unique file names: the image loader matches files by name). Review every image
  * before committing it.
  */
 import { mkdir, stat, writeFile } from "node:fs/promises";
@@ -125,7 +125,7 @@ async function main() {
   let failed = 0;
 
   async function run({ category, style }: (typeof jobs)[number]) {
-    const file = path.join(OUT_DIR, category, `${style}.webp`);
+    const file = path.join(OUT_DIR, category, `${category}__${style}.webp`);
     if (!force && (await exists(file))) return;
     await mkdir(path.dirname(file), { recursive: true });
     for (const model of models) {

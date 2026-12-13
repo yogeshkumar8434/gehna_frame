@@ -1,6 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
-import { getLogoKey } from "@/lib/profile/service";
+import { getLogoSettings } from "@/lib/profile/service";
 import { imageStore } from "@/lib/storage/s3";
 import type { ImageStore } from "@/lib/storage/types";
 import { applyLogo } from "./apply-logo";
@@ -47,11 +47,11 @@ async function limited<T>(task: () => Promise<T>): Promise<T> {
  */
 export async function brandWithUserLogo(userId: string, image: Buffer, store: ImageStore = imageStore): Promise<{ data: Buffer; branded: boolean }> {
   try {
-    const key = await getLogoKey(userId);
+    const { key, size } = await getLogoSettings(userId);
     if (!key || !isOwnedLogoKey(key, userId)) return { data: image, branded: false };
     const logo = await logoBytes(store, key);
     if (!logo) return { data: image, branded: false };
-    const data = await limited(() => applyLogo(image, logo, { onWarning: (message) => logger.warn("branding", message) }));
+    const data = await limited(() => applyLogo(image, logo, { size, onWarning: (message) => logger.warn("branding", message) }));
     return { data, branded: data !== image };
   } catch (error) {
     logger.warn("branding", `logo not applied: ${error instanceof Error ? error.message : String(error)}`);

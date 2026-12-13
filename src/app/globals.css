@@ -416,6 +416,9 @@
 .ribbon-track {
   width: max-content;
   animation: ribbon-scroll 70s linear infinite;
+  /* Own GPU layer: phones slide it instead of repainting the strip every frame. */
+  will-change: transform;
+  backface-visibility: hidden;
 }
 .ribbon:hover .ribbon-track,
 .ribbon:focus-within .ribbon-track {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogoSize } from "@/lib/branding/placement";
 import type { BusinessProfile, ProfileFieldErrors } from "@/lib/profile/validation";
 
 /** Browser calls to /api/profile and /api/profile/logo. Errors come back as codes for the page's language. */
@@ -33,6 +34,14 @@ export function uploadLogo(file: File) {
   const form = new FormData();
   form.append("logo", file);
   return call<{ profile: BusinessProfile; logoUrl: string; width: number; height: number }>("/api/profile/logo", { method: "POST", body: form });
+}
+
+export function saveLogoSize(size: LogoSize) {
+  return call<{ profile: BusinessProfile }>("/api/profile/logo", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ size }),
+  });
 }
 
 export function deleteLogo() {

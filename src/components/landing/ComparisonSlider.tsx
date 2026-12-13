@@ -132,14 +132,14 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
         </div>
 
         {/* Labels */}
-        <span className="pointer-events-none absolute top-4 left-4 bg-obsidian/75 px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-ivory uppercase backdrop-blur-sm">
+        <span className="pointer-events-none absolute top-4 left-4 bg-obsidian/75 px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-ivory uppercase">
           {t.before}
         </span>
         <span className="pointer-events-none absolute top-4 right-4 flex flex-col items-end gap-1">
           <span className="bg-champagne px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-obsidian uppercase">
             {t.after}
           </span>
-          <span className="bg-obsidian/70 px-2 py-0.5 text-[0.625rem] font-medium text-ivory backdrop-blur-sm">
+          <span className="bg-obsidian/70 px-2 py-0.5 text-[0.625rem] font-medium text-ivory">
             {pair.style}
           </span>
         </span>
@@ -159,7 +159,7 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
           aria-valuetext={t.valueText(100 - rounded)}
           aria-orientation="horizontal"
           onKeyDown={onKeyDown}
-          className="absolute top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/80 bg-obsidian/80 text-ivory shadow-lg backdrop-blur-sm transition-transform duration-300 group-active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivory"
+          className="absolute top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/80 bg-obsidian/80 text-ivory shadow-lg transition-transform duration-300 group-active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivory"
           style={{ left: `${position}%` }}
         >
           <ChevronsLeftRight aria-hidden className="size-5" strokeWidth={1.5} />

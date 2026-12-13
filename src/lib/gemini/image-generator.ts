@@ -56,9 +56,10 @@ export function buildGenerationPrompt(
 ): string {
   const subject = style.withModel
     ? `- Exactly one photorealistic commercial jewellery photograph, worn by an adult Indian model on the ${analysis.wornOnBodyArea}.
-- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait.
+${style.framing ? `- Framing: ${style.framing} The jewellery is the hero. No full-body or wide portrait.` : "- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait."}
 - Realistic anatomy and natural Indian skin texture; no plastic skin, heavy retouching or CGI look.
-- Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.`
+- Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.
+- The product is the ONLY jewellery on the model: no other earrings, studs, necklace, nose ring, maang tikka, rings, bangles or watch anywhere in the frame.`
     : `- Exactly one photorealistic commercial product photograph of the jewellery alone.
 - NO person, model, mannequin, hands or any body part anywhere in the frame.
 - The whole piece in frame with comfortable margins, focus-stacked so every part is sharp.`;
@@ -84,7 +85,7 @@ PHOTOGRAPHY STYLE
 ${styleBrief(style)}
 
 PHOTOGRAPHY PLAN
-${planLines}
+${planLines}${style.signature?.length ? `\n\nSTYLE SIGNATURE — all of these must be clearly visible, so the photo instantly reads as ${style.name}:\n${style.signature.map((cue) => `- ${cue}`).join("\n")}\n- None of them may cover, crop or compete with the jewellery.` : ""}
 
 PRODUCT FIDELITY — the attached image is the authoritative product reference
 - Product: ${analysis.jewelleryType} — ${analysis.jewelleryDescription}
@@ -92,7 +93,7 @@ PRODUCT FIDELITY — the attached image is the authoritative product reference
 - Gemstones: ${analysis.gemstoneDetails}
 - Design: ${analysis.designDetails}
 - Visible components: ${analysis.visibleComponents.join("; ") || "as shown"}
-- Reproduce this exact piece: same silhouette, proportions, motifs, settings, gemstone colours, count and arrangement, and metal colour. Do not redesign, simplify, embellish, add or remove stones, or swap the metal.
+- Reproduce this exact piece and the same number of pieces (a pair stays a pair): same silhouette, proportions, motifs, settings, gemstone colours, count and arrangement, and metal colour. Do not redesign, simplify, embellish, add or remove stones, or swap the metal.
 - Keep the entire important design visible and unobstructed${style.withModel ? " by hair, fabric or fingers" : ""}.
 
 NON-NEGOTIABLES

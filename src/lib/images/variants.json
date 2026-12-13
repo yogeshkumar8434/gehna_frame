@@ -1,0 +1,847 @@
+{
+ "anklet": {
+  "h": "f8MU1PR-LZ",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__bridal_heritage": {
+  "h": "q5rDh8PMSD",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__cinematic_luxury": {
+  "h": "dXEZ9nHrqA",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__modern_elegant": {
+  "h": "Lwo0SxPICF",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__quiet_luxury": {
+  "h": "0T0-SuW1rD",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__royal_rajasthan": {
+  "h": "2ATc5CrOkF",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "anklet__signature_studio": {
+  "h": "5HBBTJeZ0V",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__bridal_heritage": {
+  "h": "BQxlXA6VfC",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__cinematic_luxury": {
+  "h": "EFKHlkTCST",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__modern_elegant": {
+  "h": "6bR2rmdKow",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__quiet_luxury": {
+  "h": "1rf_njjEO1",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__royal_rajasthan": {
+  "h": "am8iUAX20K",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bangles__signature_studio": {
+  "h": "YC9R-dSuS6",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet": {
+  "h": "S7vQ8fRgKR",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__bridal_heritage": {
+  "h": "E-S0Ykje8W",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__cinematic_luxury": {
+  "h": "9OwPS7hU_s",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__modern_elegant": {
+  "h": "qKB4F5_H4D",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__quiet_luxury": {
+  "h": "ip7uZw7TTO",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__royal_rajasthan": {
+  "h": "Ui_69FviJD",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bracelet__signature_studio": {
+  "h": "UW8y9TBlw5",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "bridal_heritage": {
+  "h": "to8NW8zjMc",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "choker-after": {
+  "h": "rAhsslVdW3",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "choker-before": {
+  "h": "AzSoe6jviU",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "cinematic_luxury": {
+  "h": "22ArbMCiRu",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__bridal_heritage": {
+  "h": "JCRaYK8TYh",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__cinematic_luxury": {
+  "h": "hfkAhaRqYR",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__modern_elegant": {
+  "h": "uD2lCQ9XIV",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__quiet_luxury": {
+  "h": "AcwhO6pPtf",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__royal_rajasthan": {
+  "h": "HSczBxfHnn",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "earrings__signature_studio": {
+  "h": "2x-jo_eIAm",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "jhumka-after": {
+  "h": "ka7716ugoR",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "jhumka-before": {
+  "h": "pHKCyuqreP",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "jhumka-royal-after": {
+  "h": "qhkvByTkta",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "kada-after": {
+  "h": "Y8AZCmvDKY",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "kada-before": {
+  "h": "vSlmxoM_b-",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "maang_tikka": {
+  "h": "Gy3dfJIvMi",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__bridal_heritage": {
+  "h": "HKK7OJH7Tj",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__cinematic_luxury": {
+  "h": "xIYefZGZto",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__modern_elegant": {
+  "h": "E5BrlvLHz3",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__quiet_luxury": {
+  "h": "HvZA5ux82S",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__royal_rajasthan": {
+  "h": "Vo6Arzqz9W",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "maang_tikka__signature_studio": {
+  "h": "ADi7U-6P-_",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra": {
+  "h": "D4DpVnWfPi",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__bridal_heritage": {
+  "h": "VhK6huwcyy",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__cinematic_luxury": {
+  "h": "8TiDfynrI-",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__modern_elegant": {
+  "h": "TiiSBhsGfR",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__quiet_luxury": {
+  "h": "mqjbPIIz4K",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__royal_rajasthan": {
+  "h": "e_3uFxZhzN",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "mangalsutra__signature_studio": {
+  "h": "FG2IxWtXjx",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "modern_elegant": {
+  "h": "jpVTKG9nRX",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__bridal_heritage": {
+  "h": "t5gVC31Caa",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__cinematic_luxury": {
+  "h": "q2PdRRFqcr",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__modern_elegant": {
+  "h": "J_yBp0gj0L",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__quiet_luxury": {
+  "h": "taVIpab42j",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__royal_rajasthan": {
+  "h": "CbC-Wn099v",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "necklace__signature_studio": {
+  "h": "NYZdRVWPR9",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring": {
+  "h": "pcw_oZt62A",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__bridal_heritage": {
+  "h": "QMbULajskS",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__cinematic_luxury": {
+  "h": "8qQjcP7O0T",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__modern_elegant": {
+  "h": "8cOcMGEQ7D",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__quiet_luxury": {
+  "h": "-xjsLnMy_I",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__royal_rajasthan": {
+  "h": "0Tzf4K-Dcn",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "nose_ring__signature_studio": {
+  "h": "Iqv7b_eTMd",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "other": {
+  "h": "FkyO3l6rp0",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant-after": {
+  "h": "hpkobjk6Kz",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "pendant-before": {
+  "h": "VIJpEKZcFI",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "pendant__bridal_heritage": {
+  "h": "QqBgmFaEop",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant__cinematic_luxury": {
+  "h": "TexJ4tu8C_",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant__modern_elegant": {
+  "h": "zsaDJcpVmW",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant__quiet_luxury": {
+  "h": "wEeqnw9aHY",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant__royal_rajasthan": {
+  "h": "q0f2N1-Syj",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "pendant__signature_studio": {
+  "h": "p1Y8u3ihs0",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "quiet_luxury": {
+  "h": "rdyIHG7FMd",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring-after": {
+  "h": "v3CP7FrmIp",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "ring-before": {
+  "h": "QYbtsoVoxS",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "ring__bridal_heritage": {
+  "h": "EJz7lL7WDV",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring__cinematic_luxury": {
+  "h": "1QcB5T72ni",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring__modern_elegant": {
+  "h": "iLHB9Ew1TU",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring__quiet_luxury": {
+  "h": "91MMsGu82k",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring__royal_rajasthan": {
+  "h": "lNhulC3xuY",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "ring__signature_studio": {
+  "h": "eR3cK8P8Ek",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "royal_rajasthan": {
+  "h": "UlUfzwvM2F",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__bridal_heritage": {
+  "h": "I3QyH5tVG-",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__cinematic_luxury": {
+  "h": "R_AkZvonAG",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__modern_elegant": {
+  "h": "KmQIVCbly4",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__quiet_luxury": {
+  "h": "EYcgskER-4",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__royal_rajasthan": {
+  "h": "PUUgZO0HDm",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "set__signature_studio": {
+  "h": "n-9wg3_aOg",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "signature_studio": {
+  "h": "fY-oIBnLzc",
+  "w": [
+   160,
+   240,
+   320,
+   480
+  ]
+ },
+ "studs-after": {
+  "h": "VBRhtsh85y",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ },
+ "studs-before": {
+  "h": "QU_yy-anD9",
+  "w": [
+   160,
+   240,
+   320,
+   480,
+   640,
+   828
+  ]
+ }
+}

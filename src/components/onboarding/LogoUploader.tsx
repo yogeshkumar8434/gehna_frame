@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { onboardingText } from "@/i18n/messages/onboarding";
 import { LogoPreview, logoToneFromImage, type PreviewLogo } from "./LogoPreview";
-import { deleteLogo, uploadLogo } from "./profile-client";
+import { deleteLogo, saveLogoSize, uploadLogo } from "./profile-client";
+import { DEFAULT_LOGO_SIZE, LOGO_SIZE_IDS, type LogoSize } from "@/lib/branding/placement";
 import { apiErrorText } from "./ShopDetailsForm";
 
 const ACCEPT = ["image/png", "image/jpeg", "image/webp"];
@@ -30,10 +31,13 @@ function loadImage(src: string): Promise<HTMLImageElement> {
  */
 export function LogoUploader({
   initialHasLogo = false,
+  initialSize = DEFAULT_LOGO_SIZE,
   onChange,
   onBusyChange,
 }: {
   initialHasLogo?: boolean;
+  /** The saved logo size (small by default). */
+  initialSize?: LogoSize;
   /** Called with true after a successful upload, false after removal. */
   onChange?: (hasLogo: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -44,6 +48,20 @@ export function LogoUploader({
   const [logo, setLogo] = useState<PreviewLogo | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [dragging, setDragging] = useState(false);
+  const [size, setSize] = useState<LogoSize>(initialSize);
+  const [sizeNote, setSizeNote] = useState<"saved" | "error" | null>(null);
+  async function chooseSize(next: LogoSize) {
+    if (next === size) return;
+    const previous = size;
+    setSize(next); // the preview follows at once; the server keeps it for future photos
+    setSizeNote(null);
+    const result = await saveLogoSize(next);
+    if (result.ok) setSizeNote("saved");
+    else {
+      setSize(previous);
+      setSizeNote("error");
+    }
+  }
   const objectUrl = useRef<string | null>(null);
   const busy = status.kind === "uploading";
 
@@ -185,6 +203,28 @@ export function LogoUploader({
         </div>
 
         {logo && !busy ? (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium text-obsidian">{t.logo.sizeLabel}</legend>
+            <div className="mt-2 inline-flex w-full max-w-xs border border-obsidian/15 bg-white p-1">
+              {LOGO_SIZE_IDS.map((id) => (
+                <label
+                  key={id}
+                  className={`flex min-h-10 flex-1 cursor-pointer items-center justify-center text-sm transition-colors has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-champagne-deep ${
+                    size === id ? "bg-obsidian text-ivory" : "text-ink-muted hover:text-obsidian"
+                  }`}
+                >
+                  <input type="radio" name="logo-size" value={id} checked={size === id} onChange={() => void chooseSize(id)} className="sr-only" />
+                  {t.logo.sizes[id]}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-ink-muted" aria-live="polite">
+              {sizeNote === "saved" ? t.logo.sizeSaved : sizeNote === "error" ? t.errors.generic : t.logo.sizeHint}
+            </p>
+          </fieldset>
+        ) : null}
+
+        {logo && !busy ? (
           <Button variant="ghost" onPress={remove} className="min-h-11 self-start px-3 text-sm text-ink-muted hover:text-obsidian">
             <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
             {t.logo.remove}
@@ -193,7 +233,7 @@ export function LogoUploader({
       </div>
 
       <div className="order-1 mx-auto w-full max-w-[15rem] sm:max-w-[18rem] md:order-2 md:max-w-[21rem]">
-        <LogoPreview logo={logo} busy={busy} />
+        <LogoPreview logo={logo} busy={busy} size={size} />
       </div>
     </div>
   );

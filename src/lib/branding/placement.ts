@@ -4,18 +4,31 @@
  * positions its CSS overlay with the same numbers, so what people see while
  * setting up is what their photos get.
  *
- * For an image W x H (S = the shorter side) and a logo w0 x h0:
- *   margin  m  = round(3.5% of S)
- *   width   w  = clamp(16% of W, min 96 px, max 22% of W)   (the max wins on tiny images)
- *   height  h  = w * h0 / w0
- *   if h > 16% of S (tall or square logo on a wide photo): h = 16% of S, w = h * w0 / h0
- *   left = W - m - w,  top = H - m - h                       (bottom-right corner)
+ * The logo fits inside a box in the bottom-right corner. For an image W x H
+ * (S = the shorter side) and a logo with aspect a = w0 / h0:
+ *   margin  m = round(3% of S)
+ *   box       = (LOGO_SIZES[size].width x W) by (LOGO_SIZES[size].height x S)
+ *   width   w = min(box width, box height x a),  height h = w / a
+ *   left = W - m - w,  top = H - m - h
+ * So a wide wordmark is limited by width and a square or tall mark by height,
+ * and both read as the same visual weight. "small" is the default: a brand
+ * signature, never a watermark that competes with the jewellery.
  */
-export const LOGO_WIDTH_RATIO = 0.16;
-export const LOGO_MAX_WIDTH_RATIO = 0.22;
-export const LOGO_MIN_WIDTH_PX = 96;
-export const LOGO_MAX_HEIGHT_RATIO = 0.16;
-export const LOGO_MARGIN_RATIO = 0.035;
+export const LOGO_SIZE_IDS = ["small", "medium", "large"] as const;
+export type LogoSize = (typeof LOGO_SIZE_IDS)[number];
+export const DEFAULT_LOGO_SIZE: LogoSize = "small";
+export const LOGO_SIZES: Record<LogoSize, { width: number; height: number }> = {
+  small: { width: 0.11, height: 0.065 },
+  medium: { width: 0.15, height: 0.09 },
+  large: { width: 0.2, height: 0.12 },
+};
+export const LOGO_MARGIN_RATIO = 0.03;
+/** Below this the logo would be unreadable: on small photos its longer side gets at least this many pixels. */
+export const LOGO_MIN_WIDTH_PX = 48;
+
+export function isLogoSize(value: unknown): value is LogoSize {
+  return typeof value === "string" && (LOGO_SIZE_IDS as readonly string[]).includes(value);
+}
 
 export type LogoPlacement = {
   left: number;
@@ -25,29 +38,42 @@ export type LogoPlacement = {
   margin: number;
 };
 
-export function logoPlacement(imageWidth: number, imageHeight: number, logoWidth: number, logoHeight: number): LogoPlacement {
+export function logoPlacement(
+  imageWidth: number,
+  imageHeight: number,
+  logoWidth: number,
+  logoHeight: number,
+  size: LogoSize = DEFAULT_LOGO_SIZE,
+): LogoPlacement {
   const W = Math.max(1, Math.round(imageWidth));
   const H = Math.max(1, Math.round(imageHeight));
   const aspect = logoWidth > 0 && logoHeight > 0 ? logoWidth / logoHeight : 1;
   const shorter = Math.min(W, H);
   const margin = Math.round(shorter * LOGO_MARGIN_RATIO);
+  const box = LOGO_SIZES[isLogoSize(size) ? size : DEFAULT_LOGO_SIZE];
 
-  let width = Math.min(Math.max(W * LOGO_WIDTH_RATIO, LOGO_MIN_WIDTH_PX), W * LOGO_MAX_WIDTH_RATIO);
+  let width = Math.min(W * box.width, shorter * box.height * aspect);
   let height = width / aspect;
-  const maxHeight = shorter * LOGO_MAX_HEIGHT_RATIO;
-  if (height > maxHeight) {
-    height = maxHeight;
-    width = height * aspect;
+  // Tiny photos: scale up so the logo's longer side is still readable (never past 30% of the photo).
+  const longest = Math.max(width, height);
+  if (longest < LOGO_MIN_WIDTH_PX) {
+    const scale = Math.min(LOGO_MIN_WIDTH_PX, shorter * 0.3) / longest;
+    width *= scale;
+    height *= scale;
   }
   // Never wider/taller than the space inside the margins.
+  if (height > H - 2 * margin) {
+    height = H - 2 * margin;
+    width = height * aspect;
+  }
   width = Math.max(1, Math.min(Math.round(width), W - 2 * margin));
-  height = Math.max(1, Math.min(Math.round(height), H - 2 * margin));
+  height = Math.max(1, Math.round(height));
   return { left: W - margin - width, top: H - margin - height, width, height, margin };
 }
 
 /** The same placement as CSS percentages of the image box (for a preview overlay). */
-export function logoPlacementPercent(imageWidth: number, imageHeight: number, logoWidth: number, logoHeight: number) {
-  const p = logoPlacement(imageWidth, imageHeight, logoWidth, logoHeight);
+export function logoPlacementPercent(imageWidth: number, imageHeight: number, logoWidth: number, logoHeight: number, size: LogoSize = DEFAULT_LOGO_SIZE) {
+  const p = logoPlacement(imageWidth, imageHeight, logoWidth, logoHeight, size);
   return {
     right: (p.margin / imageWidth) * 100,
     bottom: (p.margin / imageHeight) * 100,

@@ -33,6 +33,14 @@ export interface PhotographyStyle {
   withModel: boolean;
   /** Jewellery this style flatters most (guidance for the planner, not a restriction). */
   bestFor: string;
+  /**
+   * Model framing for this style, replacing the default tight body-area crop.
+   * Use it when the style cannot be recognised from a tight crop (a bride is
+   * recognised by her dupatta, sindoor and mehendi, not by her collarbone).
+   */
+  framing?: string;
+  /** Cues that must be clearly visible for the photo to read as this style (checked by the quality reviewer). */
+  signature?: string[];
   artDirection: {
     palette: string;
     wardrobe: string;
@@ -86,14 +94,28 @@ export const PHOTOGRAPHY_STYLES: Record<StyleId, PhotographyStyle> = {
     description: "Rich silk, deep bridal reds and graceful styling, cropped tight on the jewellery.",
     withModel: true,
     bestFor: "Bridal sets, chokers, rani haar, maang tikka, nath, kadas and festive gold.",
+    // Bridal is recognised from the bride, not the crop: dupatta over the head,
+    // sindoor and bindi, bridal makeup, mehendi, red zari silk and festive light.
+    // These cues are non-jewellery, so they never compete with the product.
+    framing:
+      "Bridal portrait-detail: a little wider than a catalogue close-up so the photo unmistakably reads as an Indian bride, while the product stays the largest, sharpest subject (about a third of the frame or more). Necklace, choker, rani haar, set, pendant or mangalsutra: from the lips (the eyes are always out of frame) down to just below the piece (a choker sits in the upper half of the frame and spans at least half its width), the bridal dupatta draped over the head, covering the ears, and falling on both shoulders to frame the neckline; no hands in frame. Earrings: a close three-quarter profile from the hairline to the chin, the ear and earring near the centre and the earring filling at least a quarter of the frame height, hair tucked behind the ear, the dupatta over the head and pinned back behind the ear. Maang tikka or nose ring (nath): a close three-quarter face from the hairline to the chin with eyes softly lowered, the dupatta over the head framing, never covering, the piece. Ring, bangles, kada or bracelet: only the hands, wrists and forearms (no face, neck or chest in frame), hands with intricate bridal mehendi resting gracefully on the embroidered lehenga and the dupatta edge, the piece large in frame and turned to show its design; worn exactly as the reference shows (a pair of kadas stays two kadas on one wrist, not a stack of extra bangles). Anklet (payal): mehendi or alta-painted feet with the embroidered lehenga hem.",
+    signature: [
+      "The product is the ONLY jewellery in the photo: no other necklace, choker, earrings, maang tikka, nath, bangles or rings, even though she is a bride; the bridal look comes only from clothing, grooming, mehendi and setting",
+      "A deep red or crimson bridal lehenga or saree with dense gold zari or zardozi embroidery",
+      "A sheer red bridal dupatta with a gold embroidered border draped over the head or shoulders, framing (never covering) the piece",
+      "Bridal grooming only for face pieces (earrings, maang tikka, nath), where the eyes and hairline are in frame: soft bridal makeup, a small red bindi, sindoor in the hair parting. For necklaces, chokers, pendants and sets the crop stays below the nose, so leave out bindi and sindoor and let the dupatta, embroidery and light say bridal",
+      "Intricate dark-brown bridal mehendi on any visible hands, or alta on visible feet",
+      "Warm festive light far behind: softly blurred diyas, fairy lights or marigold garlands",
+      "A shy, joyful bridal gesture: lowered gaze, gentle smile, or fingertips lightly touching the dupatta",
+    ],
     artDirection: {
-      palette: "Bridal red, deep crimson, rose gold and ivory highlights; warm, celebratory tones.",
-      wardrobe: "Bridal silk or velvet lehenga or saree with fine zari or zardozi texture; a sheer dupatta edge may frame — never cover — the piece; mehendi on hands where hands are visible.",
-      set: "Soft, warm out-of-focus background suggesting festive decor (blurred marigold or warm bokeh), never sharp or busy.",
-      lighting: "Soft, glowing warm key with gentle fill and a delicate backlight that separates silhouette and veil edges.",
-      camera: "Tighter crops than a typical bridal portrait so the product stays dominant; tender, graceful gestures.",
-      mood: "Joyful, emotional, timeless Indian wedding elegance.",
-      avoid: "Full bridal portraits, heavy veil over the jewellery, extra bridal jewellery that competes with the product.",
+      palette: "Bridal red, deep crimson and maroon with rich gold, rose-gold and ivory highlights; warm, celebratory, wedding-day tones.",
+      wardrobe: "A heavy bridal lehenga or Banarasi saree in red or crimson with dense gold zari or zardozi embroidery, and a sheer red dupatta with a gold border over the head or shoulders. The outfit must look like a wedding outfit, never a casual or office top.",
+      set: "Soft, warm, out-of-focus wedding decor far behind: glowing diya or fairy-light bokeh, hints of marigold and rose garlands. Never sharp or busy.",
+      lighting: "Soft, glowing warm key from the front-side with gentle fill, plus a delicate backlight that rims the dupatta edge and lifts the stones. Keep white balance accurate so the gold stays true gold and is not tinted pink by the red fabric.",
+      camera: "85-100mm portrait-detail perspective, shallow depth of field; focus on the jewellery, the face (when visible) softly sharp. Tender, graceful bridal gestures.",
+      mood: "Joyful, emotional, timeless Indian wedding day: the bride a moment before the pheras.",
+      avoid: "A casual, modern or plain outfit; a western white bridal look; a full-body or wide bridal portrait; the veil or hair covering any part of the piece; additional necklaces, earrings, tikka or bangles that compete with the product (bridal cues must be non-jewellery: dupatta, sindoor, bindi, mehendi, embroidery).",
     },
   },
   cinematic_luxury: {
@@ -169,5 +191,9 @@ export function styleBrief(style: PhotographyStyle): string {
     `Camera: ${a.camera}`,
     `Mood: ${a.mood}`,
     `Avoid: ${a.avoid}`,
-  ].join("\n");
+    style.withModel && style.framing ? `Framing: ${style.framing}` : null,
+    style.signature?.length ? `Must clearly show (style signature): ${style.signature.join("; ")}.` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

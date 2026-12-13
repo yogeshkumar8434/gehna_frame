@@ -3,6 +3,7 @@ import { ObjectId, type Collection } from "mongodb";
 import { db } from "@/lib/db/mongodb";
 import { logger } from "@/lib/logger";
 import type { StateCode } from "./states";
+import { DEFAULT_LOGO_SIZE, isLogoSize, type LogoSize } from "@/lib/branding/placement";
 import {
   isProfileComplete,
   parseBusinessDetails,
@@ -33,6 +34,8 @@ export interface BusinessProfileDoc {
   /** Private S3 key `logos/{userId}/{uuid}.png`, or null. */
   logoKey: string | null;
   logoUpdatedAt: Date | null;
+  /** Logo size on photos; missing on older documents = DEFAULT_LOGO_SIZE. */
+  logoSize?: LogoSize;
   /** First time the required details were saved. Onboarding is complete when set. */
   completedAt: Date | null;
   createdAt: Date;
@@ -71,6 +74,7 @@ function toPublic(doc: BusinessProfileDoc): BusinessProfile {
     address: doc.address ?? null,
     pincode: doc.pincode ?? null,
     hasLogo: !!doc.logoKey,
+    logoSize: isLogoSize(doc.logoSize) ? doc.logoSize : DEFAULT_LOGO_SIZE,
     logoUpdatedAt: doc.logoUpdatedAt ? doc.logoUpdatedAt.toISOString() : null,
     completedAt: doc.completedAt ? doc.completedAt.toISOString() : null,
   };
@@ -84,6 +88,22 @@ function emptyDetails(now: Date) {
 /** The user's shop profile, or null if they have never saved one. */
 export async function getBusinessProfile(userId: string): Promise<BusinessProfile | null> {
   const doc = await businessProfiles().findOne({ userId: toObjectId(userId) });
+  return doc ? toPublic(doc) : null;
+}
+
+/** The user's logo key and chosen size, for branding photos. Server-only (never send keys to the client). */
+export async function getLogoSettings(userId: string): Promise<{ key: string | null; size: LogoSize }> {
+  const doc = await businessProfiles().findOne({ userId: toObjectId(userId) }, { projection: { logoKey: 1, logoSize: 1 } });
+  return { key: doc?.logoKey ?? null, size: isLogoSize(doc?.logoSize) ? doc.logoSize : DEFAULT_LOGO_SIZE };
+}
+
+/** Change how big the logo is on new photos. Returns null when the user has no profile yet. */
+export async function setLogoSize(userId: string, size: LogoSize): Promise<BusinessProfile | null> {
+  const doc = await businessProfiles().findOneAndUpdate(
+    { userId: toObjectId(userId) },
+    { $set: { logoSize: size, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
   return doc ? toPublic(doc) : null;
 }
 

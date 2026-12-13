@@ -11,6 +11,8 @@ import {
   PLATE_LIGHT,
   PLATE_PAD_RATIO,
   PLATE_RADIUS_RATIO,
+  DEFAULT_LOGO_SIZE,
+  type LogoSize,
   type LogoTreatment,
 } from "@/lib/branding/placement";
 
@@ -48,13 +50,13 @@ export type PreviewLogo = {
  * on real photos (same maths from src/lib/branding/placement.ts, as CSS percentages).
  * Before an upload, a dashed "Your logo" chip marks the spot.
  */
-export function LogoPreview({ logo, busy = false }: { logo: PreviewLogo | null; busy?: boolean }) {
+export function LogoPreview({ logo, busy = false, size: logoSize = DEFAULT_LOGO_SIZE }: { logo: PreviewLogo | null; busy?: boolean; size?: LogoSize }) {
   const t = onboardingText[useLocale()].logo;
   const scale = OUTPUT_LONG_EDGE / Math.max(SAMPLE.width, SAMPLE.height);
   const W = Math.round(SAMPLE.width * scale);
   const H = Math.round(SAMPLE.height * scale);
   const size = logo ?? PLACEHOLDER;
-  const place = logoPlacement(W, H, size.width, size.height);
+  const place = logoPlacement(W, H, size.width, size.height, logoSize);
   const treatment: LogoTreatment = logo?.tone ? chooseTreatment(logo.tone, SAMPLE_CORNER) : "none";
 
   // Plate: grows the box by the padding and keeps its outer edge on the margin (as on the server).
@@ -76,7 +78,7 @@ export function LogoPreview({ logo, busy = false }: { logo: PreviewLogo | null; 
       >
         <Image src={SAMPLE} alt="" fill sizes="(min-width: 768px) 360px, 90vw" className="object-cover" loading="eager" />
         <div
-          className="absolute"
+          className="absolute transition-[width,height] duration-300 ease-out motion-reduce:transition-none"
           style={{
             right: pct(place.margin, W),
             bottom: pct(place.margin, H),

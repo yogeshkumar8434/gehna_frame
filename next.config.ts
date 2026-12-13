@@ -32,11 +32,16 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: process.env.DEPLOYMENT_VERSION || "dev" },
   poweredByHeader: false,
   images: {
-    // Every next/image on the site is a local asset already shipped as compressed
-    // WebP (src/assets). Serving those files as-is makes them static
-    // /_next/static/media/*.webp URLs that Cloudflare caches at the edge, instead of
-    // resizing them with sharp on the 2 GB server on every first request (~1 s each).
-    unoptimized: true,
+    // Every next/image on the site is a local picture in src/assets. Instead of
+    // resizing on the 2 GB server (~1 s per first request), smaller copies are made
+    // at build time (scripts/generate-image-variants.mjs) and this loader points the
+    // srcset at them: static, content-hashed files that Cloudflare caches. Phones
+    // download a 480 px copy, not the full-size original.
+    loader: "custom",
+    loaderFile: "./src/lib/images/loader.ts",
+    // Keep in sync with WIDTHS in scripts/generate-image-variants.mjs.
+    deviceSizes: [480, 640, 828, 1080, 1280, 1600, 1920],
+    imageSizes: [160, 240, 320],
   },
   // The dev-only artefact writer (src/lib/agent/report.ts writes under
   // process.cwd()) makes file tracing copy project sources into the bundle.
@@ -49,6 +54,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      {
+        // Pre-made image sizes: the content hash is in the file name, so cache forever.
+        source: "/_v/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
       {
         // Progress events are streamed as NDJSON; ask proxies not to buffer them.
         source: "/api/generate",
