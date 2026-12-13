@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { testimonials, type Testimonial } from "@/content/landing";
 import { site } from "@/content/site";
+import { localizedHref, type Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { Container, CtaLink, Reveal, SectionHeading } from "./primitives";
 
 function QuoteMark({ className = "" }: { className?: string }) {
@@ -45,29 +47,29 @@ function TestimonialList({ items }: { items: Testimonial[] }) {
 }
 
 /** Shown while there are no genuine testimonials yet. */
-function EarlyAccessInvitation() {
+function EarlyAccessInvitation({ locale }: { locale: Locale }) {
+  const t = homeText[locale].testimonials;
   return (
     <Reveal distance={32} className="relative mt-16 border border-obsidian/12 bg-ivory p-8 sm:p-12 lg:p-16">
       <span aria-hidden className="absolute inset-3 border border-champagne/30 sm:inset-4" />
       <div className="relative grid gap-10 lg:grid-cols-12 lg:items-end">
         <div className="lg:col-span-8">
           <QuoteMark className="text-7xl sm:text-8xl" />
-          <p className="eyebrow -mt-6 text-champagne-deep sm:-mt-8">Early access</p>
+          <p className="eyebrow -mt-6 text-champagne-deep sm:-mt-8">{t.earlyAccess}</p>
           <p className="mt-4 font-display text-[2rem] leading-tight font-medium text-balance sm:text-[2.6rem]">
-            Be among our first jewellery partners.
+            {t.inviteTitle}
           </p>
           <p className="mt-5 max-w-xl leading-relaxed text-ink-muted">
-            GehnaFrame is new. Try it with your own pieces today. As the first jewellery sellers and brands
-            share their experience, their stories will appear here.
+            {t.inviteBody}
           </p>
         </div>
         <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
           <CtaLink href={site.links.create} className="w-full sm:w-auto">
-            Start creating
+            {t.start}
           </CtaLink>
           {site.links.contact ? (
-            <CtaLink href={site.links.contact} tone="outline-dark" className="w-full sm:w-auto">
-              Talk to us
+            <CtaLink href={localizedHref(site.links.contact, locale)} tone="outline-dark" className="w-full sm:w-auto">
+              {t.talk}
             </CtaLink>
           ) : null}
         </div>
@@ -76,21 +78,24 @@ function EarlyAccessInvitation() {
   );
 }
 
-export function TestimonialsSection() {
+export function TestimonialsSection({ locale }: { locale: Locale }) {
+  const t = homeText[locale].testimonials;
   return (
     <section aria-labelledby="stories-heading" className="bg-cream py-24 sm:py-32 lg:py-40">
       <Container>
         <SectionHeading
           id="stories-heading"
-          eyebrow="Our community"
+          eyebrow={t.eyebrow}
           title={
             <>
-              Made for the people behind <em className="text-champagne-deep">beautiful jewellery.</em>
+              {t.title.a}
+              <em className="text-champagne-deep">{t.title.em}</em>
+              {t.title.b}
             </>
           }
-          description="Family jewellers, independent designers, online sellers and growing D2C brands. GehnaFrame is built around the way you present your pieces."
+          description={t.description}
         />
-        {testimonials.length > 0 ? <TestimonialList items={testimonials} /> : <EarlyAccessInvitation />}
+        {testimonials.length > 0 ? <TestimonialList items={testimonials} /> : <EarlyAccessInvitation locale={locale} />}
       </Container>
     </section>
   );

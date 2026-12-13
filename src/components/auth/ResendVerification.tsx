@@ -2,8 +2,10 @@
 
 import { Button, Form } from "@heroui/react";
 import { useEffect, useState, type FormEvent } from "react";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
-import { authErrorMessage, Field, FormMessage, SubmitButton } from "./fields";
+import { authErrorMessage, Field, FormMessage, SubmitButton, type AuthError } from "./fields";
 
 const COOLDOWN_SECONDS = 60;
 
@@ -14,7 +16,9 @@ const COOLDOWN_SECONDS = 60;
  */
 export function ResendVerification({ email }: { email?: string }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
+  const locale = useLocale();
+  const t = authText[locale];
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -30,7 +34,7 @@ export function ResendVerification({ email }: { email?: string }) {
     const { error } = await authClient.sendVerificationEmail({ email: address, callbackURL: "/verify-email" });
     setPending(false);
     if (error) {
-      setError(error.status === 429 ? "Too many requests. Please wait a minute and try again." : authErrorMessage(error));
+      setError(error);
       return;
     }
     setSent(true);
@@ -44,11 +48,12 @@ export function ResendVerification({ email }: { email?: string }) {
 
   const status = (
     <>
-      {error ? <FormMessage status="danger" title={error} /> : null}
+      {error ? (
+        <FormMessage status="danger" title={error.status === 429 ? t.errors.tooManyRequests : authErrorMessage(error, locale)} />
+      ) : null}
       {sent && !error ? (
-        <FormMessage status="success" title="A new link is on its way.">
-          If the account still needs verifying, check your inbox (and spam folder) for an email from GehnaFrame. The link expires
-          in 1 hour.
+        <FormMessage status="success" title={t.resend.sentTitle}>
+          {t.resend.sentBody}
         </FormMessage>
       ) : null}
     </>
@@ -65,7 +70,7 @@ export function ResendVerification({ email }: { email?: string }) {
           onPress={() => void send(email)}
           className="min-h-11 rounded-sm border-obsidian/20 text-sm"
         >
-          {cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend verification email"}
+          {cooldown > 0 ? t.resend.cooldown(cooldown) : t.resend.resend}
         </Button>
       </div>
     );
@@ -75,9 +80,9 @@ export function ResendVerification({ email }: { email?: string }) {
     <div className="flex flex-col gap-5">
       {status}
       <Form onSubmit={onSubmit} className="flex flex-col gap-5">
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+        <Field label={t.fields.email} name="email" type="email" autoComplete="email" />
         <SubmitButton pending={pending || cooldown > 0}>
-          {cooldown > 0 ? `Resend available in ${cooldown}s` : "Send a new verification link"}
+          {cooldown > 0 ? t.resend.cooldown(cooldown) : t.resend.sendNew}
         </SubmitButton>
       </Form>
     </div>

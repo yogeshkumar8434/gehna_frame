@@ -90,7 +90,8 @@ export interface PaymentDoc {
   planId: string | null;
   /**
    * Which one-time pack a top-up order is for (missing on older records = "topup").
-   * "plan": a one-time refill the size of a monthly plan (planId says which), for subscribers.
+   * "plan": a one-time credit pack (planId: starter | growth | studio). "topup": the retired
+   * 10-credit top-up (no longer sold; old orders still settle).
    */
   pack?: "topup" | "trial" | "plan";
   amountPaise: number;

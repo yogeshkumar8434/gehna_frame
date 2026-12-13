@@ -1,9 +1,9 @@
 import "server-only";
+import { getBusinessProfile } from "@/lib/profile/service";
 import { ObjectId } from "mongodb";
 import {
   ensureIndexes,
   payments,
-  razorpayPlans,
   subscriptions,
   webhookEvents,
   type PaymentDoc,
@@ -12,7 +12,8 @@ import {
 } from "@/lib/db/collections";
 import { isRazorpayConfigured, serverEnv } from "@/lib/env";
 import { amountMatches } from "./amounts";
-import { findPlan, loadBillingConfig, type BillingConfig, type BillingPlan } from "./config";
+import { findPlan, loadBillingConfig, type BillingConfig } from "./config";
+import { packLabel, resolvePack, type PurchaseRequest } from "./packs";
 import { applyCredits, getBalance } from "./credits";
 import { recordInvoiceSafely } from "./invoices";
 import {
@@ -22,9 +23,6 @@ import {
   fetchOrderPayments,
   fetchPayment,
   fetchSubscriptionInvoices,
-  createPlan,
-  createSubscription,
-  fetchPlan,
   fetchSubscription,
   verifyOrderPayment,
   verifySubscriptionPayment,
@@ -35,13 +33,25 @@ import {
 import { logger } from "@/lib/logger";
 import { captureServerEvent } from "@/lib/posthog/server";
 
+/**
+ * Billing model: every purchase is a one-time credit pack (a Razorpay order):
+ * the trial pack (first purchase only) or a Starter / Growth / Brand / Studio
+ * pack. Credits never expire. Monthly subscriptions are no longer sold; the
+ * subscription code below stays only for members who subscribed before the
+ * switch: their renewals are still credited (webhook + recovery), and they can
+ * cancel from Credits & packs. The retired 10-credit top-up is not sold
+ * either, but orders created before the switch still settle.
+ */
+
+/** Stable codes: the browser shows its own (translated) text for each. */
 export type BillingErrorCode =
   | "trial_used"
   | "not_configured"
   | "invalid_plan"
-  | "already_subscribed"
+  | "no_longer_offered"
   | "not_found"
   | "invalid_signature"
+  | "payment_incomplete"
   | "provider_error";
 
 /** Errors with a message that is safe to show to the user. */
@@ -148,34 +158,32 @@ export type CheckoutSession = {
   keyId: string;
   name: string;
   description: string;
-  prefill: { email: string; name?: string };
+  prefill: { email: string; name?: string; contact?: string };
 } & ({ kind: "topup"; orderId: string; amountPaise: number; currency: "INR" } | { kind: "subscription"; subscriptionId: string });
 
 /**
- * Start a one-time purchase: the regular top-up, or the once-per-account trial
- * pack. The price comes from server config, never from the client.
+ * Start a one-time purchase: the trial pack (once per account, first purchase
+ * only) or a credit pack. Creates a Razorpay order for the exact price in
+ * server config; the client never sends an amount.
  */
-export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "plan" = "topup", planId?: unknown): Promise<CheckoutSession> {
+export async function startPurchase(customer: Customer, request: PurchaseRequest): Promise<CheckoutSession> {
   const creds = credentials();
+  const contact = (await getBusinessProfile(customer.userId).catch(() => null))?.mobile;
   const config = loadBillingConfig();
-  if (pack === "trial" && !(await isTrialAvailable(customer.userId))) {
-    throw new BillingError("trial_used", "The trial pack is for first purchases only. Choose a plan or a top-up instead.", 409);
+  const resolved = resolvePack(config, request);
+  if (resolved === "trial_disabled") {
+    throw new BillingError("trial_used", "The trial pack isn't available. Choose a credit pack instead.", 409);
   }
-  // Plan-sized refills are for subscribers who ran out before their next renewal.
-  const plan = pack === "plan" ? findPlan(config, planId) : null;
-  if (pack === "plan") {
-    if (!plan) throw new BillingError("invalid_plan", "Please choose a valid plan.", 400);
-    if (!(await currentSubscription(customer.userId))) {
-      throw new BillingError("not_found", "Extra plan credits are for members with a monthly plan. Choose a plan or a top-up instead.", 409);
-    }
+  if (typeof resolved === "string") throw new BillingError("invalid_plan", "Please choose a valid credit pack.", 400);
+  if (resolved.pack === "trial" && !(await isTrialAvailable(customer.userId))) {
+    throw new BillingError("trial_used", "The trial pack is for first purchases only. Choose a credit pack instead.", 409);
   }
-  const topUp = plan ? { priceInr: plan.priceInr, pricePaise: plan.pricePaise, credits: plan.creditsPerMonth } : pack === "trial" ? config.trial : config.topUp;
   await ensureIndexes();
-  const amountPaise = topUp.pricePaise;
+  const { pack, planId, pricePaise: amountPaise, credits } = resolved;
   const order = await createOrder(creds, {
     amountPaise,
     receipt: `${pack}_${new ObjectId().toHexString()}`,
-    notes: { userId: customer.userId, kind: "topup", pack, credits: String(topUp.credits), ...(plan ? { planId: plan.id } : {}) },
+    notes: { userId: customer.userId, kind: "topup", pack, credits: String(credits), ...(planId ? { planId } : {}) },
   }).catch(providerError);
 
   const now = new Date();
@@ -185,10 +193,10 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "
     kind: "topup",
     razorpayOrderId: order.id,
     razorpaySubscriptionId: null,
-    planId: plan?.id ?? null,
+    planId,
     pack,
     amountPaise,
-    credits: topUp.credits,
+    credits,
     status: "created",
     razorpayPaymentId: null,
     createdAt: now,
@@ -202,105 +210,21 @@ export async function startTopUp(customer: Customer, pack: "topup" | "trial" | "
     amountPaise,
     currency: "INR",
     name: "GehnaFrame",
-    description: plan ? `${plan.name} credits · ${topUp.credits} photos (one-time)` : pack === "trial" ? `Trial pack · ${topUp.credits} photos` : `${topUp.credits} image credits`,
-    prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}) },
-  };
-}
-
-/** Find (or create once) the Razorpay plan matching this plan's current price and credits. */
-async function razorpayPlanFor(creds: RazorpayCredentials, plan: BillingPlan): Promise<string> {
-  // One Razorpay plan per (plan, price, credits): a price change gets a new
-  // Razorpay plan, and existing subscriptions stay on their old one untouched.
-  const key = `${plan.id}:${plan.pricePaise}:${plan.creditsPerMonth}`;
-  const existing = await razorpayPlans().findOne({ _id: key });
-  if (existing) return existing.razorpayPlanId;
-  if (plan.razorpayPlanId) {
-    // A plan made in the Razorpay dashboard (RAZORPAY_PLAN_<ID>): only use it if it charges exactly our price.
-    const remote = await fetchPlan(creds, plan.razorpayPlanId).catch(providerError);
-    if (remote.item?.amount !== plan.pricePaise || (remote.item?.currency ?? "INR") !== "INR" || (remote.period && remote.period !== "monthly")) {
-      logger.error("billing", `RAZORPAY_PLAN_${plan.id.toUpperCase()} does not match the ${plan.name} price; refusing to use it`);
-      throw new BillingError("not_configured", "This plan is being updated. Please try again shortly.", 503);
-    }
-    await razorpayPlans()
-      .insertOne({ _id: key, razorpayPlanId: plan.razorpayPlanId, createdAt: new Date() })
-      .catch(() => undefined);
-    return (await razorpayPlans().findOne({ _id: key }))!.razorpayPlanId;
-  }
-  const created = await createPlan(creds, {
-    name: `GehnaFrame ${plan.name}`,
-    amountPaise: plan.pricePaise,
-    description: `${plan.creditsPerMonth} image credits per month`,
-  }).catch(providerError);
-  // If two requests raced, keep whichever was stored first.
-  await razorpayPlans()
-    .insertOne({ _id: key, razorpayPlanId: created.id, createdAt: new Date() })
-    .catch(() => undefined);
-  return (await razorpayPlans().findOne({ _id: key }))!.razorpayPlanId;
-}
-
-export async function startSubscription(customer: Customer, planId: unknown): Promise<CheckoutSession> {
-  const creds = credentials();
-  const config = loadBillingConfig();
-  const plan = findPlan(config, planId);
-  if (!plan) throw new BillingError("invalid_plan", "Please choose a valid plan.", 400);
-
-  // Switching is allowed: the new plan starts today and the old one stops
-  // renewing once the new plan's first payment succeeds (retireOlderSubscriptions).
-  const live = await currentSubscription(customer.userId);
-  if (live && live.planId === plan.id && !live.cancelAtPeriodEnd) {
-    throw new BillingError(
-      "already_subscribed",
-      `You're already on the ${plan.name} plan. Use "Buy more credits" to add ${plan.creditsPerMonth} credits now.`,
-      409,
-    );
-  }
-
-  const razorpayPlanId = await razorpayPlanFor(creds, plan);
-  const sub = await createSubscription(creds, {
-    planId: razorpayPlanId,
-    notes: { userId: customer.userId, planId: plan.id },
-  }).catch(providerError);
-
-  const now = new Date();
-  await subscriptions().insertOne({
-    _id: new ObjectId(),
-    userId: oid(customer.userId),
-    planId: plan.id,
-    creditsPerMonth: plan.creditsPerMonth,
-    amountPaise: plan.pricePaise,
-    razorpaySubscriptionId: sub.id,
-    razorpayPlanId,
-    status: "created",
-    currentEnd: null,
-    cancelAtPeriodEnd: false,
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  return {
-    kind: "subscription",
-    keyId: creds.keyId,
-    subscriptionId: sub.id,
-    name: "GehnaFrame",
-    description: `${plan.name} · ${plan.creditsPerMonth} credits / month`,
-    prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}) },
+    description: `${packLabel(config, { pack, planId }, `${credits} photo credits`)} (one-time)`,
+    // The customer's own mobile from their shop profile, so Razorpay never shows a number remembered from someone else's session.
+    prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}), ...(contact ? { contact } : {}) },
   };
 }
 
 /* ----------------------------------------------------------- Fulfilment */
 
-/** "Trial pack · 3 photo credits", "Starter credits (one-time) · 25 photo credits", "Credit top-up · 10 photo credits". */
+/** "Trial pack · 3 photo credits", "Growth pack · 65 photo credits", "Credit top-up · 10 photo credits" (legacy). */
 function topUpLabel(payment: Pick<PaymentDoc, "pack" | "planId">, amount: string): string {
-  if (payment.pack === "trial") return `Trial pack · ${amount}`;
-  if (payment.pack === "plan") {
-    const name = (payment.planId && findPlan(loadBillingConfig(), payment.planId)?.name) || "Plan";
-    return `${name} credits (one-time) · ${amount}`;
-  }
-  return `Credit top-up · ${amount}`;
+  return packLabel(loadBillingConfig(), payment, amount);
 }
 
 /**
- * After a new plan's payment succeeds, older plans still renewing are told to
+ * Legacy (subscribers from before packs). After a new plan's payment succeeds, older plans still renewing are told to
  * stop at the end of their paid month (or straight away if no month is
  * running). Credits already given stay. Never throws: logged and alerted.
  */
@@ -324,7 +248,7 @@ async function retireOlderSubscriptions(current: SubscriptionDoc) {
 }
 
 
-/** Credit a paid top-up exactly once (checkout callback and webhook may both arrive). */
+/** Credit a paid one-time order (trial, pack, or legacy top-up) exactly once (checkout callback and webhook may both arrive). */
 async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "checkout" | "webhook") {
   const result = await applyCredits({
     userId: payment.userId.toHexString(),
@@ -365,7 +289,7 @@ async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "chec
   return result;
 }
 
-/** Credit one paid month of a subscription exactly once. */
+/** Legacy subscriptions: credit one paid month exactly once (renewals of plans bought before packs). */
 async function fulfilSubscriptionPayment(sub: SubscriptionDoc, paymentId: string, source: "checkout" | "renewal") {
   const config = loadBillingConfig();
   const planName = findPlan(config, sub.planId)?.name ?? sub.planId;
@@ -450,12 +374,16 @@ async function ensureCaptured(payment: PaymentDoc, paymentId: string) {
   if (remote.order_id && remote.order_id !== payment.razorpayOrderId) {
     throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
   }
+  if (!amountMatches(remote, payment.amountPaise, "exact")) {
+    logger.error("billing", `checkout payment amount/currency mismatch; credits NOT added (expected ${payment.amountPaise} paise)`);
+    throw new BillingError("invalid_signature", "We couldn't confirm that payment.", 400);
+  }
   if (remote.status === "captured") return;
   if (remote.status === "authorized") {
     await captureOnce(creds, paymentId, payment.amountPaise);
     return;
   }
-  throw new BillingError("provider_error", "That payment didn't complete, so you haven't been charged for it.", 402);
+  throw new BillingError("payment_incomplete", "That payment didn't complete, so you haven't been charged for it.", 402);
 }
 
 /** Capture, tolerating "already captured" (auto-capture or a parallel request got there first). */
@@ -483,7 +411,7 @@ export async function settleTopUpOrder(payment: PaymentDoc, source: "checkout" |
   const creds = credentials();
   const { items } = await fetchOrderPayments(creds, payment.razorpayOrderId).catch(providerError);
   await payments().updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
-  const matching = items.filter((p) => !p.amount || p.amount === payment.amountPaise);
+  const matching = items.filter((p) => amountMatches(p, payment.amountPaise, "exact"));
   // Only captured money counts: an uncaptured payment Razorpay auto-refunded shows as "refunded" and must not add credits.
   const captured = matching.find((p) => p.status === "captured");
   if (captured) {
@@ -504,7 +432,7 @@ export async function settleTopUpOrder(payment: PaymentDoc, source: "checkout" |
   return "pending";
 }
 
-/** Credit every charged month of a subscription we may have missed. */
+/** Legacy subscriptions: credit every charged month we may have missed. */
 export async function settleSubscription(sub: SubscriptionDoc): Promise<number> {
   const creds = credentials();
   const { items } = await fetchSubscriptionInvoices(creds, sub.razorpaySubscriptionId).catch(providerError);
@@ -578,10 +506,11 @@ export async function confirmSubscription(userId: string, input: { subscriptionI
   return result;
 }
 
+/** Legacy subscriptions: stop renewing at the end of the paid month. */
 export async function cancelMySubscription(userId: string) {
   const creds = credentials();
   const sub = await currentSubscription(userId);
-  if (!sub) throw new BillingError("not_found", "You don't have an active plan.", 404);
+  if (!sub) throw new BillingError("not_found", "You don't have a monthly plan to cancel.", 404);
   // Cancelling "at cycle end" only works while a paid cycle is running.
   const atCycleEnd = sub.status === "active";
   const remote = await rzpCancel(creds, sub.razorpaySubscriptionId, atCycleEnd).catch(providerError);

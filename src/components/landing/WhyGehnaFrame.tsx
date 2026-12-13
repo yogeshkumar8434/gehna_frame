@@ -1,8 +1,12 @@
 import Image from "next/image";
-import { differentiators, planExcerpt } from "@/content/landing";
+import { differentiatorIcons, localizedPair, PLAN_PAIR } from "@/content/landing";
+import type { Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { Container, OutputCaption, Reveal, SectionHeading } from "./primitives";
 
-export function WhyGehnaFrame() {
+export function WhyGehnaFrame({ locale }: { locale: Locale }) {
+  const t = homeText[locale].why;
+  const image = localizedPair(PLAN_PAIR, locale).after;
   return (
     <section
       aria-labelledby="why-heading"
@@ -12,13 +16,15 @@ export function WhyGehnaFrame() {
         <SectionHeading
           id="why-heading"
           tone="dark"
-          eyebrow="Why GehnaFrame"
+          eyebrow={t.eyebrow}
           title={
             <>
-              Designed for jewellery. <em className="text-champagne">Not generic products.</em>
+              {t.title.a}
+              <em className="text-champagne">{t.title.em}</em>
+              {t.title.b}
             </>
           }
-          description="Before anything is generated, GehnaFrame studies your piece and writes a photography plan for it, just as a jewellery photographer would."
+          description={t.description}
         />
 
         <div className="mt-16 grid gap-14 sm:mt-20 lg:grid-cols-12 lg:gap-12">
@@ -28,17 +34,17 @@ export function WhyGehnaFrame() {
               <div className="relative">
                 <div className="relative aspect-[4/5] overflow-hidden bg-obsidian-soft">
                   <Image
-                    src={planExcerpt.image.src}
-                    alt={planExcerpt.image.alt}
+                    src={image.src}
+                    alt={image.alt}
                     placeholder="blur"
                     sizes="(min-width: 1024px) 34vw, 92vw"
                     className="h-full w-full object-cover"
                   />
                 </div>
                 <div className="relative -mt-24 mr-0 ml-6 border border-champagne/35 bg-obsidian/95 p-6 backdrop-blur-sm sm:ml-14 sm:p-7 lg:-mr-10">
-                  <p className="eyebrow text-champagne">The AI&apos;s photography plan</p>
+                  <p className="eyebrow text-champagne">{t.planTitle}</p>
                   <dl className="mt-5 divide-y divide-ivory/10">
-                    {planExcerpt.rows.map((row) => (
+                    {t.planRows.map((row) => (
                       <div key={row.label} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5 text-sm">
                         <dt className="text-taupe/80">{row.label}</dt>
                         <dd className="text-ivory">{row.value}</dd>
@@ -48,7 +54,7 @@ export function WhyGehnaFrame() {
                 </div>
               </div>
               <figcaption className="mt-6">
-                <OutputCaption tone="dark">Excerpt from a real GehnaFrame run, with the resulting image</OutputCaption>
+                <OutputCaption tone="dark">{t.planCaption}</OutputCaption>
               </figcaption>
             </figure>
           </Reveal>
@@ -58,8 +64,8 @@ export function WhyGehnaFrame() {
             distance={24}
             className="grid content-start gap-x-10 sm:grid-cols-2 lg:col-span-6 lg:col-start-7"
           >
-            {differentiators.map((item) => {
-              const Icon = item.icon;
+            {t.items.map((item, i) => {
+              const Icon = differentiatorIcons[i] ?? differentiatorIcons[0];
               return (
                 <article key={item.title} className="border-t border-ivory/12 py-8">
                   <Icon aria-hidden className="size-6 text-champagne" strokeWidth={1.1} />

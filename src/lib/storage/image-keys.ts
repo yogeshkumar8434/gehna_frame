@@ -27,6 +27,15 @@ export function newImageKey(variant: ImageVariant, userId: string, mimeType: All
 }
 
 /**
+ * Key of the lightweight WebP preview of a generated photo (same folder, same id):
+ *   generated/{userId}/{uuid}.png  ->  generated/{userId}/{uuid}-preview.webp
+ */
+export function previewKeyFor(generatedKey: string): string | null {
+  const match = /^(generated\/[A-Za-z0-9_-]{1,64}\/[0-9a-f-]{36})\.(png|jpg|webp)$/.exec(generatedKey);
+  return match ? `${match[1]}-preview.webp` : null;
+}
+
+/**
  * Defence in depth before signing: the key must have exactly the shape we
  * generate, for this variant and this user.
  */

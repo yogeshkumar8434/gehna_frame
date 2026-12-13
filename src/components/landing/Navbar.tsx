@@ -3,13 +3,15 @@
 import NextLink from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import { Button, Drawer, useOverlayState } from "@heroui/react";
-import { ArrowRight, Languages, Menu } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { ArrowRight, Menu } from "lucide-react";
 import { navItems, site } from "@/content/site";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
+import { localizedHref } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { commonText } from "@/i18n/messages/common";
 import { useAccount } from "@/lib/auth/use-account";
 import { AccountChip, AccountPlaceholder, Avatar, PremiumBadge } from "./AccountChip";
 import { CtaLink, Wordmark } from "./primitives";
-import { trackAttrs } from "@/lib/posthog/events";
 
 type NavbarProps = {
   /**
@@ -27,10 +29,18 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
   // While the session loads, a placeholder keeps the layout still (no "Sign In" flash).
   const account = useAccount();
   const signedIn = account.status === "signed-in";
-  const cta = signedIn ? { href: site.links.create, label: "Open Studio" } : { href: site.links.create, label: "Get Started" };
-  // English ⇄ Hindi homepage switch, always one tap away.
-  const onHindi = usePathname() === "/hi";
-  const language = onHindi ? { href: "/", label: "English", lang: "en" } : { href: "/hi", label: "हिंदी", lang: "hi" };
+  const locale = useLocale();
+  const t = commonText[locale].nav;
+  const cta = { href: site.links.create, label: signedIn ? t.openStudio : t.getStarted };
+  // Section links on other pages point at the home page in the same language.
+  const home = anchorBase ? localizedHref(anchorBase, locale) : "";
+  const labelFor: Record<string, string> = {
+    "#how-it-works": t.howItWorks,
+    "#gallery": t.gallery,
+    "#features": t.features,
+    "#pricing": t.pricing,
+    "#faq": t.faqs,
+  };
 
   useEffect(() => {
     if (variant === "solid") return;
@@ -69,10 +79,10 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
       }`}
     >
       <nav
-        aria-label="Main"
+        aria-label={t.main}
         className="mx-auto flex h-16 w-full max-w-[90rem] items-center justify-between gap-6 px-5 sm:h-[4.5rem] sm:px-8 lg:px-12 xl:px-16"
       >
-        <NextLink href={anchorBase || "#top"} aria-label={`${site.name} home page`} className="shrink-0">
+        <NextLink href={home || "#top"} aria-label={t.homeLink} className="shrink-0">
           <Wordmark tone={solid ? "dark" : "light"} />
         </NextLink>
 
@@ -80,38 +90,25 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
           {navItems.map((item) => (
             <li key={item.href}>
               <a
-                href={`${anchorBase}${item.href}`}
+                href={`${home}${item.href}`}
                 className={`relative py-2 text-[0.8125rem] font-medium tracking-[0.06em] transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-champagne after:transition-transform after:duration-500 hover:after:scale-x-100 focus-visible:after:scale-x-100 ${
                   solid ? "text-obsidian/80 hover:text-obsidian" : "text-ivory/80 hover:text-ivory"
                 }`}
               >
-                {item.label}
+                {labelFor[item.href] ?? item.label}
               </a>
             </li>
           ))}
         </ul>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <NextLink
-            href={language.href}
-            // Prefetching /hi would download its Devanagari fonts (~140 KB) for every visitor.
-            prefetch={false}
-            lang={language.lang}
-            hrefLang={language.lang}
-            {...trackAttrs("language_switched", {
-              to: onHindi ? "en" : "hi",
-              from_path: onHindi ? "/hi" : "other",
-            })}
-            aria-label={onHindi ? "Read this page in English" : "हिंदी में पढ़ें (Hindi)"}
+          <LanguageSwitch
             className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.8125rem] font-medium transition-colors ${
               solid
                 ? "border-obsidian/15 text-obsidian/80 hover:border-obsidian hover:text-obsidian"
                 : "border-ivory/25 text-ivory/85 hover:border-ivory hover:text-ivory"
             }`}
-          >
-            <Languages aria-hidden className="size-3.5" strokeWidth={1.5} />
-            {language.label}
-          </NextLink>
+          />
           {account.status === "loading" ? (
             <AccountPlaceholder />
           ) : signedIn ? (
@@ -123,7 +120,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
                 solid ? "text-obsidian/80 hover:text-obsidian" : "text-ivory/80 hover:text-ivory"
               }`}
             >
-              Sign In
+              {t.signIn}
             </NextLink>
           )}
           <CtaLink href={cta.href} tone={solid ? "dark" : "light"} size="md">
@@ -132,26 +129,15 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
         </div>
 
         {/* Mobile */}
-        <NextLink
-          href={language.href}
-          prefetch={false}
-          lang={language.lang}
-          hrefLang={language.lang}
-          {...trackAttrs("language_switched", {
-            to: onHindi ? "en" : "hi",
-            from_path: onHindi ? "/hi" : "other",
-          })}
-          aria-label={onHindi ? "Read this page in English" : "हिंदी में पढ़ें (Hindi)"}
-          className={`ml-auto mr-1 rounded-full border px-3 py-1.5 text-sm font-medium lg:hidden ${
+        <LanguageSwitch
+          className={`ml-auto mr-1 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium lg:hidden ${
             solid ? "border-obsidian/15 text-obsidian" : "border-ivory/25 text-ivory"
           }`}
-        >
-          {language.label}
-        </NextLink>
+        />
         <Button
           isIconOnly
           variant="ghost"
-          aria-label="Open menu"
+          aria-label={t.openMenu}
           onPress={menu.open}
           className={`size-11 lg:hidden ${solid ? "text-obsidian" : "text-ivory hover:bg-ivory/10"}`}
         >
@@ -162,11 +148,11 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
       <Drawer.Backdrop isOpen={menu.isOpen} onOpenChange={menu.setOpen}>
         <Drawer.Content placement="right" className="w-full max-w-sm">
           <Drawer.Dialog className="flex h-full flex-col bg-ivory text-obsidian">
-            <Drawer.CloseTrigger className="top-4 right-4 size-11" aria-label="Close menu" />
+            <Drawer.CloseTrigger className="top-4 right-4 size-11" aria-label={t.closeMenu} />
             <Drawer.Header className="px-7 pt-6">
               <Drawer.Heading>
                 <Wordmark />
-                <span className="sr-only"> menu</span>
+                <span className="sr-only"> {t.menu}</span>
               </Drawer.Heading>
             </Drawer.Header>
             <Drawer.Body className="px-7">
@@ -174,7 +160,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
                 {navItems.map((item, i) => (
                   <li key={item.href} className="border-b border-obsidian/10">
                     <a
-                      href={`${anchorBase}${item.href}`}
+                      href={`${home}${item.href}`}
                       onClick={(e) => onMobileNav(e, item.href)}
                       className="group flex min-h-16 items-center justify-between gap-3 py-3 font-display text-[1.65rem] leading-none font-medium whitespace-nowrap"
                     >
@@ -182,7 +168,7 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
                         <span className="mr-3 align-middle font-sans text-[0.6875rem] tracking-[0.2em] text-champagne-deep">
                           0{i + 1}
                         </span>
-                        {item.label}
+                        {labelFor[item.href] ?? item.label}
                       </span>
                       <ArrowRight
                         aria-hidden
@@ -194,19 +180,19 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
                 ))}
               </ul>
             </Drawer.Body>
-            <Drawer.Footer className="flex flex-col items-stretch gap-3 px-7 pb-8">
+            <Drawer.Footer className="flex w-full min-w-0 flex-col items-stretch gap-3 px-7 pb-8">
               {signedIn ? (
                 <NextLink
                   href="/account"
                   onClick={menu.close}
-                  className="mb-1 flex items-center gap-3 border border-obsidian/10 bg-white p-3"
+                  className="mb-1 flex w-full max-w-full min-w-0 items-center gap-3 overflow-hidden border border-obsidian/10 bg-white p-3"
                 >
                   <Avatar account={account} size="lg" />
                   <span className="min-w-0 flex-1" data-private>
                     <span className="block truncate text-sm font-medium">{account.name}</span>
-                    <span className="block truncate text-xs text-ink-muted">{account.email}</span>
+                    <span className="block truncate text-xs text-ink-muted" title={account.email}>{account.email}</span>
                   </span>
-                  {account.premium ? <PremiumBadge planName={account.planName} /> : null}
+                  {account.premium ? <PremiumBadge planName={account.planName} iconOnly /> : null}
                 </NextLink>
               ) : null}
               <CtaLink href={cta.href} fullWidth onClick={menu.close}>
@@ -214,11 +200,11 @@ export function Navbar({ variant = "overlay", anchorBase = "" }: NavbarProps) {
               </CtaLink>
               {account.status === "signed-out" ? (
                 <CtaLink href={site.links.signIn} tone="outline-dark" fullWidth onClick={menu.close}>
-                  Sign In
+                  {t.signIn}
                 </CtaLink>
               ) : signedIn ? (
                 <CtaLink href="/account" tone="outline-dark" fullWidth onClick={menu.close}>
-                  Your account
+                  {t.yourAccount}
                 </CtaLink>
               ) : null}
             </Drawer.Footer>

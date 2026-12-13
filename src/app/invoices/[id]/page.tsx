@@ -29,7 +29,8 @@ export default function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" });
 const dateTimeFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-const KIND_LABEL = { trial: "Trial pack", topup: "Credit top-up", subscription: "Monthly plan" } as const;
+// "topup" invoices are one-time credit packs (and older top-ups); "subscription" is the retired monthly plan.
+const KIND_LABEL = { trial: "Trial pack", topup: "Credit pack", subscription: "Monthly plan" } as const;
 
 async function Invoice({ params }: { params: PageProps<"/invoices/[id]">["params"] }) {
   const { id } = await params;

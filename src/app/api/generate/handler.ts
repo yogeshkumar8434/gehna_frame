@@ -16,7 +16,7 @@ import type { GeneratedImage, ImageInput } from "@/lib/agent/schemas";
 import type { GenerationFailure, GenerationOutcome, GenerationRecorder } from "@/lib/db/generation-types";
 import { imageDimensions, verifiedImageMime } from "@/lib/storage/image-integrity";
 import { estimateImageCostUsd } from "@/lib/monitoring/ai-costs";
-import { extensionFor, newImageKey } from "@/lib/storage/image-keys";
+import { extensionFor, newImageKey, previewKeyFor } from "@/lib/storage/image-keys";
 import { StorageError, type ImageStore } from "@/lib/storage/types";
 import { logger } from "@/lib/logger";
 import { runWithTelemetry } from "@/lib/posthog/context";
@@ -37,6 +37,10 @@ export type GenerateDeps = {
   credits?: CreditGate;
   /** Remote kill switch (PostHog flag "pause-generation"). When omitted, never paused. */
   isPaused?: (userId: string) => Promise<boolean>;
+  /** Store a small WebP preview next to the photo (src/lib/storage/previews.ts). Never throws; false if skipped. */
+  makePreview?: (store: ImageStore, generatedKey: string, data: Buffer) => Promise<boolean>;
+  /** Put the shop's logo bottom-right (src/lib/branding/service.ts). Never throws; returns the input when there is no logo. */
+  brand?: (userId: string, data: Buffer) => Promise<{ data: Buffer; branded: boolean }>;
 };
 
 /**
@@ -152,6 +156,8 @@ type Run = {
   style: StyleId;
   format: PhotoFormatId;
   category: JewelleryCategoryId | undefined;
+  /** Stamp the shop logo on the photo (on by default; the studio can turn it off per photo). */
+  useLogo: boolean;
   signal: AbortSignal;
   /** Balance after this run was charged (undefined when billing is off). */
   balance?: number;
@@ -170,7 +176,7 @@ function outcomeFor(result: AgentResult): GenerationOutcome {
   };
 }
 
-export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits, isPaused }: GenerateDeps) {
+export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits, isPaused, makePreview, brand }: GenerateDeps) {
   /** Refund a run that delivered no photo. Never throws; returns the new balance if known. */
   async function refundQuietly(run: Run): Promise<number | undefined> {
     if (!credits || run.balance === undefined) return undefined;
@@ -207,23 +213,28 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
 
   /** Validate, upload and record the generated image; return short-lived URLs for it. */
   async function storeGenerated(run: Run, image: GeneratedImage, jewelleryType?: string): Promise<StoredGenerated> {
+    // The shop logo is composited onto the pixels (not drawn by the AI), so the jewellery itself is untouched.
+    const data = run.useLogo && brand ? (await brand(run.userId, image.data)).data : image.data;
     // Trust the bytes, not the provider's declared type, and refuse truncated output.
-    const mimeType = verifiedImageMime(image.data);
+    const mimeType = verifiedImageMime(data);
     if (!mimeType) {
       throw new AgentError("generation_failed", "The generated image was incomplete. Please try again.", 502);
     }
     const key = newImageKey("generated", run.userId, mimeType);
-    await store.put(key, image.data, mimeType);
+    await store.put(key, data, mimeType);
     try {
-      await recorder.generatedStored(run.generationId, { key, mimeType, bytes: image.data.length }, image.model);
+      await recorder.generatedStored(run.generationId, { key, mimeType, bytes: data.length }, image.model);
     } catch (error) {
       // Unrecorded objects would be orphans: remove before failing.
       logger.error("api/generate", "could not record generated image", error);
       await deleteQuietly(store, [key], run.generationId);
       throw new AgentError("generation_failed", "We couldn't save your photo. Please try again.", 503);
     }
+    // A small WebP for showing on screen (fast on phones); the download is always the original.
+    const previewKey = makePreview ? previewKeyFor(key) : null;
+    const hasPreview = previewKey ? await makePreview!(store, key, data) : false;
     const [previewUrl, downloadUrl] = await Promise.all([
-      store.signedUrl(key),
+      store.signedUrl(hasPreview && previewKey ? previewKey : key, { stable: true }),
       store.signedUrl(key, { downloadName: `gehnaframe-${slugFor(jewelleryType)}.${extensionFor(mimeType)}` }),
     ]);
     return { key, mimeType, previewUrl, downloadUrl };
@@ -469,6 +480,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     const format: PhotoFormatId = isPhotoFormatId(formatField) ? formatField : DEFAULT_PHOTO_FORMAT;
     const categoryField = form.get("category");
     const category = isJewelleryCategoryId(categoryField) && categoryField !== "other" ? categoryField : undefined;
+    const useLogo = form.get("useLogo") !== "0";
 
     let reference: ImageInput & { mimeType: AllowedMimeType };
     try {
@@ -505,7 +517,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
 
-    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, format, category, signal: request.signal };
+    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, format, category, useLogo, signal: request.signal };
 
     // Reserve the credits atomically (a concurrent run may have spent them since the early check).
     if (credits) {

@@ -4,6 +4,9 @@ import { useActionState, useEffect, useRef } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { sendContactMessage, type ContactFormState } from "@/app/contact/actions";
 import { CONTACT_TOPICS } from "@/lib/contact/schema";
+import { localizedHref } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { contactText } from "@/i18n/messages/contact";
 import { track } from "@/lib/analytics";
 
 const field =
@@ -11,6 +14,9 @@ const field =
 const label = "text-sm font-medium text-obsidian";
 
 export function ContactForm({ email }: { email: string }) {
+  const locale = useLocale();
+  const t = contactText[locale].form;
+  const local = contactText[locale].errors;
   const [state, action, pending] = useActionState<ContactFormState, FormData>(sendContactMessage, { status: "idle" });
   const topic = useRef<string>(CONTACT_TOPICS[0]);
   useEffect(() => {
@@ -22,8 +28,8 @@ export function ContactForm({ email }: { email: string }) {
       <div role="status" className="flex gap-4 border border-[#2f5d3a]/30 bg-[#2f5d3a]/5 p-6 text-[#2f5d3a]">
         <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0" />
         <div>
-          <p className="font-medium">Thank you, your message is on its way.</p>
-          <p className="mt-1 text-sm">We&rsquo;ll reply to the email address you gave us as soon as we can.</p>
+          <p className="font-medium">{t.sentTitle}</p>
+          <p className="mt-1 text-sm">{t.sentBody}</p>
         </div>
       </div>
     );
@@ -31,12 +37,20 @@ export function ContactForm({ email }: { email: string }) {
 
   const values = state.status === "invalid" || state.status === "error" ? state.values : {};
   const errors = state.status === "invalid" ? state.errors : {};
+  /** The server's message, or the Hindi one on Hindi pages. */
+  const fieldError = (name: keyof typeof errors) => {
+    if (!errors[name] || !local) return errors[name];
+    if (name === "message") return (values.message ?? "").trim().length < 10 ? local.messageShort : local.messageLong;
+    return local[name];
+  };
   const err = (name: keyof typeof errors) =>
     errors[name] ? (
       <p id={`${name}-error`} className="mt-1.5 text-sm text-[#9b2c2c]">
-        {errors[name]}
+        {fieldError(name)}
       </p>
     ) : null;
+  const formError =
+    state.status !== "error" ? "" : !local ? state.message : state.code === "paused" ? local.paused : state.code === "rate_limited" ? local.rateLimited : local.failed;
 
   return (
     <form action={action} noValidate className="space-y-6">
@@ -44,7 +58,7 @@ export function ContactForm({ email }: { email: string }) {
         <div role="alert" className="flex gap-3 border border-[#9b2c2c]/30 bg-[#9b2c2c]/5 p-4 text-sm text-[#9b2c2c]">
           <AlertCircle aria-hidden className="size-5 shrink-0" />
           <p>
-            {state.message}{" "}
+            {formError}{" "}
             <a href={`mailto:${email}`} className="font-medium underline">
               {email}
             </a>
@@ -55,14 +69,14 @@ export function ContactForm({ email }: { email: string }) {
       <div className="grid gap-6 sm:grid-cols-2">
         <div>
           <label htmlFor="name" className={label}>
-            Your name
+            {t.name}
           </label>
           <input id="name" name="name" autoComplete="name" required defaultValue={values.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-error" : undefined} className={field} />
           {err("name")}
         </div>
         <div>
           <label htmlFor="email" className={label}>
-            Email
+            {t.email}
           </label>
           <input id="email" name="email" type="email" autoComplete="email" required defaultValue={values.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} className={field} />
           {err("email")}
@@ -71,11 +85,13 @@ export function ContactForm({ email }: { email: string }) {
 
       <div>
         <label htmlFor="topic" className={label}>
-          What is it about?
+          {t.topic}
         </label>
         <select id="topic" name="topic" onChange={(e) => (topic.current = e.target.value)} required defaultValue={values.topic || CONTACT_TOPICS[0]} aria-invalid={!!errors.topic} className={field}>
           {CONTACT_TOPICS.map((topic) => (
-            <option key={topic}>{topic}</option>
+            <option key={topic} value={topic}>
+              {t.topics[topic]}
+            </option>
           ))}
         </select>
         {err("topic")}
@@ -83,7 +99,7 @@ export function ContactForm({ email }: { email: string }) {
 
       <div>
         <label htmlFor="message" className={label}>
-          Message
+          {t.message}
         </label>
         <textarea id="message" name="message" rows={6} required maxLength={4000} defaultValue={values.message} aria-invalid={!!errors.message} aria-describedby={errors.message ? "message-error" : undefined} className={field} />
         {err("message")}
@@ -101,14 +117,14 @@ export function ContactForm({ email }: { email: string }) {
           disabled={pending}
           className="min-h-12 bg-obsidian px-8 text-[0.9375rem] font-medium text-ivory transition-colors hover:bg-obsidian-soft disabled:opacity-60"
         >
-          {pending ? "Sending…" : "Send message"}
+          {pending ? t.sending : t.send}
         </button>
         <p className="text-xs leading-relaxed text-ink-muted">
-          We use your details only to reply. See our{" "}
-          <a href="/privacy" className="underline underline-offset-2">
-            privacy policy
+          {t.privacyBefore}
+          <a href={localizedHref("/privacy", locale)} className="underline underline-offset-2">
+            {t.privacyLink}
           </a>
-          .
+          {t.privacyAfter}
         </p>
       </div>
     </form>

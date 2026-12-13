@@ -26,6 +26,13 @@ export interface ImageStore {
   /** Delete an object; missing objects are not an error. */
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
-  /** Short-lived GET URL. Pass `downloadName` to make browsers save it as a file. */
-  signedUrl(key: string, options?: { downloadName?: string }): Promise<string>;
+  /**
+   * Short-lived GET URL. Pass `downloadName` to make browsers save it as a file.
+   * `stable` returns the same URL for ~10 minutes so browsers can reuse a cached copy.
+   */
+  signedUrl(key: string, options?: { downloadName?: string; stable?: boolean }): Promise<string>;
+  /** Read an object (used to make previews of older photos). Optional for test fakes. */
+  get?(key: string): Promise<Buffer>;
+  /** Upload with a long browser cache lifetime (content at this key never changes). Optional for test fakes. */
+  putImmutable?(key: string, data: Buffer, mimeType: AllowedMimeType): Promise<void>;
 }

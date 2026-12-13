@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function VerifyEmailPage() {
   return (
-    <AuthShell eyebrow="Account" title="Email verification">
+    <AuthShell page="verifyEmail">
       <Suspense fallback={<FormSkeleton rows={0} />}>
         <VerifyEmailStatus />
       </Suspense>

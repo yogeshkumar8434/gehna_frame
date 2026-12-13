@@ -3,6 +3,8 @@ import { Badge, FilterBar, PageHeader, Pager, Table, UserLink, adminDate, hrefWi
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { listUsersForAdmin, type UserFilter } from "@/lib/admin/data";
 import { requireAdmin } from "@/lib/admin/guard";
+import { shopSummaries } from "@/lib/profile/service";
+import { stateName } from "@/lib/profile/states";
 
 export const metadata = { title: "Users" };
 
@@ -22,6 +24,7 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
   const params = { q: one(sp.q), filter: one(sp.filter), page: one(sp.page) };
   const filter = FILTERS.includes(params.filter as UserFilter) ? (params.filter as UserFilter) : "all";
   const list = await listUsersForAdmin({ query: params.q ?? "", filter, page: Number(params.page) || 1 });
+  const shops = await shopSummaries(list.rows.map((row) => row.id)).catch(() => new Map<string, { shopName: string; state: string }>());
 
   return (
     <section>
@@ -44,7 +47,7 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
           ]}
         />
       </PageHeader>
-      <Table head={["User", "Joined", "Credits", "Photos", "Plan", "Status"]} empty="No users found.">
+      <Table head={["User", "Shop", "Joined", "Credits", "Photos", "Plan", "Status"]} empty="No users found.">
         {list.rows.map((row) => (
           <tr key={row.id} className="hover:bg-cream/40">
             <td className={td}>
@@ -53,6 +56,16 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
                 {row.name || "No name"}
                 {row.isAdmin ? " · admin" : ""}
               </span>
+            </td>
+            <td className={td}>
+              {shops.get(row.id) ? (
+                <>
+                  <span className="block">{shops.get(row.id)!.shopName}</span>
+                  <span className="block text-xs text-ink-muted">{stateName(shops.get(row.id)!.state)}</span>
+                </>
+              ) : (
+                <span className="text-xs text-ink-muted">Not set up</span>
+              )}
             </td>
             <td className={`${td} text-ink-muted`}>{adminDate.format(row.createdAt)}</td>
             <td className={`${td} tabular-nums`}>{row.balance}</td>

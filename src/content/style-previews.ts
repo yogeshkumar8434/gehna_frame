@@ -1,5 +1,12 @@
 import type { StaticImageData } from "next/image";
+import type { Locale } from "@/i18n/config";
+import { defineMessages } from "@/i18n/define";
+import { commonText } from "@/i18n/messages/common";
+import { showcaseText } from "@/i18n/messages/showcase";
+import type { JewelleryCategoryId } from "@/lib/agent/photo-options";
 import type { StyleId } from "@/lib/agent/photography-styles";
+import { PHOTOGRAPHY_STYLES } from "@/lib/agent/photography-styles";
+import { CATEGORY_STYLE_PREVIEWS } from "./category-style-previews";
 import bridalHeritage from "@/assets/styles/bridal_heritage.webp";
 import cinematicLuxury from "@/assets/styles/cinematic_luxury.webp";
 import modernElegant from "@/assets/styles/modern_elegant.webp";
@@ -21,6 +28,7 @@ export type StylePreview = {
   alt: string;
 };
 
+/** English samples (the public English pages use these directly). */
 export const STYLE_PREVIEWS: Record<StyleId, StylePreview> = {
   modern_elegant: {
     image: modernElegant,
@@ -53,3 +61,31 @@ export const STYLE_PREVIEWS: Record<StyleId, StylePreview> = {
     alt: "Example: gold solitaire ring photographed on a dark stone, no model",
   },
 };
+
+const previewText = defineMessages({
+  en: {
+    categoryAlt: (piece: string, style: string, withModel: boolean) =>
+      `Example: ${piece.toLowerCase()} photographed in the ${style} style${withModel ? "" : ", product only"}`,
+  },
+  hi: {
+    categoryAlt: (piece: string, style: string, withModel: boolean) =>
+      `उदाहरण: ${style} स्टाइल में ${piece} की फ़ोटो${withModel ? "" : ", सिर्फ़ प्रोडक्ट"}`,
+  },
+});
+
+/**
+ * The sample for a style in `locale`, showing the customer's chosen jewellery
+ * type when there is one (a nose ring for "Nose ring", and so on).
+ */
+export function stylePreviewFor(category: JewelleryCategoryId | null, style: StyleId, locale: Locale): StylePreview {
+  const common = commonText[locale];
+  const hint = common.styles[style].hint;
+  if (!category || category === "other") {
+    return { image: STYLE_PREVIEWS[style].image, hint, alt: showcaseText[locale].styleAlts[style] };
+  }
+  return {
+    image: CATEGORY_STYLE_PREVIEWS[category][style],
+    hint,
+    alt: previewText[locale].categoryAlt(common.categories[category].label, common.styles[style].name, PHOTOGRAPHY_STYLES[style].withModel),
+  };
+}

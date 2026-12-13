@@ -4,13 +4,37 @@ import { Form } from "@heroui/react";
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
 import { track } from "@/lib/analytics";
 import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from "@/lib/auth/redirect";
-import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PausedNote, SubmitButton } from "./fields";
+import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PausedNote, SubmitButton, type AuthError } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 
+/** What to tell the visitor, kept as data so the text follows a language switch. */
+type Notice =
+  | { kind: "error"; error: AuthError }
+  | { kind: "googleError"; code: string }
+  | { kind: "notVerified" }
+  | { kind: "passwordUpdated" };
+
 type Message = { status: "danger" | "success"; title: string; body?: string };
+
+function describe(notice: Notice, locale: Locale): Message {
+  const t = authText[locale];
+  switch (notice.kind) {
+    case "error":
+      return { status: "danger", title: authErrorMessage(notice.error, locale) };
+    case "googleError":
+      return googleErrorMessage(notice.code, locale);
+    case "notVerified":
+      return { status: "danger", title: t.signIn.verifyFirst, body: t.signIn.verifyFirstBody };
+    case "passwordUpdated":
+      return { status: "success", title: t.signIn.passwordUpdated, body: t.signIn.passwordUpdatedBody };
+  }
+}
 
 /** `googleEnabled` / `emailEnabled` / `signUpsEnabled` come from authAvailability() (config + PostHog kill switches). */
 export function SignInForm({
@@ -24,20 +48,23 @@ export function SignInForm({
 }) {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
+  const locale = useLocale();
+  const t = authText[locale];
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<Message | null>(() =>
+  const [notice, setNotice] = useState<Notice | null>(() =>
     params.get("error")
-      ? googleErrorMessage(params.get("error")!)
+      ? { kind: "googleError", code: params.get("error")! }
       : params.get("reset") === "1"
-        ? { status: "success", title: "Password updated.", body: "Sign in with your new password." }
+        ? { kind: "passwordUpdated" }
         : null,
   );
+  const message = notice ? describe(notice, locale) : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setPending(true);
-    setMessage(null);
+    setNotice(null);
 
     track("sign_in_submitted", { method: "email" });
     const { error } = await authClient.signIn.email({
@@ -50,15 +77,7 @@ export function SignInForm({
 
     if (error) {
       setPending(false);
-      setMessage(
-        error.code === "EMAIL_NOT_VERIFIED"
-          ? {
-              status: "danger",
-              title: "Please verify your email first.",
-              body: "We've sent a new verification link to your inbox. It expires in 1 hour.",
-            }
-          : { status: "danger", title: authErrorMessage(error) },
-      );
+      setNotice(error.code === "EMAIL_NOT_VERIFIED" ? { kind: "notVerified" } : { kind: "error", error });
       return;
     }
     // Signed in: the auth client is now navigating to `next`; keep the button pending.
@@ -73,29 +92,29 @@ export function SignInForm({
       ) : null}
 
       {googleEnabled ? <GoogleButton next={next} /> : null}
-      {googleEnabled && emailEnabled ? <Divider label="or" /> : null}
+      {googleEnabled && emailEnabled ? <Divider label={t.fields.or} /> : null}
 
       {emailEnabled ? (
         <Form onSubmit={onSubmit} className="flex flex-col gap-5">
-          <Field label="Email" name="email" type="email" autoComplete="email" />
-          <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} />
+          <Field label={t.fields.email} name="email" type="email" autoComplete="email" />
+          <Field label={t.fields.password} name="password" type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} />
           <NextLink href="/forgot-password" className="-mt-2 self-end text-sm text-champagne-deep underline-offset-4 hover:underline">
-            Forgot password?
+            {t.signIn.forgot}
           </NextLink>
-          <SubmitButton pending={pending}>Sign in</SubmitButton>
+          <SubmitButton pending={pending}>{t.signIn.submit}</SubmitButton>
         </Form>
       ) : (
-        <PausedNote>Email and password sign-in is paused for a short while. Please continue with Google.</PausedNote>
+        <PausedNote>{t.signIn.emailPaused}</PausedNote>
       )}
 
       {signUpsEnabled ? (
         <p className="text-center text-sm text-ink-muted">
-          New to GehnaFrame?{" "}
+          {t.signIn.newHere}{" "}
           <NextLink
             href={next === DEFAULT_AFTER_SIGN_IN ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}
             className="font-medium text-obsidian underline-offset-4 hover:underline"
           >
-            Create an account
+            {t.signIn.createAccount}
           </NextLink>
         </p>
       ) : null}
@@ -104,9 +123,10 @@ export function SignInForm({
 }
 
 /** Message for a failed Google redirect (Better Auth appends ?error=<code>). */
-function googleErrorMessage(code: string): Message {
+function googleErrorMessage(code: string, locale: Locale): Message {
   if (code === "SIGN_UPS_PAUSED" || code === "GOOGLE_SIGN_IN_PAUSED") {
-    return { status: "danger", title: authErrorMessage({ code }) };
+    return { status: "danger", title: authErrorMessage({ code }, locale) };
   }
-  return { status: "danger", title: "Google sign-in didn't complete.", body: "Please try again, or use your email and password." };
+  const t = authText[locale].google;
+  return { status: "danger", title: t.didntComplete, body: t.didntCompleteBody };
 }

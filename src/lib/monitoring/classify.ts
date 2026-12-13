@@ -72,6 +72,8 @@ export const EXPECTED_ERROR_CODES: ReadonlySet<string> = new Set([
   // billing outcomes that are the customer's, not ours
   "insufficient_credits",
   "already_subscribed",
+  "no_longer_offered",
+  "payment_incomplete",
   "invalid_signature",
   "not_found",
   "rate_limited",

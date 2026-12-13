@@ -6,8 +6,12 @@ import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { CategoryImage } from "@/components/create/CategoryImage";
 import { CtaLink } from "@/components/landing/primitives";
 import { site } from "@/content/site";
-import { JEWELLERY_CATEGORIES, JEWELLERY_CATEGORY_IDS } from "@/lib/agent/photo-options";
-import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
+import type { Locale } from "@/i18n/config";
+import { appText, jewelleryLabel } from "@/i18n/messages/app";
+import { commonText } from "@/i18n/messages/common";
+import { getPreferredLocale } from "@/i18n/server";
+import { JEWELLERY_CATEGORY_IDS } from "@/lib/agent/photo-options";
+import { STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import { requireSession } from "@/lib/auth/session";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { getBillingSummary } from "@/lib/billing/service";
@@ -35,13 +39,14 @@ export default function DashboardPage() {
   );
 }
 
-function styleName(id: string | null) {
-  return id && (STYLE_IDS as readonly string[]).includes(id) ? PHOTOGRAPHY_STYLES[id as StyleId].name : null;
+function styleName(id: string | null, locale: Locale) {
+  return id && (STYLE_IDS as readonly string[]).includes(id) ? commonText[locale].styles[id as StyleId].name : null;
 }
 
 async function Dashboard() {
   const { user } = await requireSession("/dashboard");
-  const [summary, recent, total, generationPaused] = await Promise.all([
+  const [locale, summary, recent, total, generationPaused] = await Promise.all([
+    getPreferredLocale(),
     getBillingSummary(user.id).catch(() => null),
     listPhotos(user.id, { limit: 4 }).catch(() => null),
     countPhotos(user.id).catch(() => null),
@@ -52,6 +57,9 @@ async function Dashboard() {
   const balance = summary?.balance ?? null;
   const empty = balance === 0;
   const low = balance !== null && balance > 0 && summary !== null && balance <= summary.lowCreditThreshold;
+  const t = appText[locale].dashboard;
+  const tp = appText[locale].photo;
+  const trialPrice = inr.format(trial.priceInr);
 
   return (
     <>
@@ -61,24 +69,22 @@ async function Dashboard() {
             <AlertCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
             <span>
               <span className="font-medium">
-                {empty ? "You don't have any credits yet." : `You're running low: ${balance} ${balance === 1 ? "credit" : "credits"} left.`}
+                {empty ? t.noCredits : t.runningLow(balance ?? 0)}
               </span>{" "}
               <span className="text-ink-muted">
-                {empty && summary?.trialAvailable
-                  ? `Start with the trial pack: ${trial.credits} photos for ${inr.format(trial.priceInr)}.`
-                  : "1 credit = 1 photo."}
+                {empty && summary?.trialAvailable ? t.trialOffer(trial.credits, trialPrice) : t.perPhoto}
               </span>
             </span>
           </p>
           <CtaLink href="/billing" size="md">
-            {empty && summary?.trialAvailable ? `Get ${trial.credits} photos for ${inr.format(trial.priceInr)}` : "View plans"}
+            {empty && summary?.trialAvailable ? t.trialCta(trial.credits, trialPrice) : appText[locale].shell.buyCredits}
           </CtaLink>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-[2.6rem] leading-[1.05] font-medium sm:text-6xl">
-          Welcome, <em className="text-champagne-deep" data-private>{firstName}</em>
+          {t.welcome} <em className="text-champagne-deep" data-private>{firstName}</em>
         </h1>
         {/* The contact page (form + email address) works for everyone; a mailto: link does nothing without a desktop mail app. */}
         <NextLink
@@ -86,39 +92,56 @@ async function Dashboard() {
           className="flex items-center gap-2 border border-obsidian/20 px-4 py-2 text-xs font-medium tracking-[0.12em] uppercase hover:border-obsidian"
         >
           <LifeBuoy aria-hidden className="size-4" strokeWidth={1.5} />
-          Need help?
+          {t.needHelp}
         </NextLink>
       </div>
 
       {/* Stats */}
       <dl className="mt-10 grid gap-4 sm:grid-cols-3">
-        <Stat icon={<Coins aria-hidden className="size-5" strokeWidth={1.5} />} label="Credits left" value={balance ?? "Unavailable"} href="/billing" linkLabel="Add credits" />
-        <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label="Photos created" value={total ?? "Unavailable"} href="/photos" linkLabel="See all" />
         <Stat
-          icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
-          label="Your plan"
-          value={summary?.subscription?.planName ?? "No plan"}
+          icon={<Coins aria-hidden className="size-5" strokeWidth={1.5} />}
+          label={t.creditsLeft}
+          value={balance ?? t.unavailable}
           href="/billing"
-          linkLabel={summary?.subscription ? "Manage" : "Choose a plan"}
+          linkLabel={appText[locale].shell.buyCredits}
         />
+        <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label={t.photosCreated} value={total ?? t.unavailable} href="/photos" linkLabel={t.seeAll} />
+        {/* Credits are one-time packs now; only older accounts still have a monthly plan to manage. */}
+        {summary?.subscription ? (
+          <Stat
+            icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
+            label={t.yourPlan}
+            value={summary.subscription.planName}
+            href="/billing"
+            linkLabel={t.manage}
+          />
+        ) : (
+          <Stat
+            icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
+            label={t.validity}
+            value={t.noExpiry}
+            href="/billing"
+            linkLabel={appText[locale].shell.buyCredits}
+          />
+        )}
       </dl>
 
       {/* Start a photo */}
       <section aria-labelledby="start-heading" className="mt-14">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="start-heading" className="font-display text-3xl font-medium">
-            What are you photographing today?
+            {t.startHeading}
           </h2>
           {generationPaused ? null : (
             <NextLink href="/create" className="flex items-center gap-1.5 text-sm font-medium underline decoration-champagne underline-offset-4">
-              Open the studio <ArrowRight aria-hidden className="size-4" />
+              {t.openStudio} <ArrowRight aria-hidden className="size-4" />
             </NextLink>
           )}
         </div>
         {generationPaused ? (
           <div className="mt-6">
-            <PausedNotice title="Photo creation is paused for a short while.">
-              <p>Your photos and credits are safe. Please check back soon.</p>
+            <PausedNotice title={t.pausedTitle}>
+              <p>{t.pausedBody}</p>
             </PausedNotice>
           </div>
         ) : (
@@ -133,7 +156,7 @@ async function Dashboard() {
                 <CategoryImage id={id} sizes="(min-width: 1536px) 200px, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 45vw" />
                 <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-obsidian/75 via-obsidian/10 to-transparent" />
                 <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3.5 text-ivory">
-                  <span className="font-display text-xl leading-tight">{JEWELLERY_CATEGORIES[id].label}</span>
+                  <span className="font-display text-xl leading-tight">{commonText[locale].categories[id].label}</span>
                   <ArrowRight aria-hidden className="mb-1 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                 </span>
               </NextLink>
@@ -147,20 +170,20 @@ async function Dashboard() {
       <section aria-labelledby="recent-heading" className="mt-14">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="recent-heading" className="font-display text-3xl font-medium">
-            Recent photos
+            {t.recentHeading}
           </h2>
           {recent && recent.photos.length > 0 ? (
             <NextLink href="/photos" className="text-sm font-medium underline decoration-champagne underline-offset-4">
-              See all photos
+              {tp.seeAllPhotos}
             </NextLink>
           ) : null}
         </div>
         {recent === null ? (
-          <p className="mt-4 text-sm text-ink-muted">Your photos couldn&apos;t be loaded. Please refresh to try again.</p>
+          <p className="mt-4 text-sm text-ink-muted">{tp.loadFailed}</p>
         ) : recent.photos.length === 0 ? (
           <div className="mt-6 border border-dashed border-obsidian/20 bg-white px-6 py-12 text-center">
-            <p className="font-display text-2xl">Your photos will appear here</p>
-            <p className="mt-2 text-sm text-ink-muted">Pick a jewellery type above to create your first photo.</p>
+            <p className="font-display text-2xl">{t.emptyTitle}</p>
+            <p className="mt-2 text-sm text-ink-muted">{t.emptyBody}</p>
           </div>
         ) : (
           <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -170,14 +193,15 @@ async function Dashboard() {
                   <span className="block aspect-[4/5] overflow-hidden border border-obsidian/10 bg-cream">
                     {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user image served by our API */}
                     <img data-private-media
-                      src={`/api/generations/${photo.id}/image`}
-                      alt={`${photo.jewelleryType ?? "Jewellery"} photo`}
+                      src={`/api/generations/${photo.id}/image?variant=preview`}
+                      alt={tp.alt(jewelleryLabel(photo.jewelleryType, locale))}
                       loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </span>
-                  <span className="mt-2 block truncate text-sm font-medium capitalize">{photo.jewelleryType ?? "Jewellery"}</span>
-                  <span className="block truncate text-xs text-ink-muted">{styleName(photo.style) ?? ""}</span>
+                  <span className="mt-2 block truncate text-sm font-medium capitalize">{jewelleryLabel(photo.jewelleryType, locale)}</span>
+                  <span className="block truncate text-xs text-ink-muted">{styleName(photo.style, locale) ?? ""}</span>
                 </a>
               </li>
             ))}

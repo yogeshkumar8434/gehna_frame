@@ -1,9 +1,11 @@
-import { benefits } from "@/content/landing";
+import type { Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { Container, Reveal, SectionHeading } from "./primitives";
 
 const numerals = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
 
-export function BenefitsSection() {
+export function BenefitsSection({ locale }: { locale: Locale }) {
+  const t = homeText[locale].benefits;
   return (
     <section
       id="features"
@@ -16,13 +18,15 @@ export function BenefitsSection() {
           <div className="lg:sticky lg:top-32">
             <SectionHeading
               id="benefits-heading"
-              eyebrow="Why sellers choose it"
+              eyebrow={t.eyebrow}
               title={
                 <>
-                  Beautiful photography. <em className="text-champagne-deep">Without the traditional complexity.</em>
+                  {t.title.a}
+                  <em className="text-champagne-deep">{t.title.em}</em>
+                  {t.title.b}
                 </>
               }
-              description="Elegant framing, considered light and the piece shown as it is worn. Everything a jewellery photoshoot should deliver, starting from the photo you already have."
+              description={t.description}
             />
           </div>
         </div>
@@ -32,7 +36,7 @@ export function BenefitsSection() {
           distance={24}
           className="grid border-t border-obsidian/15 sm:grid-cols-2 lg:col-span-7 lg:col-start-6"
         >
-          {benefits.map((benefit, i) => (
+          {t.items.map((benefit, i) => (
             <article
               key={benefit.title}
               className={`border-b border-obsidian/15 py-9 sm:py-10 ${

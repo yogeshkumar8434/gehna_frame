@@ -1,12 +1,15 @@
 import { withApiMonitoring } from "@/lib/monitoring/api-monitor";
-import { startSubscription, startTopUp } from "@/lib/billing/service";
+import { parsePurchaseRequest } from "@/lib/billing/packs";
+import { startPurchase } from "@/lib/billing/service";
 import { getServerFlag } from "@/lib/posthog/flags-server";
 import { apiUser, errorResponse, json, sameOrigin } from "../shared";
 
 /**
- * POST /api/billing/checkout  { "kind": "topup" } | { "kind": "trial" } | { "kind": "pack", "planId": "starter" } | { "kind": "subscription", "planId": "growth" }
- * Creates a Razorpay order/subscription priced from server config and returns
- * what Razorpay Checkout needs (public key id only — never the secret).
+ * POST /api/billing/checkout  { "kind": "trial" } | { "kind": "pack", "planId": "starter" | "growth" | "studio" }
+ * Creates a one-time Razorpay order priced from server config and returns what
+ * Razorpay Checkout needs (public key id only, never the secret). Monthly
+ * subscriptions and the old 10-credit top-up are no longer sold: those kinds
+ * get errorCode "no_longer_offered".
  */
 export const POST = withApiMonitoring(async function post(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Forbidden.", errorCode: "forbidden" }, 403);
@@ -18,13 +21,16 @@ export const POST = withApiMonitoring(async function post(request: Request) {
     return json({ error: "Payments are paused for a short while. Please try again soon.", errorCode: "checkout_paused" }, 503);
   }
 
-  const body = (await request.json().catch(() => null)) as { kind?: unknown; planId?: unknown } | null;
+  const purchase = parsePurchaseRequest(await request.json().catch(() => null));
+  if (purchase === "no_longer_offered") {
+    return json(
+      { error: "Monthly plans and the 10-credit top-up are no longer offered. Please refresh the page and choose a credit pack.", errorCode: "no_longer_offered" },
+      410,
+    );
+  }
+  if (typeof purchase === "string") return json({ error: "Choose a credit pack.", errorCode: "invalid_request" }, 400);
   try {
-    if (body?.kind === "topup") return json(await startTopUp(auth.user));
-    if (body?.kind === "trial") return json(await startTopUp(auth.user, "trial"));
-    if (body?.kind === "pack") return json(await startTopUp(auth.user, "plan", body.planId));
-    if (body?.kind === "subscription") return json(await startSubscription(auth.user, body.planId));
-    return json({ error: "Choose a plan or credit pack.", errorCode: "invalid_request" }, 400);
+    return json(await startPurchase(auth.user, purchase));
   } catch (error) {
     return errorResponse(error, "checkout");
   }

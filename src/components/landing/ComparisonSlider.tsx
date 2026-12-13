@@ -5,6 +5,8 @@ import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } 
 import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { ChevronsLeftRight } from "lucide-react";
 import type { ComparisonPair } from "@/content/landing";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { homeDemoText } from "@/i18n/messages/home-demo";
 
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
@@ -14,6 +16,7 @@ const clamp = (n: number) => Math.min(100, Math.max(0, n));
  * - Keyboard: the handle is an ARIA slider (←/→, Shift for larger steps, Home/End, PageUp/PageDown).
  */
 export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
+  const t = homeDemoText[useLocale()].slider;
   const [activeId, setActiveId] = useState(pairs[0]?.id);
   const [position, setPosition] = useState(50);
   const frame = useRef<HTMLDivElement>(null);
@@ -69,7 +72,7 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
     <div>
       {pairs.length > 1 ? (
         <ToggleButtonGroup
-          aria-label="Choose an example"
+          aria-label={t.chooseExample}
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={new Set([pair.id])}
@@ -130,11 +133,11 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
 
         {/* Labels */}
         <span className="pointer-events-none absolute top-4 left-4 bg-obsidian/75 px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-ivory uppercase backdrop-blur-sm">
-          Before
+          {t.before}
         </span>
         <span className="pointer-events-none absolute top-4 right-4 flex flex-col items-end gap-1">
           <span className="bg-champagne px-3 py-1.5 text-[0.6875rem] font-semibold tracking-[0.18em] text-obsidian uppercase">
-            After
+            {t.after}
           </span>
           <span className="bg-obsidian/70 px-2 py-0.5 text-[0.625rem] font-medium text-ivory backdrop-blur-sm">
             {pair.style}
@@ -149,11 +152,11 @@ export function ComparisonSlider({ pairs }: { pairs: ComparisonPair[] }) {
         <div
           role="slider"
           tabIndex={0}
-          aria-label="Before and after comparison"
+          aria-label={t.label}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={rounded}
-          aria-valuetext={`${100 - rounded}% of the generated image visible`}
+          aria-valuetext={t.valueText(100 - rounded)}
           aria-orientation="horizontal"
           onKeyDown={onKeyDown}
           className="absolute top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/80 bg-obsidian/80 text-ivory shadow-lg backdrop-blur-sm transition-transform duration-300 group-active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivory"

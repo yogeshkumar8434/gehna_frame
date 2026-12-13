@@ -3,12 +3,16 @@
 import { Form } from "@heroui/react";
 import NextLink from "next/link";
 import { useState, type FormEvent } from "react";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
-import { authErrorMessage, Field, FormMessage, SubmitButton } from "./fields";
+import { authErrorMessage, Field, FormMessage, SubmitButton, type AuthError } from "./fields";
 
 export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
+  const locale = useLocale();
+  const t = authText[locale];
   const [sent, setSent] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -18,29 +22,29 @@ export function ForgotPasswordForm() {
     setError(null);
     const { error } = await authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
     setPending(false);
-    if (error) setError(authErrorMessage(error));
+    if (error) setError(error);
     else setSent(true);
   }
 
   if (sent) {
     return (
-      <FormMessage status="success" title="Check your inbox.">
-        If an account uses that email, we&apos;ve sent a link to reset the password. The link expires in 1 hour.
+      <FormMessage status="success" title={t.forgot.checkInbox}>
+        {t.forgot.sent}
       </FormMessage>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {error ? <FormMessage status="danger" title={error} /> : null}
+      {error ? <FormMessage status="danger" title={authErrorMessage(error, locale)} /> : null}
       <Form onSubmit={onSubmit} className="flex flex-col gap-5">
-        <Field label="Email" name="email" type="email" autoComplete="email" />
-        <SubmitButton pending={pending}>Send reset link</SubmitButton>
+        <Field label={t.fields.email} name="email" type="email" autoComplete="email" />
+        <SubmitButton pending={pending}>{t.forgot.submit}</SubmitButton>
       </Form>
       <p className="text-center text-sm text-ink-muted">
-        Remembered it?{" "}
+        {t.forgot.remembered}{" "}
         <NextLink href="/sign-in" className="font-medium text-obsidian underline-offset-4 hover:underline">
-          Sign in
+          {t.forgot.signIn}
         </NextLink>
       </p>
     </div>

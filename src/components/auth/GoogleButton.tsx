@@ -2,9 +2,11 @@
 
 import { Button } from "@heroui/react";
 import { useState } from "react";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
 import { track } from "@/lib/analytics";
-import { authErrorMessage, FormMessage } from "./fields";
+import { authErrorMessage, FormMessage, type AuthError } from "./fields";
 
 function GoogleLogo() {
   return (
@@ -17,9 +19,11 @@ function GoogleLogo() {
   );
 }
 
-export function GoogleButton({ next, label = "Continue with Google", intent = "sign_in" }: { next: string; label?: string; intent?: "sign_in" | "sign_up" }) {
+export function GoogleButton({ next, intent = "sign_in" }: { next: string; intent?: "sign_in" | "sign_up" }) {
+  const locale = useLocale();
+  const label = intent === "sign_up" ? authText[locale].google.signUp : authText[locale].google.continue;
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
 
   async function onPress() {
     setPending(true);
@@ -33,7 +37,7 @@ export function GoogleButton({ next, label = "Continue with Google", intent = "s
       errorCallbackURL: "/sign-in",
     });
     if (error) {
-      setError(authErrorMessage(error));
+      setError(error);
       setPending(false);
     }
   }
@@ -50,7 +54,7 @@ export function GoogleButton({ next, label = "Continue with Google", intent = "s
         {pending ? null : <GoogleLogo />}
         {label}
       </Button>
-      {error ? <FormMessage status="danger" title={error} /> : null}
+      {error ? <FormMessage status="danger" title={authErrorMessage(error, locale)} /> : null}
     </div>
   );
 }

@@ -83,7 +83,7 @@ async function Overview() {
               <td className={td}>
                 <UserLink id={p.userId.toHexString()} user={recentPayments.users.get(p.userId.toHexString())} />
               </td>
-              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? ""}` : p.pack === "trial" ? "Trial pack" : "Top-up"}</td>
+              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? ""}` : p.pack === "trial" ? "Trial pack" : p.pack === "plan" ? `Pack · ${p.planId ?? "?"}` : "Top-up"}</td>
               <td className={`${td} tabular-nums`}>{inr(p.amountPaise)}</td>
               <td className={td}>
                 <Badge tone={statusTone(p.status)}>{p.status}</Badge>

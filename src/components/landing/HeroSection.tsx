@@ -1,9 +1,12 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowDown } from "lucide-react";
-import { hero } from "@/content/landing";
+import { HERO_PAIR, localizedPair } from "@/content/landing";
 import { site } from "@/content/site";
+import type { Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { Parallax } from "./Parallax";
+import { Sparkles } from "./motion/Sparkles";
 import { Container, CtaLink, OutputCaption } from "./primitives";
 import { trackAttrs } from "@/lib/posthog/events";
 
@@ -32,9 +35,11 @@ function HeadlineLine({ text, className = "", stagger = WORD_STAGGER_MS }: { tex
 /** Delay helper for the copy below the headline (was Reveal delay 0.55 s, stagger 0.12 s). */
 const riseDelay = (index: number) => ({ animationDelay: `${550 + index * 120}ms` });
 
-export function HeroSection() {
-  const [lineOne, lineTwo] = hero.headline;
-  const pair = hero.pair;
+export function HeroSection({ locale }: { locale: Locale }) {
+  const t = homeText[locale];
+  const hero = t.hero;
+  const [lineOne = "", lineTwo = ""] = hero.headline;
+  const pair = localizedPair(HERO_PAIR, locale);
 
   return (
     <section
@@ -86,8 +91,8 @@ export function HeroSection() {
               <CtaLink href={site.links.create} tone="light" className="w-full sm:w-auto" {...trackAttrs("cta_clicked", { cta: "create", location: "hero" })}>
                 {hero.primaryCta}
               </CtaLink>
-              <CtaLink href={hero.secondaryCta.href} tone="outline-light" className="w-full sm:w-auto">
-                {hero.secondaryCta.label}
+              <CtaLink href="#gallery" tone="outline-light" className="w-full sm:w-auto">
+                {hero.secondaryCta}
                 <ArrowDown aria-hidden className="size-4" strokeWidth={1.5} />
               </CtaLink>
             </div>
@@ -108,6 +113,7 @@ export function HeroSection() {
             aria-hidden
             className="absolute hidden border border-champagne/45 sm:-inset-4 sm:left-4 sm:block sm:translate-x-5 sm:translate-y-5 lg:left-8 xl:-left-4"
           />
+          <Sparkles />
           <Parallax className="photo-enter h-full bg-obsidian-soft sm:aspect-[4/5] sm:h-auto">
             <Image
               src={pair.after.src}
@@ -127,7 +133,7 @@ export function HeroSection() {
 
           <span className="absolute top-[4.75rem] left-4 flex flex-col gap-1 sm:top-5 sm:right-5 sm:left-auto sm:items-end">
             <span className="w-fit bg-champagne px-2.5 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-obsidian uppercase">
-              After
+              {t.labels.after}
             </span>
             <span className="text-[0.6875rem] font-medium text-ivory drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
               GehnaFrame · {pair.style}
@@ -146,8 +152,8 @@ export function HeroSection() {
               />
             </div>
             <p className="flex items-center justify-between gap-2 px-1 pt-1.5 pb-0.5 text-[0.5625rem] font-semibold tracking-[0.16em] text-obsidian uppercase sm:text-[0.625rem]">
-              Before
-              <span className="hidden font-medium tracking-normal text-ink-muted normal-case sm:inline">Phone photo</span>
+              {t.labels.before}
+              <span className="hidden font-medium tracking-normal text-ink-muted normal-case sm:inline">{t.labels.phonePhoto}</span>
             </p>
           </div>
 
@@ -155,7 +161,7 @@ export function HeroSection() {
             id="hero-pair-caption"
             className="hidden items-center justify-between gap-4 sm:mt-8 sm:flex"
           >
-            <OutputCaption tone="dark">Real GehnaFrame result</OutputCaption>
+            <OutputCaption tone="dark">{hero.realResult}</OutputCaption>
             <span className="text-[0.6875rem] tracking-[0.14em] text-taupe/80 uppercase">{pair.piece}</span>
           </figcaption>
         </figure>

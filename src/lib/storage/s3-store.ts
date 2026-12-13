@@ -10,6 +10,8 @@ import { StorageError, type ImageStore } from "./types";
 
 /** Presigned GET URLs live 15 minutes. */
 export const SIGNED_URL_TTL_SECONDS = 15 * 60;
+/** Stable URLs are signed at the start of a 10-minute window, so they stay valid at least 15 minutes. */
+const STABLE_WINDOW_MS = 10 * 60 * 1000;
 
 type S3Error = { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
 
@@ -53,23 +55,39 @@ export function createS3ImageStore(getSettings: () => S3Settings, client?: S3Cli
     return resolved;
   };
 
+  async function upload(key: string, data: Buffer, mimeType: string, cacheControl: string) {
+    try {
+      const { client, bucket } = get();
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: data,
+          ContentType: mimeType,
+          ContentLength: data.length,
+          ServerSideEncryption: "AES256",
+          CacheControl: cacheControl,
+          // Fail instead of overwriting if the key somehow exists.
+          IfNoneMatch: "*",
+        }),
+      );
+    } catch (error) {
+      throw toStorageError(error);
+    }
+  }
+
   return {
-    async put(key, data, mimeType) {
+    put: (key, data, mimeType) => upload(key, data, mimeType, "private, max-age=900"),
+
+    // Previews never change once written; let the browser keep them for a week.
+    putImmutable: (key, data, mimeType) => upload(key, data, mimeType, "private, max-age=604800, immutable"),
+
+    async get(key) {
       try {
         const { client, bucket } = get();
-        await client.send(
-          new PutObjectCommand({
-            Bucket: bucket,
-            Key: key,
-            Body: data,
-            ContentType: mimeType,
-            ContentLength: data.length,
-            ServerSideEncryption: "AES256",
-            CacheControl: "private, max-age=900",
-            // Fail instead of overwriting if the key somehow exists.
-            IfNoneMatch: "*",
-          }),
-        );
+        const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        if (!response.Body) throw new StorageError("not_found", "Image not found.");
+        return Buffer.from(await response.Body.transformToByteArray());
       } catch (error) {
         throw toStorageError(error);
       }
@@ -97,9 +115,10 @@ export function createS3ImageStore(getSettings: () => S3Settings, client?: S3Cli
       }
     },
 
-    async signedUrl(key, { downloadName } = {}) {
+    async signedUrl(key, { downloadName, stable } = {}) {
       try {
         const { client, bucket } = get();
+        const signingDate = stable ? new Date(Math.floor(Date.now() / STABLE_WINDOW_MS) * STABLE_WINDOW_MS) : undefined;
         return await getSignedUrl(
           client,
           new GetObjectCommand({
@@ -107,7 +126,9 @@ export function createS3ImageStore(getSettings: () => S3Settings, client?: S3Cli
             Key: key,
             ...(downloadName ? { ResponseContentDisposition: attachment(downloadName) } : {}),
           }),
-          { expiresIn: SIGNED_URL_TTL_SECONDS },
+          signingDate
+            ? { expiresIn: SIGNED_URL_TTL_SECONDS + STABLE_WINDOW_MS / 1000, signingDate }
+            : { expiresIn: SIGNED_URL_TTL_SECONDS },
         );
       } catch (error) {
         throw toStorageError(error);

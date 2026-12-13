@@ -11,19 +11,23 @@ import {
   toPaise,
   wholeRupeesFloor,
 } from "./config";
-import { PLAN_COPY, PLAN_INCLUSIONS, TOPUP_FEATURES, TRIAL_FEATURES } from "@/content/plans";
+import { pricingText } from "@/i18n/messages/pricing";
+import { billingText } from "@/i18n/messages/billing";
 import { estimateImageCostUsd } from "@/lib/monitoring/ai-costs";
 import { imageDimensions } from "@/lib/storage/image-integrity";
 import { verifyOrderPayment, verifySubscriptionPayment, verifyWebhook } from "./razorpay";
 
 describe("billing config", () => {
-  it("has the December 2026 price list by default", () => {
+  it("has the December 2026 one-time pack price list by default", () => {
     const config = loadBillingConfig({});
-    assert.deepEqual(config.plans.map((p) => [p.id, p.name, p.priceInr, p.pricePaise, p.creditsPerMonth, p.interval, p.badge]), [
-      ["starter", "Starter", 899, 89900, 20, "monthly", null],
-      ["growth", "Growth", 2499, 249900, 65, "monthly", "Most Popular"],
-      ["studio", "Brand / Studio", 5999, 599900, 180, "monthly", "Best Value"],
+    assert.deepEqual(config.plans.map((p) => [p.id, p.name, p.priceInr, p.pricePaise, p.credits, p.interval, p.badge]), [
+      ["starter", "Starter", 899, 89900, 20, "one_time", null],
+      ["growth", "Growth", 2499, 249900, 65, "one_time", "Most Popular"],
+      ["studio", "Brand / Studio", 5999, 599900, 180, "one_time", "Best Value"],
     ]);
+    // Deprecated alias stays in step for older callers.
+    assert.ok(config.plans.every((p) => p.creditsPerMonth === p.credits));
+    assert.equal(findPlan(config, "growth")?.recommended, true);
     assert.equal(config.topUp.priceInr, 499);
     assert.equal(config.topUp.pricePaise, 49900);
     assert.equal(config.topUp.credits, 10);
@@ -41,7 +45,7 @@ describe("billing config", () => {
     assert.equal(savingsPercent(starter, starter), null);
     assert.equal(savingsPercent(growth, starter), 14);
     assert.equal(savingsPercent(studio, starter), 25);
-    assert.equal(savingsPercent({ priceInr: 1000, creditsPerMonth: 20 }, starter), null);
+    assert.equal(savingsPercent({ priceInr: 1000, credits: 20 }, starter), null);
   });
 
   it("reads every number from the environment", () => {
@@ -54,7 +58,7 @@ describe("billing config", () => {
       BILLING_LOW_CREDIT_THRESHOLD: "5",
     });
     assert.equal(findPlan(config, "growth")?.priceInr, 1999);
-    assert.equal(findPlan(config, "growth")?.creditsPerMonth, 100);
+    assert.equal(findPlan(config, "growth")?.credits, 100);
     assert.equal(config.topUp.priceInr, 199);
     assert.equal(config.topUp.pricePaise, 19900);
     assert.equal(config.topUp.credits, 5);
@@ -95,10 +99,8 @@ describe("billing config", () => {
     for (const plan of loadBillingConfig({}).plans) assert.equal(plan.pricePaise, plan.priceInr * 100);
   });
 
-  it("validates pinned Razorpay plan ids", () => {
-    assert.equal(loadBillingConfig({ RAZORPAY_PLAN_GROWTH: "plan_Abc123XYZ" }).plans[1].razorpayPlanId, "plan_Abc123XYZ");
-    assert.equal(loadBillingConfig({}).plans[1].razorpayPlanId, null);
-    assert.throws(() => loadBillingConfig({ RAZORPAY_PLAN_GROWTH: "sub_123" }), /RAZORPAY_PLAN_GROWTH/);
+  it("no longer reads RAZORPAY_PLAN_* (no new subscriptions are created)", () => {
+    assert.doesNotThrow(() => loadBillingConfig({ RAZORPAY_PLAN_GROWTH: "sub_123" }));
   });
 
   it("fills the advertised resolution into features from GEMINI_IMAGE_SIZE", () => {
@@ -108,9 +110,22 @@ describe("billing config", () => {
   });
 
   it("never advertises features that are not built, and never uses em dashes", () => {
-    const copy = JSON.stringify([PLAN_COPY, PLAN_INCLUSIONS, TRIAL_FEATURES, TOPUP_FEATURES]);
-    assert.doesNotMatch(copy, /priority|dedicated|24\/7|unlimited|4K/i);
-    assert.doesNotMatch(copy, /\u2014/);
+    for (const locale of ["en", "hi"] as const) {
+      const copy = JSON.stringify([pricingText[locale], billingText[locale]]);
+      assert.doesNotMatch(copy, /priority|dedicated|24\/7|unlimited|4K/i);
+      assert.doesNotMatch(copy, /\u2014/);
+      // Packs are one-time: no "roll over" or "per month" promises left in pack copy.
+      assert.doesNotMatch(JSON.stringify([pricingText[locale].packs, pricingText[locale].inclusions]), /roll over|month|महीन/i);
+    }
+  });
+
+  it("has Hindi text for every pack, with the same feature count as English", () => {
+    for (const id of ["starter", "growth", "studio"] as const) {
+      assert.ok(pricingText.hi.packs[id].name);
+      assert.equal(pricingText.hi.packs[id].features.length, pricingText.en.packs[id].features.length);
+      assert.equal(pricingText.hi.packs[id].badge === null, pricingText.en.packs[id].badge === null);
+    }
+    assert.equal(Object.keys(billingText.hi.errors).sort().join(), Object.keys(billingText.en.errors).sort().join());
   });
 
   it("ignores unknown plan ids", () => {
@@ -197,5 +212,17 @@ describe("payment amount validation", () => {
     assert.equal(amountMatches({ amount: 89900 }, 89900, "at_least"), true);
     assert.equal(amountMatches({ amount: 100 }, 89900, "at_least"), false);
     assert.equal(amountMatches({ amount: 89900, currency: "USD" }, 89900, "at_least"), false);
+  });
+});
+
+describe("photo preview keys", () => {
+  it("sits next to the original with the same id", async () => {
+    const { previewKeyFor } = await import("@/lib/storage/image-keys");
+    assert.equal(
+      previewKeyFor("generated/user_1/2b5d2c1e-8a0f-4a63-9a4b-6a3f3c0f9d11.png"),
+      "generated/user_1/2b5d2c1e-8a0f-4a63-9a4b-6a3f3c0f9d11-preview.webp",
+    );
+    assert.equal(previewKeyFor("originals/user_1/2b5d2c1e-8a0f-4a63-9a4b-6a3f3c0f9d11.png"), null);
+    assert.equal(previewKeyFor("generated/../x.png"), null);
   });
 });

@@ -43,7 +43,7 @@ export type CheckoutSession = {
   keyId: string;
   name: string;
   description: string;
-  prefill: { email: string; name?: string };
+  prefill: { email: string; name?: string; contact?: string };
 } & ({ kind: "topup"; orderId: string; amountPaise: number; currency: "INR" } | { kind: "subscription"; subscriptionId: string });
 
 export type CheckoutOutcome =

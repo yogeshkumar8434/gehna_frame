@@ -15,7 +15,7 @@ export default function InvoicesPage({ searchParams }: PageProps<"/admin/invoice
   );
 }
 
-const KIND = { trial: "Trial pack", topup: "Top-up", subscription: "Monthly plan" } as const;
+const KIND = { trial: "Trial pack", topup: "Credit pack / top-up", subscription: "Monthly plan" } as const;
 
 async function Invoices({ searchParams }: { searchParams: PageProps<"/admin/invoices">["searchParams"] }) {
   await requireAdmin("/admin/invoices");

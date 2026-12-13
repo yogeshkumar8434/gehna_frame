@@ -44,7 +44,7 @@ async function Payments({ searchParams }: { searchParams: PageProps<"/admin/paym
               <td className={td}>
                 <UserLink id={uid} user={list.users.get(uid)} />
               </td>
-              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? "?"}` : p.pack === "trial" ? "Trial pack" : "Top-up"}</td>
+              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? "?"}` : p.pack === "trial" ? "Trial pack" : p.pack === "plan" ? `Pack · ${p.planId ?? "?"}` : "Top-up"}</td>
               <td className={`${td} tabular-nums`}>{inr(p.amountPaise)}</td>
               <td className={`${td} tabular-nums`}>{p.credits}</td>
               <td className={td}>

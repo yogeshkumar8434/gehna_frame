@@ -1,9 +1,11 @@
-import { faqs } from "@/content/landing";
 import { site } from "@/content/site";
+import type { Locale } from "@/i18n/config";
+import { homeText } from "@/i18n/messages/home";
 import { FaqAccordion } from "./FaqAccordion";
 import { Container, CtaLink, Reveal, SectionHeading } from "./primitives";
 
-export function FAQSection() {
+export function FAQSection({ locale }: { locale: Locale }) {
+  const t = homeText[locale].faq;
   return (
     <section
       id="faq"
@@ -15,22 +17,24 @@ export function FAQSection() {
         <div className="lg:col-span-4">
           <SectionHeading
             id="faq-heading"
-            eyebrow="FAQs"
+            eyebrow={t.eyebrow}
             title={
               <>
-                Questions, <em className="text-champagne-deep">honestly answered.</em>
+                {t.title.a}
+                <em className="text-champagne-deep">{t.title.em}</em>
+                {t.title.b}
               </>
             }
-            description="If you can't find what you're looking for, the quickest way to understand GehnaFrame is to try it with one of your pieces."
+            description={t.description}
           />
           <Reveal delay={0.1} className="mt-10">
             <CtaLink href={site.links.create} tone="outline-dark">
-              Try GehnaFrame
+              {t.cta}
             </CtaLink>
           </Reveal>
         </div>
         <Reveal distance={24} className="lg:col-span-7 lg:col-start-6">
-          <FaqAccordion items={faqs} />
+          <FaqAccordion items={t.items} />
         </Reveal>
       </Container>
     </section>

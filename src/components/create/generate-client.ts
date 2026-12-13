@@ -19,15 +19,21 @@ export type StreamEvent =
   /** Keep-alive sent while the server works; nothing to do. */
   | { type: "heartbeat" };
 
-/** Returns a friendly problem with the file, or null when it can be uploaded. */
-export function checkUpload(file: File): string | null {
+/**
+ * Problems found with a file before upload. Each is a key of
+ * createText[locale].errors (src/i18n/messages/create.ts), which holds the text.
+ */
+export type UploadProblem = "wrong_type" | "file_too_large" | "empty_file" | "unreadable_format";
+
+/** Returns the problem with the file, or null when it can be uploaded. */
+export function checkUpload(file: File): UploadProblem | null {
   const name = file.name.toLowerCase();
   const typeOk =
     ["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     [".jpg", ".jpeg", ".png", ".webp"].some((ext) => name.endsWith(ext));
-  if (!typeOk) return "Please choose a JPG, PNG or WebP photo.";
-  if (file.size > MAX_UPLOAD_BYTES) return "That photo is over 8 MB. Please choose a smaller one.";
-  if (file.size === 0) return "That file is empty. Please choose another photo.";
+  if (!typeOk) return "wrong_type";
+  if (file.size > MAX_UPLOAD_BYTES) return "file_too_large";
+  if (file.size === 0) return "empty_file";
   return null;
 }
 
@@ -46,9 +52,6 @@ export async function looksLikeSupportedImage(file: File): Promise<boolean> {
     return true; // Can't read it here: let the server decide.
   }
 }
-
-export const UNSUPPORTED_PHOTO_MESSAGE =
-  "This photo's format isn't supported (it may be HEIC or another format renamed to JPG/PNG/WebP). Please choose a JPG, PNG or WebP photo, or take a screenshot of it and upload that.";
 
 /** Read newline-delimited JSON events from the streaming API response. */
 export async function* readEvents(response: Response): AsyncGenerator<StreamEvent> {

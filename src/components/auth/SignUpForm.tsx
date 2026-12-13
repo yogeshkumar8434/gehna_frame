@@ -4,11 +4,13 @@ import { Form } from "@heroui/react";
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
 import { track } from "@/lib/analytics";
 import { ResendVerification } from "./ResendVerification";
 import { safeNextPath } from "@/lib/auth/redirect";
-import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PASSWORD_MIN, PausedNote, SubmitButton } from "./fields";
+import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PASSWORD_MIN, PausedNote, SubmitButton, type AuthError } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 
 /** Options come from authAvailability() (config + PostHog kill switches). */
@@ -24,7 +26,9 @@ export function SignUpForm({
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
+  const locale = useLocale();
+  const t = authText[locale];
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [password, setPassword] = useState("");
 
@@ -44,7 +48,7 @@ export function SignUpForm({
     });
     setPending(false);
     if (error) {
-      setError(authErrorMessage(error));
+      setError(error);
       return;
     }
     setSentTo(email);
@@ -53,15 +57,14 @@ export function SignUpForm({
   if (sentTo) {
     return (
       <div className="flex flex-col gap-5">
-        <FormMessage status="success" title="Check your inbox.">
-          If {sentTo} can be used for a new account, we&apos;ve sent a verification link to it from hello@gehnaframe.in. The
-          link expires in 1 hour. Can&apos;t find it? Check your spam or promotions folder.
+        <FormMessage status="success" title={t.signUp.checkInbox}>
+          {t.signUp.sentTo(sentTo)}
         </FormMessage>
         <ResendVerification email={sentTo} />
         <p className="text-sm leading-relaxed text-ink-muted">
-          Already verified?{" "}
+          {t.signUp.alreadyVerified}{" "}
           <NextLink href="/sign-in" className="font-medium text-obsidian underline-offset-4 hover:underline">
-            Sign in
+            {t.signUp.signIn}
           </NextLink>
         </p>
       </div>
@@ -71,11 +74,11 @@ export function SignUpForm({
   if (!signUpsEnabled) {
     return (
       <div className="flex flex-col gap-6">
-        <PausedNote>New sign-ups are paused for a short while. Please check back soon.</PausedNote>
+        <PausedNote>{t.signUp.signUpsPaused}</PausedNote>
         <p className="text-center text-sm text-ink-muted">
-          Already have an account?{" "}
+          {t.signUp.haveAccount}{" "}
           <NextLink href="/sign-in" className="font-medium text-obsidian underline-offset-4 hover:underline">
-            Sign in
+            {t.signUp.signIn}
           </NextLink>
         </p>
       </div>
@@ -84,42 +87,42 @@ export function SignUpForm({
 
   return (
     <div className="flex flex-col gap-6">
-      {error ? <FormMessage status="danger" title={error} /> : null}
+      {error ? <FormMessage status="danger" title={authErrorMessage(error, locale)} /> : null}
 
-      {googleEnabled ? <GoogleButton next={next} label="Sign up with Google" intent="sign_up" /> : null}
-      {googleEnabled && emailEnabled ? <Divider label="or" /> : null}
-      {!emailEnabled ? <PausedNote>Sign-up with email is paused for a short while. Please continue with Google.</PausedNote> : null}
+      {googleEnabled ? <GoogleButton next={next} intent="sign_up" /> : null}
+      {googleEnabled && emailEnabled ? <Divider label={t.fields.or} /> : null}
+      {!emailEnabled ? <PausedNote>{t.signUp.emailPaused}</PausedNote> : null}
 
       {emailEnabled ? (
         <Form onSubmit={onSubmit} className="flex flex-col gap-5">
-          <Field label="Name" name="name" autoComplete="name" maxLength={100} />
-          <Field label="Email" name="email" type="email" autoComplete="email" />
+          <Field label={t.fields.name} name="name" autoComplete="name" maxLength={100} />
+          <Field label={t.fields.email} name="email" type="email" autoComplete="email" />
           <Field
-            label="Password"
+            label={t.fields.password}
             name="password"
             type="password"
             autoComplete="new-password"
             minLength={PASSWORD_MIN}
             maxLength={PASSWORD_MAX}
-            description={`At least ${PASSWORD_MIN} characters.`}
+            description={t.fields.passwordHint(PASSWORD_MIN)}
             onChange={setPassword}
           />
           <Field
-            label="Confirm password"
+            label={t.fields.confirmPassword}
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
             maxLength={PASSWORD_MAX}
-            validate={(value) => (value && value !== password ? "Passwords don't match." : null)}
+            validate={(value) => (value && value !== password ? t.fields.passwordsDontMatch : null)}
           />
-          <SubmitButton pending={pending}>Create account</SubmitButton>
+          <SubmitButton pending={pending}>{t.signUp.submit}</SubmitButton>
         </Form>
       ) : null}
 
       <p className="text-center text-sm text-ink-muted">
-        Already have an account?{" "}
+        {t.signUp.haveAccount}{" "}
         <NextLink href="/sign-in" className="font-medium text-obsidian underline-offset-4 hover:underline">
-          Sign in
+          {t.signUp.signIn}
         </NextLink>
       </p>
     </div>

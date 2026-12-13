@@ -79,4 +79,52 @@ describe("GET /api/generations/[id]/image", () => {
     assert.equal(response.status, 503);
     assert.doesNotMatch(await response.text(), /credential|AWS/i);
   });
+
+  describe("previews", () => {
+    const PREVIEW = KEY.replace(".png", "-preview.webp");
+
+    it("serves the small preview when it exists, with a cacheable redirect", async () => {
+      const s = store({ exists: async (key) => key === KEY || key === PREVIEW });
+      const response = await handler(OWNER, s)(req("?variant=preview"), GEN);
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("location"), `https://s3.test/${PREVIEW}?X-Amz-Expires=900`);
+      assert.match(response.headers.get("cache-control") ?? "", /private, max-age=300/);
+    });
+
+    it("makes the preview of an older photo on first view", async () => {
+      const made: string[] = [];
+      const s = store();
+      const h = createImageAccessHandler({
+        authenticate: async () => ({ userId: OWNER }),
+        findOwnedImage,
+        store: s,
+        ensurePreview: async (_store, key) => (made.push(key), true),
+      });
+      const response = await h(req("?variant=preview"), GEN);
+      assert.deepEqual(made, [KEY]);
+      assert.equal(response.headers.get("location"), `https://s3.test/${PREVIEW}?X-Amz-Expires=900`);
+    });
+
+    it("falls back to the original when a preview can't be made", async () => {
+      const h = createImageAccessHandler({
+        authenticate: async () => ({ userId: OWNER }),
+        findOwnedImage,
+        store: store(),
+        ensurePreview: async () => false,
+      });
+      const response = await h(req("?variant=preview"), GEN);
+      assert.equal(response.headers.get("location"), `https://s3.test/${KEY}?X-Amz-Expires=900`);
+    });
+
+    it("still checks ownership for previews", async () => {
+      const response = await handler(OTHER)(req("?variant=preview"), GEN);
+      assert.equal(response.status, 404);
+    });
+
+    it("downloads are always the original, never the preview", async () => {
+      const s = store({ exists: async (key) => key === KEY || key === PREVIEW });
+      const response = await handler(OWNER, s)(req("?variant=preview&download=1"), GEN);
+      assert.match(response.headers.get("location") ?? "", /\.png\?.*dl=gehnaframe-jhumka-earrings\.png$/);
+    });
+  });
 });

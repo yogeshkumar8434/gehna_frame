@@ -1,6 +1,8 @@
 "use client";
 
 import NextLink from "next/link";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { commonText } from "@/i18n/messages/common";
 import { Gem } from "lucide-react";
 import type { AccountState } from "@/lib/auth/use-account";
 
@@ -33,16 +35,37 @@ export function Avatar({ account, size = "md", onDark = false }: { account: Sign
   );
 }
 
-/** Small "Premium" mark shown to members with a paid plan. */
-export function PremiumBadge({ planName, tone = "dark" }: { planName?: string | null; tone?: "dark" | "light" }) {
+/**
+ * Small "Premium" mark shown to members with a paid plan. `iconOnly` shows
+ * just the gem (header and tight spaces); screen readers still hear "Premium".
+ */
+export function PremiumBadge({
+  planName,
+  tone = "dark",
+  iconOnly = false,
+}: {
+  planName?: string | null;
+  tone?: "dark" | "light";
+  iconOnly?: boolean;
+}) {
   const colors = tone === "light" ? "border-champagne/60 text-champagne" : "border-champagne-deep/40 bg-champagne/10 text-champagne-deep";
+  const t = commonText[useLocale()].premium;
+  const label = planName ? t.memberWithPlan(planName) : t.member;
+  if (iconOnly) {
+    return (
+      <span title={label} className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full border ${colors}`}>
+        <Gem aria-hidden className="size-3.5" strokeWidth={1.75} />
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
   return (
     <span
-      title={planName ? `${planName} plan` : "Premium member"}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.625rem] font-semibold tracking-[0.14em] uppercase ${colors}`}
+      title={planName ? t.plan(planName) : t.member}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.625rem] font-semibold tracking-[0.14em] uppercase ${colors}`}
     >
       <Gem aria-hidden className="size-3" strokeWidth={1.75} />
-      Premium
+      {t.badge}
     </span>
   );
 }
@@ -50,17 +73,18 @@ export function PremiumBadge({ planName, tone = "dark" }: { planName?: string | 
 /** Navbar account link for a signed-in user: avatar, first name and premium mark. */
 export function AccountChip({ account, solid }: { account: SignedIn; solid: boolean }) {
   const firstName = account.name.split(/[\s@]/)[0];
+  const c = commonText[useLocale()];
   return (
     <NextLink
       href="/dashboard"
-      aria-label={`Your account${account.premium ? " (Premium member)" : ""}`}
+      aria-label={`${c.nav.yourAccount}${account.premium ? ` (${c.premium.member})` : ""}`}
       className={`flex items-center gap-2.5 rounded-full py-1 pr-3 pl-1 text-[0.8125rem] font-medium transition-colors ${
         solid ? "text-obsidian hover:bg-obsidian/5" : "text-ivory hover:bg-ivory/10"
       }`}
     >
       <Avatar account={account} onDark={!solid} />
       <span className="max-w-[8rem] truncate" data-private>{firstName}</span>
-      {account.premium ? <PremiumBadge planName={account.planName} tone={solid ? "dark" : "light"} /> : null}
+      {account.premium ? <PremiumBadge planName={account.planName} tone={solid ? "dark" : "light"} iconOnly /> : null}
     </NextLink>
   );
 }

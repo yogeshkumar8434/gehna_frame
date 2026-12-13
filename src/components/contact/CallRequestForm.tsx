@@ -4,6 +4,9 @@ import { useActionState, useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, PhoneCall } from "lucide-react";
 import { requestCall, type CallRequestState } from "@/app/custom-order/actions";
 import { CUSTOM_ORDER_VOLUMES } from "@/lib/contact/schema";
+import { localizedHref } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { contactText } from "@/i18n/messages/contact";
 import { track } from "@/lib/analytics";
 
 const field =
@@ -11,6 +14,10 @@ const field =
 const label = "text-sm font-medium text-obsidian";
 
 export function CallRequestForm({ email }: { email: string }) {
+  const locale = useLocale();
+  const form = contactText[locale].form;
+  const t = contactText[locale].callForm;
+  const local = contactText[locale].errors;
   const [state, action, pending] = useActionState<CallRequestState, FormData>(requestCall, { status: "idle" });
   const volume = useRef<string>(CUSTOM_ORDER_VOLUMES[2]);
   useEffect(() => {
@@ -22,8 +29,8 @@ export function CallRequestForm({ email }: { email: string }) {
       <div role="status" className="flex gap-4 border border-[#2f5d3a]/30 bg-[#2f5d3a]/5 p-6 text-[#2f5d3a]">
         <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0" />
         <div>
-          <p className="font-medium">Thank you, we&rsquo;ve got your request.</p>
-          <p className="mt-1 text-sm">Our team will call you soon to understand your catalogue and share a custom quote.</p>
+          <p className="font-medium">{t.sentTitle}</p>
+          <p className="mt-1 text-sm">{t.sentBody}</p>
         </div>
       </div>
     );
@@ -31,12 +38,20 @@ export function CallRequestForm({ email }: { email: string }) {
 
   const values = state.status === "invalid" || state.status === "error" ? state.values : {};
   const errors: Record<string, string | undefined> = state.status === "invalid" ? state.errors : {};
+  /** The server's message, or the Hindi one on Hindi pages. */
+  const fieldError = (name: string) => {
+    if (!errors[name] || !local) return errors[name];
+    if (name === "message") return local.messageLong; // the only message error a call request can hit
+    return name === "name" || name === "email" || name === "phone" || name === "topic" ? local[name] : errors[name];
+  };
   const err = (name: string) =>
     errors[name] ? (
       <p id={`${name}-error`} className="mt-1.5 text-sm text-[#9b2c2c]">
-        {errors[name]}
+        {fieldError(name)}
       </p>
     ) : null;
+  const formError =
+    state.status !== "error" ? "" : !local ? state.message : state.code === "paused" ? local.paused : state.code === "rate_limited" ? local.rateLimited : local.failed;
   const a11y = (name: string) => ({ "aria-invalid": !!errors[name], "aria-describedby": errors[name] ? `${name}-error` : undefined });
 
   return (
@@ -45,7 +60,7 @@ export function CallRequestForm({ email }: { email: string }) {
         <div role="alert" className="flex gap-3 border border-[#9b2c2c]/30 bg-[#9b2c2c]/5 p-4 text-sm text-[#9b2c2c]">
           <AlertCircle aria-hidden className="size-5 shrink-0" />
           <p>
-            {state.message}{" "}
+            {formError}{" "}
             <a href={`mailto:${email}`} className="font-medium underline">
               {email}
             </a>
@@ -56,28 +71,28 @@ export function CallRequestForm({ email }: { email: string }) {
       <div className="grid gap-6 sm:grid-cols-2">
         <div>
           <label htmlFor="name" className={label}>
-            Your name
+            {form.name}
           </label>
           <input id="name" name="name" autoComplete="name" required defaultValue={values.name} {...a11y("name")} className={field} />
           {err("name")}
         </div>
         <div>
           <label htmlFor="phone" className={label}>
-            Phone / WhatsApp number
+            {t.phone}
           </label>
           <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="+91 98765 43210" defaultValue={values.phone} {...a11y("phone")} className={field} />
           {err("phone")}
         </div>
         <div>
           <label htmlFor="email" className={label}>
-            Email
+            {form.email}
           </label>
           <input id="email" name="email" type="email" autoComplete="email" required defaultValue={values.email} {...a11y("email")} className={field} />
           {err("email")}
         </div>
         <div>
           <label htmlFor="business" className={label}>
-            Business name <span className="font-normal text-ink-muted">(optional)</span>
+            {t.business} <span className="font-normal text-ink-muted">{t.optional}</span>
           </label>
           <input id="business" name="business" autoComplete="organization" maxLength={120} defaultValue={values.business} className={field} />
         </div>
@@ -85,25 +100,27 @@ export function CallRequestForm({ email }: { email: string }) {
 
       <div>
         <label htmlFor="volume" className={label}>
-          How many photos do you need each month?
+          {t.volume}
         </label>
         <select id="volume" name="volume" onChange={(e) => (volume.current = e.target.value)} defaultValue={values.volume || CUSTOM_ORDER_VOLUMES[2]} className={field}>
           {CUSTOM_ORDER_VOLUMES.map((v) => (
-            <option key={v}>{v}</option>
+            <option key={v} value={v}>
+              {t.volumes[v]}
+            </option>
           ))}
         </select>
       </div>
 
       <div>
         <label htmlFor="details" className={label}>
-          Anything else? <span className="font-normal text-ink-muted">(optional)</span>
+          {t.details} <span className="font-normal text-ink-muted">{t.optional}</span>
         </label>
         <textarea
           id="details"
           name="details"
           rows={4}
           maxLength={3000}
-          placeholder="e.g. jewellery types, styles you like, when you need the photos"
+          placeholder={t.detailsPlaceholder}
           defaultValue={values.details}
           {...a11y("message")}
           className={field}
@@ -123,14 +140,14 @@ export function CallRequestForm({ email }: { email: string }) {
           className="flex min-h-12 items-center justify-center gap-2 bg-obsidian px-8 text-[0.9375rem] font-medium text-ivory transition-colors hover:bg-obsidian-soft disabled:opacity-60"
         >
           <PhoneCall aria-hidden className="size-4" />
-          {pending ? "Sending…" : "Request a call"}
+          {pending ? form.sending : t.submit}
         </button>
         <p className="text-xs leading-relaxed text-ink-muted">
-          We use your details only to contact you about your order. See our{" "}
-          <a href="/privacy" className="underline underline-offset-2">
-            privacy policy
+          {t.privacyBefore}
+          <a href={localizedHref("/privacy", locale)} className="underline underline-offset-2">
+            {form.privacyLink}
           </a>
-          .
+          {form.privacyAfter}
         </p>
       </div>
     </form>

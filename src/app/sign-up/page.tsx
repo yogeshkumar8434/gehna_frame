@@ -13,11 +13,7 @@ export const metadata: Metadata = {
 
 export default function SignUpPage() {
   return (
-    <AuthShell
-      eyebrow="Get started"
-      title="Create your account"
-      description="Your account keeps your photoshoots in one place."
-    >
+    <AuthShell page="signUp">
       <Suspense fallback={<FormSkeleton rows={4} />}>
         <SignUpFormWithProviders />
       </Suspense>

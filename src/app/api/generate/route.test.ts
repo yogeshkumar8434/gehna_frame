@@ -219,6 +219,28 @@ describe("POST /api/generate — S3 flow", () => {
     assert.equal(log.failed.length, 0);
   });
 
+  it("stamps the shop logo on the stored photo by default, and skips it when the studio sends useLogo=0", async () => {
+    const calls: string[] = [];
+    const branded = Buffer.concat([generatedPng]); // same valid PNG, distinct object
+    const brand = async (userId: string, data: Buffer) => {
+      calls.push(userId);
+      assert.deepEqual(data, generatedPng, "the AI output is what gets branded");
+      return { data: branded, branded: true };
+    };
+    const on = setup({ brand });
+    assert.equal((await on.POST(upload(pngFile()))).status, 200);
+    assert.deepEqual(calls, [USER]);
+    assert.equal(on.objects.get(on.log.generated[0].key)?.data, branded, "the branded bytes are stored");
+
+    const off = setup({ brand });
+    const form = new FormData();
+    form.append("image", pngFile());
+    form.append("useLogo", "0");
+    const response = await off.POST(new Request("http://localhost/api/generate", { method: "POST", body: form }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls, [USER], "not called again when the logo is turned off");
+  });
+
   it("streams the stored image's URL in the image event", async () => {
     const { POST } = setup();
     const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));

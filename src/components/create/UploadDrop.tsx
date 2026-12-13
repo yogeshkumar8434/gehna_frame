@@ -2,6 +2,8 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { ImagePlus, RefreshCw } from "lucide-react";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { createText } from "@/i18n/messages/create";
 import { ACCEPTED_TYPES } from "./generate-client";
 
 type Props = {
@@ -15,6 +17,7 @@ type Props = {
 export function UploadDrop({ previewUrl, fileName, disabled, onFile }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const t = createText[useLocale()];
 
   function onDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
@@ -43,10 +46,10 @@ export function UploadDrop({ previewUrl, fileName, disabled, onFile }: Props) {
         <div className="relative size-20 shrink-0 overflow-hidden rounded-xs bg-cream sm:size-24">
           {/* Local object URL preview, so a plain img is the right fit. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img data-private-media src={previewUrl} alt="Your jewellery photo" className="h-full w-full object-contain" />
+          <img data-private-media src={previewUrl} alt={t.yourJewelleryPhoto} className="h-full w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-obsidian">Photo ready</p>
+          <p className="text-sm font-medium text-obsidian">{t.upload.ready}</p>
           {fileName ? <p className="truncate text-xs text-ink-muted">{fileName}</p> : null}
         </div>
         <label
@@ -56,7 +59,7 @@ export function UploadDrop({ previewUrl, fileName, disabled, onFile }: Props) {
         >
           {fileInput}
           <RefreshCw aria-hidden className="size-4" />
-          Change
+          {t.upload.change}
         </label>
       </div>
     );
@@ -79,10 +82,11 @@ export function UploadDrop({ previewUrl, fileName, disabled, onFile }: Props) {
         <ImagePlus aria-hidden className="size-5" />
       </span>
       <span className="text-base font-medium text-obsidian">
-        {dragging ? "Drop your photo here" : "Add a photo of your jewellery"}
+        {dragging ? t.upload.dropHere : t.upload.addPhoto}
       </span>
       <span className="text-xs text-ink-muted">
-        <span className="hidden sm:inline">Drag & drop or click · </span>JPG, PNG or WebP · max 8 MB
+        <span className="hidden sm:inline">{t.upload.dragOrClick}</span>
+        {t.upload.formats}
       </span>
     </label>
   );

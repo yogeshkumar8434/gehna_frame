@@ -4,17 +4,13 @@ import Image from "next/image";
 import { buttonVariants } from "@heroui/styles";
 import { AlertCircle, Check, Download, Loader2, RotateCcw, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { PHOTOGRAPHY_STYLES, type StyleId } from "@/lib/agent/photography-styles";
-import { STYLE_PREVIEWS } from "@/content/style-previews";
-import { PHOTO_FORMATS, type PhotoFormatId } from "@/lib/agent/photo-options";
+import { stylePreviewFor } from "@/content/style-previews";
+import { PHOTO_FORMATS, type JewelleryCategoryId, type PhotoFormatId } from "@/lib/agent/photo-options";
 import { AGENT_STEPS, type AgentStep, type QualityStatus } from "./generate-client";
 import { trackAttrs } from "@/lib/posthog/events";
-
-const STEP_LABELS: Record<AgentStep, string> = {
-  analysing: "Studying your jewellery",
-  planning: "Planning the shoot",
-  generating: "Taking the photo",
-  verifying: "Final quality check",
-};
+import { useLocale } from "@/i18n/LocaleProvider";
+import { commonText } from "@/i18n/messages/common";
+import { createText } from "@/i18n/messages/create";
 
 export type Result = {
   image: string;
@@ -24,6 +20,8 @@ export type Result = {
   style: StyleId;
   /** Output size the photo was made in. */
   format: PhotoFormatId;
+  /** Jewellery type chosen in the studio (names the piece in Hindi; the AI's jewelleryType is English). */
+  category: JewelleryCategoryId | null;
 };
 
 type Props = {
@@ -45,11 +43,13 @@ type Props = {
 
 export function ResultPanel(props: Props) {
   const { style, previewUrl, busy, result, error } = props;
+  const locale = useLocale();
+  const t = createText[locale].result;
 
   if (result) return <Done {...props} result={result} />;
   if (busy) return <Working {...props} />;
 
-  const preview = STYLE_PREVIEWS[style];
+  const preview = stylePreviewFor(null, style, locale);
   return (
     <figure className="relative overflow-hidden rounded-xs bg-cream">
       <div className="relative aspect-[4/5]">
@@ -63,10 +63,10 @@ export function ResultPanel(props: Props) {
         />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-obsidian/85 to-transparent" />
         <figcaption className="absolute inset-x-0 bottom-0 p-5 text-ivory">
-          <span className="eyebrow text-champagne">Example look</span>
-          <span className="mt-1 block font-display text-3xl leading-tight">{PHOTOGRAPHY_STYLES[style].name}</span>
+          <span className="eyebrow text-champagne">{t.exampleLook}</span>
+          <span className="mt-1 block font-display text-3xl leading-tight">{commonText[locale].styles[style].name}</span>
           <span className="mt-1 block text-sm text-ivory/80">
-            {previewUrl ? "Your piece, shot in this style." : "Add your photo to create your own."}
+            {previewUrl ? t.yourPieceInStyle : t.addPhotoToCreate}
           </span>
         </figcaption>
       </div>
@@ -74,7 +74,7 @@ export function ResultPanel(props: Props) {
         <div role="alert" className="flex items-start gap-3 border-t border-obsidian/10 bg-ivory p-4">
           <AlertCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-[#9b2c2c]" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-obsidian">That didn&apos;t work</p>
+            <p className="text-sm font-medium text-obsidian">{t.didntWork}</p>
             <p className="mt-0.5 text-sm text-ink-muted">{error}</p>
           </div>
           <div className="flex shrink-0 flex-col gap-2">
@@ -84,11 +84,11 @@ export function ResultPanel(props: Props) {
               className={`${buttonVariants({ size: "sm" })} ${props.uploadProblem ? "cta-dark" : "cta-outline-dark"} gap-1.5`}
             >
               <Upload aria-hidden className="size-3.5" />
-              Upload a different photo
+              {t.uploadDifferent}
             </button>
             {previewUrl && !props.uploadProblem ? (
               <button type="button" onClick={props.onRetry} className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}>
-                Try again
+                {t.tryAgain}
               </button>
             ) : null}
           </div>
@@ -99,6 +99,8 @@ export function ResultPanel(props: Props) {
 }
 
 function Working({ previewUrl, step, retrying, style }: Props) {
+  const locale = useLocale();
+  const t = createText[locale].result;
   const current = step ? AGENT_STEPS.indexOf(step) : 0;
   return (
     <div className="relative overflow-hidden rounded-xs bg-obsidian text-ivory on-dark">
@@ -109,8 +111,8 @@ function Working({ previewUrl, step, retrying, style }: Props) {
         ) : null}
         <div className="absolute inset-0 flex flex-col justify-center px-8 sm:px-12">
           <Sparkles aria-hidden className="size-6 text-champagne motion-safe:animate-pulse" />
-          <p className="mt-4 font-display text-3xl leading-tight">Creating your photo</p>
-          <p className="mt-1 text-sm text-ivory/70">{PHOTOGRAPHY_STYLES[style].name} · about a minute</p>
+          <p className="mt-4 font-display text-3xl leading-tight">{t.creatingTitle}</p>
+          <p className="mt-1 text-sm text-ivory/70">{t.aboutAMinute(commonText[locale].styles[style].name)}</p>
 
           <ol className="mt-8 space-y-4" aria-live="polite">
             {AGENT_STEPS.map((id, index) => {
@@ -136,8 +138,8 @@ function Working({ previewUrl, step, retrying, style }: Props) {
                     )}
                   </span>
                   <span className={`text-sm ${active ? "text-ivory" : done ? "text-ivory/70" : "text-ivory/40"}`}>
-                    {STEP_LABELS[id]}
-                    <span className="sr-only">{done ? ", done" : active ? ", in progress" : ""}</span>
+                    {t.steps[id]}
+                    <span className="sr-only">{done ? t.stepDone : active ? t.stepActive : ""}</span>
                   </span>
                 </li>
               );
@@ -145,7 +147,7 @@ function Working({ previewUrl, step, retrying, style }: Props) {
           </ol>
 
           <p className="mt-8 text-xs leading-5 text-ivory/60" role="status">
-            {retrying ? "Lots of people are creating right now, and we're still working on yours. Please keep this page open." : "Please keep this page open."}
+            {retrying ? t.keepOpenBusy : t.keepOpen}
           </p>
         </div>
       </div>
@@ -154,8 +156,13 @@ function Working({ previewUrl, step, retrying, style }: Props) {
 }
 
 function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOver }: Props & { result: Result }) {
+  const locale = useLocale();
+  const t = createText[locale].result;
   const style = PHOTOGRAPHY_STYLES[result.style];
-  const subject = result.jewelleryType ?? "jewellery";
+  const styleName = commonText[locale].styles[result.style].name;
+  // The AI names the piece in English; in Hindi, name it by the chosen jewellery type instead.
+  const chosenType = result.category && result.category !== "other" ? commonText[locale].categories[result.category].label : undefined;
+  const subject = (locale === "en" ? result.jewelleryType : chosenType ?? result.jewelleryType) ?? t.jewellery;
   return (
     <div className="overflow-hidden rounded-xs bg-white shadow-[var(--surface-shadow)]">
       <figure className="relative bg-cream" style={{ aspectRatio: PHOTO_FORMATS[result.format].aspectRatio.replace(":", " / ") }}>
@@ -163,13 +170,13 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img data-private-media
           src={result.image}
-          alt={style.withModel ? `Model wearing your ${subject}, ${style.name} style` : `Product photo of your ${subject}, ${style.name} style`}
+          alt={style.withModel ? t.altWithModel(subject, styleName) : t.altProduct(subject, styleName)}
           className="photo-enter h-full w-full object-cover"
         />
         {previewUrl ? (
           <span className="absolute bottom-3 left-3 block size-16 overflow-hidden rounded-xs border-2 border-ivory bg-cream shadow-md sm:size-20">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img data-private-media src={previewUrl} alt="Your original photo" className="h-full w-full object-contain" />
+            <img data-private-media src={previewUrl} alt={t.originalAlt} className="h-full w-full object-contain" />
           </span>
         ) : null}
         <QualityChip busy={busy} quality={quality} />
@@ -178,7 +185,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
       <div className="space-y-3 p-4 sm:p-5">
         <div>
           <p className="font-display text-2xl leading-tight capitalize text-obsidian">{subject}</p>
-          <p className="text-sm text-ink-muted">{style.name}</p>
+          <p className="text-sm text-ink-muted">{styleName}</p>
         </div>
         <a
           href={result.downloadUrl}
@@ -187,7 +194,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
           className={`${buttonVariants({ size: "lg", fullWidth: true })} cta-dark min-h-12 gap-2 font-medium`}
         >
           <Download aria-hidden className="size-4" />
-          Download photo
+          {t.download}
         </a>
         <div className="grid grid-cols-2 gap-3">
           <button
@@ -197,7 +204,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
             className={`${buttonVariants({ size: "md", fullWidth: true })} cta-outline-dark gap-2`}
           >
             <Sparkles aria-hidden className="size-4" />
-            Another style
+            {t.anotherStyle}
           </button>
           <button
             type="button"
@@ -206,7 +213,7 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
             className={`${buttonVariants({ size: "md", fullWidth: true })} cta-outline-dark gap-2`}
           >
             <RotateCcw aria-hidden className="size-4" />
-            New photo
+            {t.newPhoto}
           </button>
         </div>
       </div>
@@ -215,12 +222,13 @@ function Done({ result, previewUrl, busy, quality, onTryAnotherStyle, onStartOve
 }
 
 function QualityChip({ busy, quality }: { busy: boolean; quality: QualityStatus | null }) {
+  const t = createText[useLocale()].result;
   const base = "absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium shadow-sm backdrop-blur";
   if (busy) {
     return (
       <span role="status" className={`${base} bg-ivory/90 text-obsidian`}>
         <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" />
-        Checking quality
+        {t.checkingQuality}
       </span>
     );
   }
@@ -228,15 +236,15 @@ function QualityChip({ busy, quality }: { busy: boolean; quality: QualityStatus 
     return (
       <span role="status" className={`${base} bg-ivory/90 text-[#2f5d3a]`}>
         <ShieldCheck aria-hidden className="size-3.5" />
-        Quality checked
+        {t.qualityChecked}
       </span>
     );
   }
   if (quality === "needs_review") {
     return (
-      <span role="status" className={`${base} bg-ivory/90 text-champagne-deep`} title="Compare it with your piece before using it.">
+      <span role="status" className={`${base} bg-ivory/90 text-champagne-deep`} title={t.compareHint}>
         <AlertCircle aria-hidden className="size-3.5" />
-        Please review
+        {t.pleaseReview}
       </span>
     );
   }

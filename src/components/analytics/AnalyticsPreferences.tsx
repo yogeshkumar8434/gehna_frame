@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { track } from "@/lib/analytics";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { commonText } from "@/i18n/messages/common";
 import { onPostHogChange, postHogStatus } from "@/lib/posthog/browser";
 import { analyticsEnabled, setAnalyticsEnabled } from "@/lib/posthog/consent";
 
@@ -26,10 +28,11 @@ function snapshot(): State {
 /** On/off switch for product analytics, session replay and heatmaps in this browser (shown on /privacy). */
 export function AnalyticsPreferences() {
   const state = useSyncExternalStore(subscribe, snapshot, (): State => "loading");
+  const t = commonText[useLocale()].analytics;
 
   if (state === "loading") return null;
   if (state === "unavailable") {
-    return <p className="text-sm text-ink-muted">Analytics are not active in this browser.</p>;
+    return <p className="text-sm text-ink-muted">{t.unavailable}</p>;
   }
 
   const on = state === "on";
@@ -43,7 +46,7 @@ export function AnalyticsPreferences() {
   return (
     <div className="not-prose mt-4 flex flex-wrap items-center justify-between gap-4 border border-obsidian/12 bg-white p-4">
       <p className="text-sm" role="status">
-        <strong className="font-medium">Analytics in this browser:</strong> {on ? "On" : "Off"}
+        <strong className="font-medium">{t.label}</strong> {on ? t.on : t.off}
       </p>
       <button
         type="button"
@@ -51,7 +54,7 @@ export function AnalyticsPreferences() {
         aria-pressed={on}
         className="min-h-11 border border-obsidian px-5 text-sm font-medium transition-colors hover:bg-obsidian hover:text-ivory"
       >
-        {on ? "Turn analytics off" : "Turn analytics on"}
+        {on ? t.turnOff : t.turnOn}
       </button>
     </div>
   );

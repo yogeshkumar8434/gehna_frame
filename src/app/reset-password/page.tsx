@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <AuthShell eyebrow="Account" title="Choose a new password" description="You'll be signed out everywhere else once it's updated.">
+    <AuthShell page="resetPassword">
       <Suspense fallback={<FormSkeleton />}>
         <ResetPasswordForm />
       </Suspense>

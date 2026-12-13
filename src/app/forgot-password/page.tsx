@@ -9,11 +9,7 @@ export const metadata: Metadata = {
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthShell
-      eyebrow="Account"
-      title="Forgot your password?"
-      description="Enter your account email and we'll send you a link to choose a new one."
-    >
+    <AuthShell page="forgotPassword">
       <ForgotPasswordForm />
     </AuthShell>
   );

@@ -5,12 +5,13 @@ import { ContactRateLimitError, submitContactMessage } from "@/lib/contact/servi
 import { CUSTOM_ORDER_TOPIC, CUSTOM_ORDER_VOLUMES, parseContactMessage, type ContactFieldErrors } from "@/lib/contact/schema";
 import { logger } from "@/lib/logger";
 import { getServerFlag } from "@/lib/posthog/flags-server";
+import type { EnquiryErrorCode } from "@/app/contact/actions";
 
 export type CallRequestState =
   | { status: "idle" }
   | { status: "sent" }
   | { status: "invalid"; errors: ContactFieldErrors; values: Record<string, string> }
-  | { status: "error"; message: string; values: Record<string, string> };
+  | { status: "error"; code: EnquiryErrorCode; message: string; values: Record<string, string> };
 
 const FIELDS = ["name", "phone", "email", "business", "volume", "details"] as const;
 
@@ -18,7 +19,7 @@ const FIELDS = ["name", "phone", "email", "business", "volume", "details"] as co
 export async function requestCall(_prev: CallRequestState, formData: FormData): Promise<CallRequestState> {
   const values = Object.fromEntries(FIELDS.map((f) => [f, String(formData.get(f) ?? "").trim()]));
   if (String(formData.get("website") ?? "").trim()) return { status: "sent" }; // honeypot
-  if (await getServerFlag("pause-enquiries")) return { status: "error", message: "Our enquiry form is paused for a short while. Please email us at hello@gehnaframe.in instead.", values };
+  if (await getServerFlag("pause-enquiries")) return { status: "error", code: "paused", message: "Our enquiry form is paused for a short while. Please email us at hello@gehnaframe.in instead.", values };
 
   const volume = (CUSTOM_ORDER_VOLUMES as readonly string[]).includes(values.volume) ? values.volume : "Not specified";
   const message = [
@@ -44,8 +45,8 @@ export async function requestCall(_prev: CallRequestState, formData: FormData): 
     await submitContactMessage(parsed.value, ip);
     return { status: "sent" };
   } catch (error) {
-    if (error instanceof ContactRateLimitError) return { status: "error", message: error.message, values };
+    if (error instanceof ContactRateLimitError) return { status: "error", code: "rate_limited", message: error.message, values };
     logger.error("custom-order", "could not save request", error);
-    return { status: "error", message: "We couldn't send your request just now. Please email us instead.", values };
+    return { status: "error", code: "failed", message: "We couldn't send your request just now. Please email us instead.", values };
   }
 }

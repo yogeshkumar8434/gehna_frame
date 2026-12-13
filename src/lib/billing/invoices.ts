@@ -6,12 +6,13 @@ import { users } from "@/lib/db/users";
 import { serverEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { findPlan, loadBillingConfig } from "./config";
+import { packLabel } from "./packs";
 import { fetchPayment } from "./razorpay";
 import { financialYear, formatInvoiceNumber, paymentMethodLabel } from "./invoice-format";
 
 /**
- * Invoices: one per successful Razorpay payment (trial pack, top-up, or a
- * month of a plan), numbered sequentially per Indian financial year:
+ * Invoices: one per successful Razorpay payment (trial pack, credit pack,
+ * legacy top-up, or a month of a legacy monthly plan), numbered sequentially per Indian financial year:
  * GF/2026-27/00001. Created when the payment is credited (checkout callback,
  * webhook or renewal) and, for payments made before invoices existed, from
  * the credit ledger the first time they are listed. Customers download them
@@ -185,11 +186,7 @@ export async function backfillInvoices(filter: { userId?: ObjectId } = {}, limit
         await recordInvoice({
           userId: payment.userId,
           kind: trial ? "trial" : "topup",
-          description: trial
-            ? `Trial pack · ${payment.credits} photo credits`
-            : payment.pack === "plan"
-              ? `${(payment.planId && findPlan(config, payment.planId)?.name) || "Plan"} credits (one-time) · ${payment.credits} photo credits`
-              : `Credit top-up · ${payment.credits} photo credits`,
+          description: packLabel(config, payment, `${payment.credits} photo credits`),
           planId: payment.planId ?? null,
           credits: payment.credits,
           amountPaise: payment.amountPaise,

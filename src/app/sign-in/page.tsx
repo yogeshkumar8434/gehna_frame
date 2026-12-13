@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function SignInPage() {
   return (
-    <AuthShell eyebrow="Welcome back" title="Sign in" description="Sign in to create and download your jewellery photoshoots.">
+    <AuthShell page="signIn">
       <Suspense fallback={<FormSkeleton />}>
         <SignInFormWithProviders />
       </Suspense>

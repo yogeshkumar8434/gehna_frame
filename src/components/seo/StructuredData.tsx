@@ -4,12 +4,12 @@ import { loadBillingConfig } from "@/lib/billing/config";
 
 /**
  * schema.org JSON-LD for the homepage: who we are (Organization), the site
- * (WebSite), what we sell (SoftwareApplication with the real plan prices) and
+ * (WebSite), what we sell (SoftwareApplication with the real one-time pack prices) and
  * the FAQ. Every value comes from the same content/config the page renders, so
  * the markup always matches what visitors see.
  */
 export function HomeStructuredData() {
-  const { plans, trial, topUp, resolution } = loadBillingConfig();
+  const { plans, trial, resolution } = loadBillingConfig();
   const orgId = `${site.url}/#organization`;
 
   const graph = [
@@ -60,27 +60,12 @@ export function HomeStructuredData() {
           : []),
         ...plans.map((plan) => ({
           "@type": "Offer",
-          name: plan.name,
+          name: `${plan.name} pack`,
           price: plan.priceInr,
           priceCurrency: "INR",
           url: `${site.url}/#pricing`,
-          description: `${plan.creditsPerMonth} photos in ${resolution} every month, billed monthly`,
-          priceSpecification: {
-            "@type": "UnitPriceSpecification",
-            price: plan.priceInr,
-            priceCurrency: "INR",
-            billingDuration: "P1M",
-            unitCode: "MON",
-          },
+          description: `${plan.credits} photos in ${resolution}, one-time payment, credits never expire`,
         })),
-        {
-          "@type": "Offer",
-          name: "Top-up pack",
-          price: topUp.priceInr,
-          priceCurrency: "INR",
-          url: `${site.url}/#pricing`,
-          description: `${topUp.credits} photos in ${resolution}, one-time payment, credits never expire`,
-        },
       ],
     },
     {

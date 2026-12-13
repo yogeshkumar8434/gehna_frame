@@ -4,11 +4,14 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { appText } from "@/i18n/messages/app";
 import { resetAnalytics, track } from "@/lib/analytics";
 
 /** Sign-out link with a confirmation dialog. */
 export function SignOutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
+  const t = appText[useLocale()].shell.signOut;
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -32,7 +35,7 @@ export function SignOutButton({ className = "" }: { className?: string }) {
     <>
       <button type="button" onClick={() => dialog.current?.showModal()} className={className}>
         <LogOut aria-hidden className="size-4" strokeWidth={1.5} />
-        Sign out
+        {t.button}
       </button>
       <dialog
         ref={dialog}
@@ -43,12 +46,12 @@ export function SignOutButton({ className = "" }: { className?: string }) {
         }}
       >
         <h2 id="sign-out-title" className="font-display text-3xl">
-          Sign out?
+          {t.title}
         </h2>
-        <p className="mt-3 text-ink-muted">Your photos and credits stay safe in your account.</p>
+        <p className="mt-3 text-ink-muted">{t.body}</p>
         {failed ? (
           <p role="alert" className="mt-3 text-sm text-[#9b2c2c]">
-            Couldn&apos;t sign out. Please try again.
+            {t.failed}
           </p>
         ) : null}
         <div className="mt-7 grid grid-cols-2 gap-3">
@@ -58,7 +61,7 @@ export function SignOutButton({ className = "" }: { className?: string }) {
             disabled={pending}
             className="cta-outline-dark min-h-12 border border-obsidian/25 text-sm font-medium tracking-[0.1em] uppercase"
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="button"
@@ -67,7 +70,7 @@ export function SignOutButton({ className = "" }: { className?: string }) {
             className="cta-dark flex min-h-12 items-center justify-center gap-2 bg-obsidian text-sm font-medium tracking-[0.1em] text-ivory uppercase"
           >
             {pending ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : null}
-            Sign out
+            {t.button}
           </button>
         </div>
       </dialog>

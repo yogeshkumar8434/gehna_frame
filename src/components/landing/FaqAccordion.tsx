@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import type { Faq } from "@/content/landing";
 
 /** HeroUI v3 Accordion (React Aria Disclosure: full keyboard and screen-reader support). */
-export function FaqAccordion({ items }: { items: Faq[] }) {
+export function FaqAccordion({ items }: { items: readonly Faq[] }) {
   return (
     <Accordion className="w-full border-y border-obsidian/15 [&_.accordion__body-inner]:px-0 [&_.accordion__body-inner]:pb-8">
       {items.map((item) => (

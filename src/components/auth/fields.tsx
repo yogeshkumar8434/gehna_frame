@@ -2,6 +2,9 @@
 
 import { Alert, Button, Description, FieldError, Input, Label, TextField } from "@heroui/react";
 import type { ComponentProps, ReactNode } from "react";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { authText } from "@/i18n/messages/auth";
 
 type FieldProps = {
   label: string;
@@ -17,14 +20,28 @@ type FieldProps = {
   onChange?: (value: string) => void;
 };
 
-/** Labelled, required text input with native + custom validation messages. */
+/**
+ * Labelled, required text input with native + custom validation messages.
+ * The browser's own messages follow the browser's language, so the common
+ * ones are replaced with text in the page's language.
+ */
 export function Field({ label, type = "text", maxLength = 254, description, ...props }: FieldProps) {
+  const t = authText[useLocale()].fields;
   return (
     <TextField isRequired type={type} maxLength={maxLength} fullWidth {...props}>
       <Label className="text-sm font-medium text-obsidian">{label}</Label>
       <Input className="mt-1.5 h-12 rounded-sm border border-obsidian/15 bg-ivory/40 px-3.5 text-base shadow-none" />
       {description ? <Description className="mt-1.5 text-sm text-ink-muted">{description}</Description> : null}
-      <FieldError className="mt-1.5 text-sm text-danger" />
+      <FieldError className="mt-1.5 text-sm text-danger">
+        {({ validationDetails, validationErrors }) => {
+          if (validationDetails.customError) return validationErrors.join(" ");
+          if (validationDetails.valueMissing) return t.required;
+          if (validationDetails.typeMismatch) return t.invalidEmail;
+          if (validationDetails.tooShort && props.minLength) return t.tooShort(props.minLength);
+          if (validationDetails.tooLong) return t.tooLong(maxLength);
+          return validationErrors.join(" ");
+        }}
+      </FieldError>
     </TextField>
   );
 }
@@ -37,12 +54,12 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
   );
 }
 
-/** Announced to screen readers when it appears. */
 /** Shown in place of a sign-in method that has been switched off (feature flag). */
 export function PausedNote({ children }: { children: ReactNode }) {
   return <p className="border border-obsidian/12 bg-ivory px-4 py-3 text-center text-sm text-ink-muted">{children}</p>;
 }
 
+/** Announced to screen readers when it appears. */
 export function FormMessage({ status, title, children }: { status: "danger" | "success"; title: string; children?: ReactNode }) {
   return (
     <div role={status === "danger" ? "alert" : "status"}>
@@ -70,26 +87,35 @@ export function Divider({ label }: { label: string }) {
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 
-/** Message for Better Auth client errors. Never reveals whether an account exists. */
-export function authErrorMessage(error: { status?: number; code?: string; message?: string } | null | undefined): string {
-  if (!error) return "Something went wrong. Please try again.";
-  if (error.status === 429) return "Too many attempts. Please wait a minute and try again.";
+export type AuthError = { status?: number; code?: string; message?: string };
+
+/**
+ * Message for Better Auth client errors, in the page's language. Never reveals
+ * whether an account exists. Unknown errors show the server's (English) message
+ * on English pages and a general message on Hindi pages.
+ */
+export function authErrorMessage(error: AuthError | null | undefined, locale: Locale): string {
+  const t = authText[locale].errors;
+  if (!error) return t.generic;
+  if (error.status === 429) return t.tooManyAttempts;
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "That email and password don't match. Check them and try again.";
+      return t.wrongCredentials;
     case "INVALID_TOKEN":
-      return "This link is invalid or has expired. Request a new one.";
+      return t.invalidLink;
+    case "INVALID_EMAIL":
+      return t.invalidEmail;
     case "PASSWORD_TOO_SHORT":
-      return `Use at least ${PASSWORD_MIN} characters.`;
+      return t.passwordTooShort(PASSWORD_MIN);
     case "PASSWORD_TOO_LONG":
-      return `Use at most ${PASSWORD_MAX} characters.`;
+      return t.passwordTooLong(PASSWORD_MAX);
     case "GOOGLE_SIGN_IN_PAUSED":
-      return "Google sign-in is paused for a short while. Please use your email and password.";
+      return t.googlePaused;
     case "EMAIL_SIGN_IN_PAUSED":
-      return "Email sign-in is paused for a short while. Please continue with Google.";
+      return t.emailPaused;
     case "SIGN_UPS_PAUSED":
-      return "New sign-ups are paused for a short while. Please try again later.";
+      return t.signUpsPaused;
     default:
-      return error.message || "Something went wrong. Please try again.";
+      return (locale === "en" && error.message) || t.generic;
   }
 }

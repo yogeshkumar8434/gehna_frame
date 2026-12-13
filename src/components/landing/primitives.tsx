@@ -1,31 +1,10 @@
 import NextLink from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { buttonVariants } from "@heroui/styles";
-import AnimatedContent, { type AnimatedContentProps } from "@/components/reactbits/AnimatedContent";
+import { Reveal } from "./Reveal";
 
-/* ------------------------------------------------------------------ Reveal */
+export { Reveal };
 
-/**
- * Calm scroll reveal with brand defaults, built on React Bits AnimatedContent
- * (which already honours `prefers-reduced-motion`).
- */
-export function Reveal({
-  distance = 28,
-  duration = 1.1,
-  ease = "power3.out",
-  threshold = 0.15,
-  ...props
-}: AnimatedContentProps) {
-  return (
-    <AnimatedContent
-      distance={distance}
-      duration={duration}
-      ease={ease}
-      threshold={threshold}
-      {...props}
-    />
-  );
-}
 
 /* ------------------------------------------------------------- CTA links */
 

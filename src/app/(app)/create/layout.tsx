@@ -4,7 +4,11 @@ import { Suspense, type ReactNode } from "react";
 import { PausedNotice } from "@/components/app/PausedNotice";
 import { requireSession } from "@/lib/auth/session";
 import { getServerFlag } from "@/lib/posthog/flags-server";
+import { createText } from "@/i18n/messages/create";
+import { getPreferredLocale } from "@/i18n/server";
 
+// The tab title stays in English: metadata must be prerenderable (Cache
+// Components), and the language comes from a cookie.
 export const metadata: Metadata = {
   title: "Create a photo",
   description:
@@ -28,17 +32,18 @@ export default function CreateLayout({ children }: LayoutProps<"/create">) {
 async function GenerationGate({ children }: { children: ReactNode }) {
   const { user } = await requireSession("/create");
   if (!(await getServerFlag("pause-generation", user.id))) return children;
+  const t = createText[await getPreferredLocale()].paused;
   return (
     <main id="main" className="px-5 pt-8 pb-20 sm:px-8 sm:pt-12 lg:px-12">
       <div className="mx-auto w-full max-w-2xl">
-        <PausedNotice title="Photo creation is paused for a short while.">
+        <PausedNotice title={t.title}>
           <p>
-            Your photos and credits are safe. Please check back soon.{" "}
+            {t.body}{" "}
             <NextLink
               href="/photos"
               className="text-obsidian underline decoration-champagne underline-offset-4"
             >
-              View my photos
+              {t.viewPhotos}
             </NextLink>
           </p>
         </PausedNotice>

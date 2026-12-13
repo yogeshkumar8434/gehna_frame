@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Manrope, Tiro_Devanagari_Hindi } from "next/font/google";
+import { Cormorant_Garamond, Manrope, Noto_Sans_Devanagari } from "next/font/google";
+import localFont from "next/font/local";
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { SiteAnnouncement } from "@/components/analytics/SiteAnnouncement";
 import { site } from "@/content/site";
@@ -13,12 +14,30 @@ const cormorant = Cormorant_Garamond({
   display: "swap",
 });
 
-/** Devanagari serif for the Hindi logo name (गहना फ्रेम), shown in the navbar on first paint. */
-const tiroHindi = Tiro_Devanagari_Hindi({
+/**
+ * Devanagari serif for the Hindi logo name (गहना फ्रेम), shown in the navbar on
+ * first paint. Tiro Devanagari Hindi (SIL Open Font License), cut down to just
+ * the logo's glyphs: 3.6 KB instead of ~83 KB. Regenerate it if the logo text
+ * changes (fonttools: pyftsubset --text="गहना फ्रेम " --layout-features='*' --flavor=woff2).
+ */
+const tiroHindi = localFont({
+  src: "./fonts/tiro-logo.woff2",
   variable: "--font-tiro-hindi",
-  subsets: ["devanagari"],
   weight: "400",
+  display: "block",
+});
+
+/**
+ * Hindi text (pages under /hi and the app in Hindi). Devanagari glyphs only and
+ * never preloaded: it sits in the font stacks after the Latin fonts, so the
+ * browser downloads it only when a page actually shows Hindi text.
+ */
+const devanagari = Noto_Sans_Devanagari({
+  variable: "--font-deva",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600"],
   display: "swap",
+  preload: false,
 });
 
 const manrope = Manrope({
@@ -87,7 +106,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="light"
-      className={`light ${cormorant.variable} ${manrope.variable} ${tiroHindi.variable} h-full antialiased`}
+      className={`light ${cormorant.variable} ${manrope.variable} ${tiroHindi.variable} ${devanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <SiteAnnouncement />

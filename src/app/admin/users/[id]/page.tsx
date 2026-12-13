@@ -208,7 +208,7 @@ async function TabContent({ tab, userId, email, page, base }: { tab: Tab; userId
           {list.rows.map((p) => (
             <tr key={p._id.toHexString()}>
               <td className={`${td} whitespace-nowrap text-ink-muted`}>{adminDateTime.format(p.createdAt)}</td>
-              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? "?"}` : p.pack === "trial" ? "Trial pack" : "Top-up"}</td>
+              <td className={td}>{p.kind === "subscription" ? `Plan · ${p.planId ?? "?"}` : p.pack === "trial" ? "Trial pack" : p.pack === "plan" ? `Pack · ${p.planId ?? "?"}` : "Top-up"}</td>
               <td className={`${td} tabular-nums`}>{inr(p.amountPaise)}</td>
               <td className={`${td} tabular-nums`}>{p.credits}</td>
               <td className={td}>

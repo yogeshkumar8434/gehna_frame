@@ -6,8 +6,11 @@ import { Check, ChevronLeft, Coins, Download, Images, LayoutGrid, MousePointer2,
 import { CategoryImage } from "@/components/create/CategoryImage";
 import { showcasePairs } from "@/content/media";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
-import { JEWELLERY_CATEGORIES, PHOTO_FORMATS, PHOTO_FORMAT_IDS, type JewelleryCategoryId } from "@/lib/agent/photo-options";
-import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { commonText } from "@/i18n/messages/common";
+import { homeDemoText } from "@/i18n/messages/home-demo";
+import { PHOTO_FORMATS, PHOTO_FORMAT_IDS, type JewelleryCategoryId } from "@/lib/agent/photo-options";
+import { STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 
 /**
  * A looping walkthrough that mirrors the real studio screen by screen:
@@ -20,12 +23,14 @@ const CHOSEN_TYPE: JewelleryCategoryId = "earrings";
 const CHOSEN_STYLE: StyleId = "royal_rajasthan";
 const DEMO_TYPES: JewelleryCategoryId[] = ["necklace", "earrings", "ring", "bangles", "pendant", "maang_tikka"];
 
-const SCENES = [
-  { title: "Jewellery type", caption: "Choose what you're photographing: earrings, necklace, ring and more.", ms: 3400 },
-  { title: "Style & size", caption: "Pick a photography style and the photo size you need.", ms: 3800 },
-  { title: "Upload", caption: "Upload one clear phone photo of your piece.", ms: 3200 },
-  { title: "Create", caption: "GehnaFrame creates your photoshoot. Compare and download.", ms: 5200 },
-] as const;
+/** How long each scene plays (ms). Titles and captions: home-demo.ts `demo.scenes`. */
+const SCENE_MS = [3400, 3800, 3200, 5200] as const;
+
+/** The page's language: walkthrough text plus the shared style / type / size names. */
+function useDemoText() {
+  const locale = useLocale();
+  return { ...homeDemoText[locale].demo, names: commonText[locale] };
+}
 
 function usePrefersReducedMotion() {
   const [reduce, setReduce] = useState(false);
@@ -40,6 +45,8 @@ function usePrefersReducedMotion() {
 }
 
 export function ProductDemo({ className = "" }: { className?: string }) {
+  const t = useDemoText();
+  const SCENES = SCENE_MS.map((ms, i) => ({ ms, title: t.scenes[i]?.title ?? "", caption: t.scenes[i]?.caption ?? "" }));
   const reduce = usePrefersReducedMotion();
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -60,9 +67,9 @@ export function ProductDemo({ className = "" }: { className?: string }) {
   useEffect(() => {
     if (!autoplay) return;
     const id = window.setTimeout(() => {
-      setScene((s) => (s + 1) % SCENES.length);
+      setScene((s) => (s + 1) % SCENE_MS.length);
       setTick((t) => t + 1);
-    }, SCENES[scene].ms);
+    }, SCENE_MS[scene]);
     return () => window.clearTimeout(id);
   }, [autoplay, scene, tick]);
 
@@ -85,7 +92,7 @@ export function ProductDemo({ className = "" }: { className?: string }) {
           <span aria-hidden className="w-10" />
         </div>
 
-        <div className="flex aspect-[16/11] bg-ivory sm:aspect-[16/10]" role="img" aria-label={`Step ${scene + 1} of 4: ${SCENES[scene].caption}`}>
+        <div className="flex aspect-[16/11] bg-ivory sm:aspect-[16/10]" role="img" aria-label={t.stepOf(scene + 1, SCENES.length, SCENES[scene].caption)}>
           <MiniSidebar />
           <div aria-hidden className="flex min-w-0 flex-1 flex-col px-4 pt-3.5 pb-4 sm:px-6 sm:pt-5">
             {/* Studio header: progress, step, credits */}
@@ -96,13 +103,13 @@ export function ProductDemo({ className = "" }: { className?: string }) {
             </div>
             <div className="mt-2.5 flex items-center gap-2">
               <span className={`flex items-center gap-1 rounded-full border border-obsidian/15 px-2 py-0.5 text-[0.55rem] font-medium tracking-[0.1em] uppercase sm:text-[0.6rem] ${scene === 0 ? "opacity-0" : ""}`}>
-                <ChevronLeft className="size-2.5" /> Back
+                <ChevronLeft className="size-2.5" /> {t.back}
               </span>
               <span className="truncate text-[0.55rem] font-medium tracking-[0.14em] text-ink-muted uppercase sm:text-[0.6rem]">
-                Step {scene + 1} of 4: {SCENES[scene].title}
+                {t.stepOf(scene + 1, SCENES.length, SCENES[scene].title)}
               </span>
               <span className="ml-auto hidden items-center gap-1 rounded-full border border-obsidian/15 bg-white px-2 py-0.5 text-[0.6rem] sm:flex">
-                <Coins className="size-2.5 text-champagne-deep" /> 12 credits
+                <Coins className="size-2.5 text-champagne-deep" /> {t.credits(12)}
               </span>
             </div>
 
@@ -121,7 +128,7 @@ export function ProductDemo({ className = "" }: { className?: string }) {
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
-          aria-label={playing && !reduce ? "Pause walkthrough" : "Play walkthrough"}
+          aria-label={playing && !reduce ? t.pause : t.play}
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-obsidian/20 text-obsidian transition-colors hover:bg-obsidian hover:text-ivory"
         >
           {playing && !reduce ? <PauseIcon /> : <PlayIcon />}
@@ -182,18 +189,19 @@ function PlayIcon() {
 
 /** The studio sidebar, shrunk. Hidden on narrow screens like the real one. */
 function MiniSidebar() {
+  const t = useDemoText().sidebar;
   const items = [
-    { icon: LayoutGrid, label: "Dashboard" },
-    { icon: WandSparkles, label: "Create photo", active: true },
-    { icon: Images, label: "My photos" },
-    { icon: Coins, label: "Plans & credits" },
+    { icon: LayoutGrid, label: t.dashboard },
+    { icon: WandSparkles, label: t.create, active: true },
+    { icon: Images, label: t.photos },
+    { icon: Coins, label: t.credits },
   ];
   return (
     <div aria-hidden className="hidden w-[22%] shrink-0 flex-col border-r border-obsidian/10 bg-white py-4 md:flex">
       <p className="px-3.5 font-display text-sm leading-none">
         गहना <span className="text-champagne-deep">फ्रेम</span>
       </p>
-      <p className="mt-1 px-3.5 text-[0.45rem] tracking-[0.2em] text-ink-muted uppercase">Jewellery studio</p>
+      <p className="mt-1 px-3.5 text-[0.45rem] tracking-[0.2em] text-ink-muted uppercase">{t.studio}</p>
       <ul className="mt-4 space-y-0.5">
         {items.map(({ icon: Icon, label, active }) => (
           <li
@@ -207,7 +215,7 @@ function MiniSidebar() {
       </ul>
       <div className="mt-auto flex items-center gap-2 border-t border-obsidian/10 px-3.5 pt-3">
         <span className="grid size-5 place-items-center rounded-full bg-obsidian text-[0.5rem] text-ivory">P</span>
-        <span className="text-[0.55rem]">Priya&rsquo;s Jewels</span>
+        <span className="text-[0.55rem]">{t.shop}</span>
       </div>
     </div>
   );
@@ -242,9 +250,10 @@ function Cursor({ active, k, delay = 0 }: { active: boolean; k: number; delay?: 
 }
 
 function SceneType({ active, k }: { active: boolean; k: number }) {
+  const t = useDemoText();
   return (
     <Layer active={active}>
-      <Title>What are you photographing?</Title>
+      <Title>{t.typeTitle}</Title>
       <div className="mt-2.5 grid flex-1 grid-cols-3 grid-rows-2 gap-1.5 sm:gap-2.5">
         {DEMO_TYPES.map((id, i) => {
           const chosen = id === CHOSEN_TYPE;
@@ -261,7 +270,7 @@ function SceneType({ active, k }: { active: boolean; k: number }) {
                 <CategoryImage id={id} sizes="(min-width: 1024px) 14vw, 30vw" />
                 <span className="absolute inset-0 bg-gradient-to-t from-obsidian/75 via-transparent to-transparent" />
                 <span className="absolute bottom-1 left-1.5 font-display text-[0.65rem] text-ivory sm:bottom-1.5 sm:left-2 sm:text-sm">
-                  {JEWELLERY_CATEGORIES[id].label}
+                  {t.names.categories[id].label}
                 </span>
                 {chosen ? <Tick active={active} k={k} delay={1200} /> : null}
               </div>
@@ -289,10 +298,11 @@ function Tick({ active, k, delay }: { active: boolean; k: number; delay: number 
 }
 
 function SceneStyle({ active, k }: { active: boolean; k: number }) {
+  const t = useDemoText();
   return (
     <Layer active={active}>
-      <Title>Style &amp; size</Title>
-      <p className="mt-2 text-[0.5rem] tracking-[0.16em] text-ink-muted uppercase sm:text-[0.6rem]">Photo style</p>
+      <Title>{t.styleTitle}</Title>
+      <p className="mt-2 text-[0.5rem] tracking-[0.16em] text-ink-muted uppercase sm:text-[0.6rem]">{t.photoStyle}</p>
       <div className="mt-1.5 grid grid-cols-6 gap-1 sm:gap-1.5">
         {STYLE_IDS.map((id, i) => {
           const chosen = id === CHOSEN_STYLE;
@@ -308,7 +318,7 @@ function SceneStyle({ active, k }: { active: boolean; k: number }) {
               >
                 <Image src={STYLE_PREVIEWS[id].image} alt="" fill sizes="(min-width: 1024px) 8vw, 15vw" className="object-cover" />
                 <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-obsidian/85 to-transparent px-1 pt-3 pb-0.5 text-[0.4rem] text-ivory sm:text-[0.55rem]">
-                  {PHOTOGRAPHY_STYLES[id].name}
+                  {t.names.styles[id].name}
                 </span>
                 {chosen ? <Tick active={active} k={k} delay={1000} /> : null}
               </div>
@@ -317,7 +327,7 @@ function SceneStyle({ active, k }: { active: boolean; k: number }) {
           );
         })}
       </div>
-      <p className="mt-3 text-[0.5rem] tracking-[0.16em] text-ink-muted uppercase sm:text-[0.6rem]">Photo size</p>
+      <p className="mt-3 text-[0.5rem] tracking-[0.16em] text-ink-muted uppercase sm:text-[0.6rem]">{t.photoSize}</p>
       <div className="mt-1.5 grid flex-1 grid-cols-4 gap-1 sm:gap-1.5">
         {PHOTO_FORMAT_IDS.map((id, i) => {
           const f = PHOTO_FORMATS[id];
@@ -335,7 +345,7 @@ function SceneStyle({ active, k }: { active: boolean; k: number }) {
                 <Image src={STYLE_PREVIEWS[CHOSEN_STYLE].image} alt="" fill sizes="80px" className="object-cover" />
               </span>
               <span className="truncate text-[0.45rem] font-medium sm:text-[0.6rem]">
-                {f.label} · {f.aspectRatio}
+                {t.names.formats[id].label} · {f.aspectRatio}
               </span>
             </div>
           );
@@ -346,9 +356,10 @@ function SceneStyle({ active, k }: { active: boolean; k: number }) {
 }
 
 function SceneUpload({ active, k }: { active: boolean; k: number }) {
+  const t = useDemoText();
   return (
     <Layer active={active}>
-      <Title>Upload your photo</Title>
+      <Title>{t.uploadTitle}</Title>
       <div className="mt-2.5 flex flex-1 items-center justify-center gap-4 border border-dashed border-champagne-deep/50 bg-white/70 p-3 sm:gap-8">
         <div key={active ? `u-${k}` : "u"} className={`relative h-[82%] ${active ? "animate-[demo-rise_900ms_var(--ease-luxe)_both]" : ""}`}>
           <div className="relative aspect-[4/5] h-full overflow-hidden border-4 border-white bg-white shadow-xl">
@@ -365,7 +376,7 @@ function SceneUpload({ active, k }: { active: boolean; k: number }) {
             key={active ? `ok-${k}` : "ok"}
             className={`mt-2 flex items-center gap-1 text-[0.5rem] text-[#2f5d3a] sm:text-xs ${active ? "animate-[demo-fade_400ms_2000ms_both]" : "opacity-0"}`}
           >
-            <Check className="size-3" strokeWidth={2.5} /> Looks good: clear and well lit
+            <Check className="size-3" strokeWidth={2.5} /> {t.uploadOk}
           </p>
         </div>
       </div>
@@ -374,15 +385,16 @@ function SceneUpload({ active, k }: { active: boolean; k: number }) {
 }
 
 function SceneCreate({ active, k }: { active: boolean; k: number }) {
+  const t = useDemoText();
   const rows = [
-    ["Jewellery", JEWELLERY_CATEGORIES[CHOSEN_TYPE].label],
-    ["Style", PHOTOGRAPHY_STYLES[CHOSEN_STYLE].name],
-    ["Size", `${PHOTO_FORMATS.catalogue.label} (${PHOTO_FORMATS.catalogue.aspectRatio})`],
-    ["Cost", "1 credit"],
+    [t.rowJewellery, t.names.categories[CHOSEN_TYPE].label],
+    [t.rowStyle, t.names.styles[CHOSEN_STYLE].name],
+    [t.rowSize, `${t.names.formats.catalogue.label} (${PHOTO_FORMATS.catalogue.aspectRatio})`],
+    [t.rowCost, t.oneCredit],
   ];
   return (
     <Layer active={active}>
-      <Title>Review &amp; create</Title>
+      <Title>{t.reviewTitle}</Title>
       <div className="mt-2.5 flex min-h-0 flex-1 gap-3 sm:gap-5">
         <dl className="hidden w-[38%] flex-col justify-center text-[0.55rem] sm:flex sm:text-xs">
           {rows.map(([label, value]) => (
@@ -395,7 +407,7 @@ function SceneCreate({ active, k }: { active: boolean; k: number }) {
             key={active ? `d-${k}` : "d"}
             className={`mt-3 flex items-center justify-center gap-1.5 bg-obsidian py-1.5 text-ivory ${active ? "animate-[demo-pop_400ms_3000ms_both]" : "opacity-0"}`}
           >
-            <Download className="size-3" /> Download
+            <Download className="size-3" /> {t.download}
           </span>
         </dl>
         <div className="relative mx-auto aspect-[4/5] h-full overflow-hidden bg-obsidian shadow-xl">
@@ -407,13 +419,13 @@ function SceneCreate({ active, k }: { active: boolean; k: number }) {
           />
           <span className="absolute inset-0 grid place-items-center">
             <span className="flex items-center gap-1.5 text-[0.55rem] text-champagne sm:text-xs">
-              <Sparkles className="size-3.5" strokeWidth={1.5} /> Creating…
+              <Sparkles className="size-3.5" strokeWidth={1.5} /> {t.creating}
             </span>
           </span>
           <div key={active ? `r-${k}` : "r"} className={`absolute inset-0 ${active ? "animate-[demo-wipe_1100ms_1700ms_var(--ease-luxe)_both]" : "opacity-0"}`}>
             <Image src={PAIR.after.src} alt="" fill sizes="(min-width: 1024px) 20vw, 40vw" className="object-cover" />
             <span className="absolute top-1.5 left-1.5 bg-obsidian/80 px-1.5 py-0.5 text-[0.45rem] tracking-[0.12em] text-champagne uppercase sm:text-[0.55rem]">
-              Done · {PAIR.style}
+              {t.done} · {t.names.styles[CHOSEN_STYLE].name}
             </span>
           </div>
         </div>

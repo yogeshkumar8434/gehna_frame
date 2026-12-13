@@ -1,9 +1,13 @@
 import Image from "next/image";
 import NextLink from "next/link";
 import { ArrowRight, Download } from "lucide-react";
-import { steps, stepsExample } from "@/content/landing";
+import { localizedPair, STEPS_PAIR } from "@/content/landing";
+import type { ShowcasePair } from "@/content/media";
 import { STYLE_PREVIEWS } from "@/content/style-previews";
-import { PHOTOGRAPHY_STYLES, STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
+import { localizedHref, type Locale } from "@/i18n/config";
+import { commonText } from "@/i18n/messages/common";
+import { homeText } from "@/i18n/messages/home";
+import { STYLE_IDS, type StyleId } from "@/lib/agent/photography-styles";
 import { ProductDemo } from "./ProductDemo";
 import { Container, Reveal, SectionHeading } from "./primitives";
 
@@ -12,8 +16,10 @@ const EXAMPLE_STYLE: StyleId = "bridal_heritage";
 
 const TILE_SIZES = "(min-width: 1024px) 26vw, (min-width: 768px) 30vw, 92vw";
 
+type VisualProps = { locale: Locale; example: ShowcasePair };
+
 /** Step 1 — the ordinary phone photo that gets uploaded. */
-function UploadVisual() {
+function UploadVisual({ locale, example: stepsExample }: VisualProps) {
   return (
     <div className="relative h-full overflow-hidden bg-cream">
       <Image
@@ -24,16 +30,17 @@ function UploadVisual() {
         className="h-full w-full object-cover"
       />
       <span className="absolute top-3 left-3 bg-obsidian/75 px-2 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-ivory uppercase backdrop-blur-sm">
-        Your phone photo
+        {homeText[locale].how.yourPhonePhoto}
       </span>
     </div>
   );
 }
 
 /** Step 2 — the six real style cards from /create, with the example's choice marked. */
-function StyleVisual() {
+function StyleVisual({ locale }: VisualProps) {
+  const styles = commonText[locale].styles;
   return (
-    <div className="grid h-full grid-cols-3 grid-rows-2 gap-1.5 bg-cream p-1.5" aria-label="The six photography styles">
+    <div className="grid h-full grid-cols-3 grid-rows-2 gap-1.5 bg-cream p-1.5" aria-label={homeText[locale].how.sixStyles}>
       {STYLE_IDS.map((id) => {
         const chosen = id === EXAMPLE_STYLE;
         return (
@@ -46,7 +53,7 @@ function StyleVisual() {
               className={`h-full w-full object-cover ${chosen ? "" : "opacity-80 saturate-[0.85]"}`}
             />
             <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian/85 to-transparent px-1.5 pt-5 pb-1 text-[0.5625rem] leading-tight font-medium text-ivory sm:text-[0.625rem]">
-              {PHOTOGRAPHY_STYLES[id].name}
+              {styles[id].name}
             </figcaption>
           </figure>
         );
@@ -56,7 +63,8 @@ function StyleVisual() {
 }
 
 /** Step 3 — the finished photograph, ready to download. */
-function ResultVisual() {
+function ResultVisual({ locale, example: stepsExample }: VisualProps) {
+  const t = homeText[locale];
   return (
     <div className="relative h-full overflow-hidden bg-cream">
       <Image
@@ -67,14 +75,14 @@ function ResultVisual() {
         className="h-full w-full object-cover object-[50%_35%]"
       />
       <span className="absolute top-3 left-3 bg-champagne px-2 py-1 text-[0.625rem] font-semibold tracking-[0.18em] text-obsidian uppercase">
-        Your photoshoot
+        {t.how.yourPhotoshoot}
       </span>
       <span
         aria-hidden
         className="absolute right-3 bottom-3 flex items-center gap-1.5 bg-ivory px-3 py-2 text-xs font-medium text-obsidian shadow-sm"
       >
         <Download className="size-3.5" strokeWidth={1.75} />
-        Download
+        {t.labels.download}
       </span>
     </div>
   );
@@ -82,7 +90,9 @@ function ResultVisual() {
 
 const VISUALS = [UploadVisual, StyleVisual, ResultVisual];
 
-export function HowItWorks() {
+export function HowItWorks({ locale }: { locale: Locale }) {
+  const t = homeText[locale].how;
+  const example = localizedPair(STEPS_PAIR, locale);
   return (
     <section
       id="how-it-works"
@@ -93,13 +103,15 @@ export function HowItWorks() {
       <Container>
         <SectionHeading
           id="how-heading"
-          eyebrow="How it works"
+          eyebrow={t.eyebrow}
           title={
             <>
-              Your jewellery. <em className="text-champagne-deep">Three simple steps.</em>
+              {t.title.a}
+              <em className="text-champagne-deep">{t.title.em}</em>
+              {t.title.b}
             </>
           }
-          description="The same pair of jhumkas, from a photo taken in the shop to a finished campaign image."
+          description={t.description}
         />
 
         <Reveal
@@ -107,22 +119,23 @@ export function HowItWorks() {
           distance={32}
           className="mt-16 grid gap-y-16 sm:mt-20 md:grid-cols-3 md:gap-x-8 lg:gap-x-12"
         >
-          {steps.map((step, index) => {
+          {t.steps.map((step, index) => {
             const Visual = VISUALS[index];
+            const number = String(index + 1).padStart(2, "0");
             return (
-              <article key={step.number} className="relative">
+              <article key={number} className="relative">
                 {Visual ? (
                   <div className="aspect-[4/5] border border-obsidian/10">
-                    <Visual />
+                    <Visual locale={locale} example={example} />
                   </div>
                 ) : null}
                 <div className="relative mt-8 border-t border-obsidian/15 pt-6">
                   <span aria-hidden className="absolute -top-px left-0 h-px w-16 bg-champagne" />
                   <p aria-hidden className="font-display text-[3rem] leading-none font-normal text-champagne italic">
-                    {step.number}
+                    {number}
                   </p>
                   <h3 className="mt-4 font-display text-[1.75rem] leading-tight font-medium">
-                    <span className="sr-only">Step {step.number}: </span>
+                    <span className="sr-only">{t.stepPrefix(number)}</span>
                     {step.title}
                   </h3>
                   <p className="mt-3 max-w-sm text-[0.975rem] leading-relaxed text-ink-muted">{step.body}</p>
@@ -134,19 +147,18 @@ export function HowItWorks() {
 
         <div className="mt-24 grid items-center gap-12 border-t border-obsidian/12 pt-20 sm:mt-28 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">
-            <p className="eyebrow text-champagne-deep">See it in action</p>
+            <p className="eyebrow text-champagne-deep">{t.demoEyebrow}</p>
             <h3 className="mt-4 font-display text-[2.25rem] leading-tight font-medium sm:text-[2.6rem]">
-              From phone photo to photoshoot in about a minute.
+              {t.demoTitle}
             </h3>
             <p className="mt-4 leading-relaxed text-ink-muted">
-              Watch the studio at work: upload, choose a style, and GehnaFrame plans the model, light and setting around
-              your piece.
+              {t.demoBody}
             </p>
             <NextLink
-              href="/how-it-works"
+              href={localizedHref("/how-it-works", locale)}
               className="group mt-7 inline-flex items-center gap-2 text-sm font-medium underline decoration-champagne underline-offset-4"
             >
-              Read the full guide
+              {t.guide}
               <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
             </NextLink>
           </div>
