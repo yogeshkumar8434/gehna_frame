@@ -137,7 +137,7 @@ export function Badge({ tone, children }: { tone: keyof typeof TONES; children: 
 }
 
 export function statusTone(status: string): keyof typeof TONES {
-  if (["paid", "active", "succeeded", "handled", "authenticated"].includes(status)) return "good";
+  if (["paid", "active", "succeeded", "handled", "authenticated", "reviewed"].includes(status)) return "good";
   if (["failed", "halted", "rejected", "expired"].includes(status)) return "bad";
   if (["created", "pending", "processing", "new", "paused"].includes(status)) return "warn";
   return "muted";
@@ -164,6 +164,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   cancel_subscription: "Cancelled plan",
   message_status: "Updated message",
   recover_payments: "Checked missed payments",
+  feedback_status: "Updated photo feedback",
 };
 
 export function auditDetails(details: Record<string, unknown>): string {

@@ -7,7 +7,7 @@ import {
 import type { ImageSize } from "@/lib/agent/config";
 import { AgentError, isCapacityError, isTimeout, toAgentError } from "@/lib/agent/errors";
 import { markAvailable, markUnavailable, orderByHealth } from "./model-health";
-import { styleBrief, type PhotographyStyle } from "@/lib/agent/photography-styles";
+import { setFraming, setPiecesOf, styleBrief, type PhotographyStyle } from "@/lib/agent/photography-styles";
 import type {
   GeneratedImage,
   ImageInput,
@@ -23,6 +23,8 @@ export interface ImageGenerationClient {
 
 export interface ImageGenerationRequest {
   reference: ImageInput;
+  /** Close-up crop of just the jewellery (object focus), when one could be made. */
+  focus?: ImageInput | null;
   analysis: JewelleryAnalysis;
   plan: PhotographyPlan;
   style: PhotographyStyle;
@@ -54,15 +56,24 @@ export function buildGenerationPrompt(
   style: PhotographyStyle,
   format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT],
 ): string {
+  const pieces = setPiecesOf(analysis);
+  const framing = pieces.length
+    ? `- Framing: ${setFraming(pieces, true)} No full-body or wide portrait.`
+    : style.framing
+      ? `- Framing: ${style.framing} The jewellery is the hero. No full-body or wide portrait.`
+      : "- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait.";
+  const onlyJewellery = pieces.length
+    ? `- The set is the ONLY jewellery on the model: exactly these ${pieces.length} pieces, ALL of them visible (${pieces.join("; ")}), and nothing else: no extra earrings, necklace, nose ring, maang tikka, rings, bangles or watch.`
+    : "- The product is the ONLY jewellery on the model: no other earrings, studs, necklace, nose ring, maang tikka, rings, bangles or watch anywhere in the frame.";
   const subject = style.withModel
     ? `- Exactly one photorealistic commercial jewellery photograph, worn by an adult Indian model on the ${analysis.wornOnBodyArea}.
-${style.framing ? `- Framing: ${style.framing} The jewellery is the hero. No full-body or wide portrait.` : "- Close-up or macro framing; the jewellery is the hero. No full-body or full-face portrait."}
+${framing}
 - Realistic anatomy and natural Indian skin texture; no plastic skin, heavy retouching or CGI look.
 - Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.
-- The product is the ONLY jewellery on the model: no other earrings, studs, necklace, nose ring, maang tikka, rings, bangles or watch anywhere in the frame.`
+${onlyJewellery}`
     : `- Exactly one photorealistic commercial product photograph of the jewellery alone.
 - NO person, model, mannequin, hands or any body part anywhere in the frame.
-- The whole piece in frame with comfortable margins, focus-stacked so every part is sharp.`;
+${pieces.length ? `- ${setFraming(pieces, false)}` : "- The whole piece in frame with comfortable margins, focus-stacked so every part is sharp."}`;
 
   const planLines = [
     `- Aesthetic: ${plan.aesthetic}`,
@@ -82,18 +93,27 @@ ${style.framing ? `- Framing: ${style.framing} The jewellery is the hero. No ful
   return `${plan.imagePrompt.trim()}
 
 PHOTOGRAPHY STYLE
-${styleBrief(style)}
+${styleBrief(style, pieces.length > 0)}
 
 PHOTOGRAPHY PLAN
 ${planLines}${style.signature?.length ? `\n\nSTYLE SIGNATURE — all of these must be clearly visible, so the photo instantly reads as ${style.name}:\n${style.signature.map((cue) => `- ${cue}`).join("\n")}\n- None of them may cover, crop or compete with the jewellery.` : ""}
 
-PRODUCT FIDELITY — the attached image is the authoritative product reference
+PROFESSIONAL FINISH — a high-end jewellery campaign shot, not a phone photo
+- Cinematic, controlled studio lighting: a large soft key light at about 45 degrees, white bounce cards and black flags shaping clean gradient reflections along the metal edges, a small specular kicker so every stone shows its colour and fire, and a subtle rim or back light to separate the piece from the background.
+- Rich but controlled contrast: clean deep shadows, no blown highlights, no muddy or flat areas; gentle light fall-off and depth that give the frame atmosphere.
+- Metal looks polished and true to its colour (accurate white balance, no orange or green cast); pearls show soft lustre; enamel and meenakari colours stay exact.
+- Lens: 100mm macro feel for product shots, 85-105mm for model shots; the jewellery tack sharp edge to edge (focus-stacked look), only the surroundings softly blurred.
+- Retouched like a luxury catalogue: dust-free, scratch-free, no fingerprints, clean composition with breathing room; skin natural with real texture.
+- Atmosphere must never hide detail: every motif, stone and drop must stay clearly readable.
+
+PRODUCT FIDELITY — the attached images are the authoritative product reference
 - Product: ${analysis.jewelleryType} — ${analysis.jewelleryDescription}
 - Metal: ${analysis.metalColour}
 - Gemstones: ${analysis.gemstoneDetails}
 - Design: ${analysis.designDetails}
-- Visible components: ${analysis.visibleComponents.join("; ") || "as shown"}
+- Visible components: ${analysis.visibleComponents.join("; ") || "as shown"}${analysis.detailChecklist?.length ? `\n- DETAIL CHECKLIST — every item must be present, in the same place, with the same count and colour:\n${analysis.detailChecklist.map((item) => `  • ${item}`).join("\n")}` : ""}${pieces.length ? `\n- This is a SET of ${pieces.length} pieces and EVERY one must appear, each reproduced exactly: ${pieces.map((piece, i) => `(${i + 1}) ${piece}`).join(" ")}` : ""}
 - Reproduce this exact piece and the same number of pieces (a pair stays a pair): same silhouette, proportions, motifs, settings, gemstone colours, count and arrangement, and metal colour. Do not redesign, simplify, embellish, add or remove stones, or swap the metal.
+- Leave out anything that is not jewellery in the reference: price tags and their strings, barcodes, stickers, display stands, boxes, hands.
 - Keep the entire important design visible and unobstructed${style.withModel ? " by hair, fabric or fingers" : ""}.
 
 NON-NEGOTIABLES
@@ -189,12 +209,19 @@ async function generateWithModel(
         role: "user",
         parts: [
           { text: prompt },
+          { text: "IMAGE 1: the uploaded product photo (whole product, true proportions)." },
           {
             inlineData: {
               mimeType: request.reference.mimeType,
               data: request.reference.data.toString("base64"),
             },
           },
+          ...(request.focus
+            ? [
+                { text: "IMAGE 2: a close-up of the same jewellery from IMAGE 1, for fine detail only (stones, drops, beads, engraving). Copy its details exactly; ignore anything else in it." },
+                { inlineData: { mimeType: request.focus.mimeType, data: request.focus.data.toString("base64") } },
+              ]
+            : []),
         ],
       },
     ],

@@ -7,6 +7,7 @@ import {
   adjustCreditsAction,
   blockUserAction,
   cancelPlanAction,
+  feedbackStatusAction,
   messageStatusAction,
   recoverPaymentsAction,
   signOutEverywhereAction,
@@ -207,6 +208,14 @@ export function MessageStatusForm({ messageId, status, note }: { messageId: stri
       </div>
       <Result state={state} />
     </form>
+  );
+}
+
+export function FeedbackStatusButton({ feedbackId, status }: { feedbackId: string; status: "new" | "reviewed" }) {
+  return status === "reviewed" ? (
+    <ActionButton action={feedbackStatusAction} fields={{ feedbackId, status: "new" }} label="Move back to new" />
+  ) : (
+    <ActionButton action={feedbackStatusAction} fields={{ feedbackId, status: "reviewed" }} label="Mark reviewed" tone="dark" />
   );
 }
 

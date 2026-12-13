@@ -20,17 +20,6 @@ export type BillingPackView = {
   recommended: boolean;
 };
 
-/** A monthly plan bought before packs replaced subscriptions (still renews until cancelled). */
-export type SubscriptionView = {
-  planId: string;
-  status: string;
-  creditsPerMonth: number;
-  priceInr: number;
-  /** ISO date. */
-  currentEnd: string | null;
-  cancelAtPeriodEnd: boolean;
-};
-
 type Props = {
   locale: Locale;
   balance: number;
@@ -40,7 +29,6 @@ type Props = {
   resolution: string;
   /** The one-time trial pack, or null once this account has bought anything. */
   trial: { priceInr: number; credits: number } | null;
-  subscription: SubscriptionView | null;
   paymentsEnabled: boolean;
   /** "pause-checkout" kill switch is on: buying is switched off, with its own note. */
   checkoutPaused?: boolean;
@@ -49,7 +37,7 @@ type Props = {
 };
 
 type Purchase = { kind: "trial" } | { kind: "pack"; planId: PlanId };
-type Busy = Purchase | { kind: "cancel" } | null;
+type Busy = Purchase | null;
 type Notice = { tone: "success" | "error"; text: string } | null;
 
 class SessionExpiredError extends Error {}
@@ -83,7 +71,6 @@ export function BillingClient({
   packs,
   resolution,
   trial,
-  subscription,
   paymentsEnabled,
   checkoutPaused = false,
   highlightPlan,
@@ -93,12 +80,10 @@ export function BillingClient({
   const tag = LANGUAGE_TAG[locale];
   const inr = new Intl.NumberFormat(tag, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   const inrPerPhoto = new Intl.NumberFormat(tag, { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const dateFormat = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
 
   const router = useRouter();
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [confirmCancel, setConfirmCancel] = useState(false);
   const [shownBalance, setShownBalance] = useState(balance);
 
   const creditsFor = (purchase: Purchase) =>
@@ -192,30 +177,6 @@ export function BillingClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page view
   }, []);
 
-  /** Legacy monthly plans only: stop renewing at the end of the paid month. */
-  async function cancel() {
-    setBusy({ kind: "cancel" });
-    setNotice(null);
-    track("subscription_cancel_requested");
-    try {
-      await postJson("/api/billing/cancel", {});
-      setConfirmCancel(false);
-      setNotice({ tone: "success", text: t.notices.cancelled });
-      router.refresh();
-    } catch (error) {
-      if (error instanceof SessionExpiredError) {
-        router.push("/sign-in?next=%2Fbilling");
-        return;
-      }
-      setNotice({
-        tone: "error",
-        text: error instanceof ApiError && error.code === "not_found" ? t.errors.noPlanToCancel : error instanceof ApiError && error.code ? errorText(error) : t.errors.cancelFailed,
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const largest = Math.max(...packs.map((pack) => pack.credits));
 
   return (
@@ -288,53 +249,6 @@ export function BillingClient({
           <p className="mt-4 text-sm text-ink-muted">{t.balance.normal}</p>
         )}
       </section>
-
-      {/* A monthly plan bought before packs replaced subscriptions */}
-      {subscription ? (
-        <section aria-labelledby="plan-heading" className="border border-obsidian/10 bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 id="plan-heading" className="eyebrow text-ink-muted">
-                {t.subscription.heading}
-              </h2>
-              <p className="mt-2 font-display text-3xl text-obsidian">
-                {p.packs[subscription.planId as PlanId]?.name ?? subscription.planId}
-              </p>
-              <p className="mt-1 text-sm text-ink-muted">{t.subscription.line(subscription.creditsPerMonth, inr.format(subscription.priceInr))}</p>
-              <p className="mt-2 text-sm text-obsidian">
-                {t.subscription.status[subscription.status] ?? subscription.status}
-                {subscription.currentEnd
-                  ? ` · ${(subscription.cancelAtPeriodEnd ? t.subscription.ends : t.subscription.renews)(dateFormat.format(new Date(subscription.currentEnd)))}`
-                  : null}
-              </p>
-              <p className="mt-3 max-w-2xl text-sm text-ink-muted">{t.subscription.legacyNote}</p>
-            </div>
-            {!subscription.cancelAtPeriodEnd ? (
-              confirmCancel ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-ink-muted">{t.subscription.confirmPrompt}</span>
-                  <button type="button" onClick={cancel} disabled={!!busy} className={`${buttonVariants({ size: "sm" })} cta-dark gap-2`}>
-                    {busy?.kind === "cancel" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : null}
-                    {t.subscription.confirmYes}
-                  </button>
-                  <button type="button" onClick={() => setConfirmCancel(false)} className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}>
-                    {t.subscription.keep}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  disabled={!paymentsEnabled || !!busy}
-                  className={`${buttonVariants({ size: "sm" })} cta-outline-dark`}
-                >
-                  {t.subscription.cancel}
-                </button>
-              )
-            ) : null}
-          </div>
-        </section>
-      ) : null}
 
       {/* One-time credit packs */}
       <section aria-labelledby="packs-heading" id="plans" className="scroll-mt-24">

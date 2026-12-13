@@ -1,6 +1,6 @@
 import { AgentError, toAgentError } from "./errors";
 import { DEFAULT_PHOTO_FORMAT, PHOTO_FORMATS, type PhotoFormat } from "./photo-options";
-import { styleBrief, type PhotographyStyle } from "./photography-styles";
+import { setFraming, setPiecesOf, styleBrief, type PhotographyStyle } from "./photography-styles";
 import {
   PhotographyPlanSchema,
   type ImageInput,
@@ -52,16 +52,27 @@ function signatureRules(style: PhotographyStyle): string | null {
   return `STYLE SIGNATURE — the photo must be instantly recognisable as "${style.name}". Put every one of these into modelStyling, wardrobe, background, lighting and the imagePrompt (adapting colours to suit the piece), without letting any of them cover or compete with the jewellery:\n${style.signature.map((cue) => `- ${cue}`).join("\n")}`;
 }
 
-export function plannerSystemPrompt(style: PhotographyStyle, format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT]): string {
+/** Set rules: every piece of a multi-piece set must appear; overrides single-piece framing. */
+function setRules(pieces: string[], style: PhotographyStyle): string | null {
+  if (!pieces.length) return null;
+  return `JEWELLERY SET — overrides any single-piece framing above, including the style's framing:\n- ${setFraming(pieces, style.withModel)}\n- Name every piece in bodyArea, composition and the imagePrompt. A photo missing any piece is a failure.\n- "The only jewellery" means exactly these pieces, all of them, and nothing else.`;
+}
+
+export function plannerSystemPrompt(
+  style: PhotographyStyle,
+  format: PhotoFormat = PHOTO_FORMATS[DEFAULT_PHOTO_FORMAT],
+  pieces: string[] = [],
+): string {
   return [
     PLANNER_ROLE,
     SHARED_RULES.replace("{FRAME}", format.frame).replace(
       "Close-up or macro framing.",
       style.withModel && style.framing ? "Close framing as described for this style below." : "Close-up or macro framing.",
     ),
-    style.withModel ? modelRules(style) : PRODUCT_ONLY_RULES,
+    style.withModel ? (pieces.length ? MODEL_RULES : modelRules(style)) : PRODUCT_ONLY_RULES,
     signatureRules(style),
-    `CHOSEN STYLE\n${styleBrief(style)}\nThis style is especially suited to: ${style.bestFor}`,
+    setRules(pieces, style),
+    `CHOSEN STYLE\n${styleBrief(style, pieces.length > 0)}\nThis style is especially suited to: ${style.bestFor}`,
     OUTPUT_RULES,
   ]
     .filter(Boolean)
@@ -77,6 +88,8 @@ function analysisSummary(analysis: JewelleryAnalysis): string {
       gemstoneDetails: analysis.gemstoneDetails,
       designDetails: analysis.designDetails,
       visibleComponents: analysis.visibleComponents,
+      setPieces: analysis.setPieces,
+      detailChecklist: analysis.detailChecklist,
       wornOnBodyArea: analysis.wornOnBodyArea,
     },
     null,
@@ -95,7 +108,7 @@ export async function planPhotography(
   let raw: unknown;
   try {
     raw = await runner.invoke(
-      buildMessages(plannerSystemPrompt(style, format), [
+      buildMessages(plannerSystemPrompt(style, format, setPiecesOf(analysis)), [
         {
           type: "text",
           text: `Plan a "${style.name}" photograph for this product.\n\nJewellery analysis (from the reference photo):\n${analysisSummary(analysis)}\n\nThe reference product photo follows.`,

@@ -48,7 +48,6 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
   const config = loadBillingConfig();
   const t = billingText[locale];
   const dateFormat = new Intl.DateTimeFormat(LANGUAGE_TAG[locale], { dateStyle: "medium", timeStyle: "short" });
-  const sub = summary.subscription;
 
   return (
     <div className="space-y-14">
@@ -63,18 +62,6 @@ async function BillingDetails({ searchParams }: { searchParams: PageProps<"/bill
         packs={config.plans.map(({ id, priceInr, credits, recommended }) => ({ id, priceInr, credits, recommended }))}
         resolution={config.resolution}
         trial={summary.trialAvailable ? { priceInr: config.trial.priceInr, credits: config.trial.credits } : null}
-        subscription={
-          sub
-            ? {
-                planId: sub.planId,
-                status: sub.status,
-                creditsPerMonth: sub.creditsPerMonth,
-                priceInr: sub.priceInr,
-                currentEnd: sub.currentEnd?.toISOString() ?? null,
-                cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-              }
-            : null
-        }
         paymentsEnabled={isRazorpayConfigured() && !checkoutPaused}
         checkoutPaused={checkoutPaused}
         highlightPlan={typeof plan === "string" ? plan : undefined}

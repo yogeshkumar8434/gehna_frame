@@ -1,5 +1,5 @@
 import { AgentError, toAgentError } from "./errors";
-import { styleBrief, type PhotographyStyle } from "./photography-styles";
+import { setPiecesOf, styleBrief, type PhotographyStyle } from "./photography-styles";
 import {
   QUALITY_CHECK_KEYS,
   QualityReportSchema,
@@ -50,7 +50,7 @@ export async function verifyGeneratedImage(
       buildMessages(VERIFIER_SYSTEM_PROMPT, [
         {
           type: "text",
-          text: `Expected product (from analysis of the reference): ${analysis.jewelleryType}; metal: ${analysis.metalColour}; gemstones: ${analysis.gemstoneDetails}; design: ${analysis.designDetails}; ${style.withModel ? `should be worn on: ${analysis.wornOnBodyArea}` : "PRODUCT-ONLY shot: no person or body part should appear"}.\n\nChosen photography style:\n${styleBrief(style)}\n\nIMAGE 1 — ORIGINAL product reference:`,
+          text: `Expected product (from analysis of the reference): ${analysis.jewelleryType};${setPiecesOf(analysis).length ? ` a SET — every one of these pieces must appear (fail jewelleryRecognisable and shapePreserved if any is missing; closeFraming passes if the frame is only as wide as the set needs): ${setPiecesOf(analysis).join("; ")};` : ""} metal: ${analysis.metalColour}; gemstones: ${analysis.gemstoneDetails}; design: ${analysis.designDetails};${analysis.detailChecklist?.length ? ` detail checklist (fail gemstoneCountAndArrangement or shapePreserved for any missing or changed item): ${analysis.detailChecklist.join("; ")};` : ""} ${style.withModel ? `should be worn on: ${analysis.wornOnBodyArea}` : "PRODUCT-ONLY shot: no person or body part should appear"}.\n\nChosen photography style:\n${styleBrief(style, setPiecesOf(analysis).length > 0)}\n\nIMAGE 1 — ORIGINAL product reference:`,
         },
         imagePart(reference),
         { type: "text", text: "IMAGE 2 — GENERATED photograph to evaluate:" },

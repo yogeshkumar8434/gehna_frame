@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { ObjectId, type Collection } from "mongodb";
 import { auth } from "@/lib/auth/auth";
 import { applyCredits } from "@/lib/billing/credits";
-import { contactMessages, creditAccounts, creditLedger, generations, payments, subscriptions, type SubscriptionDoc } from "@/lib/db/collections";
+import { contactMessages, creditAccounts, creditLedger, generations, payments, photoFeedback, subscriptions, type SubscriptionDoc } from "@/lib/db/collections";
 import { cancelMySubscription, recoverPayments } from "@/lib/billing/service";
 import { invoices } from "@/lib/billing/invoices";
 import { db } from "@/lib/db/mongodb";
@@ -16,7 +16,7 @@ export interface AdminAuditDoc {
   _id: ObjectId;
   actorId: ObjectId;
   actorEmail: string;
-  action: "block" | "unblock" | "adjust_credits" | "verify_email" | "sign_out" | "cancel_subscription" | "message_status" | "recover_payments";
+  action: "block" | "unblock" | "adjust_credits" | "verify_email" | "sign_out" | "cancel_subscription" | "message_status" | "recover_payments" | "feedback_status";
   /** The affected user (null for actions on other records, e.g. a contact message). */
   targetUserId: ObjectId | null;
   /** Other affected record, e.g. a contact message id. */
@@ -344,6 +344,18 @@ export async function setMessageStatus(actor: Actor, messageId: string, status: 
   const target = await contactMessages().findOne({ _id: new ObjectId(messageId) }, { projection: { email: 1 } });
   const user = target ? await users().findOne({ email: target.email }, { projection: { _id: 1 } }) : null;
   await audit(actor, "message_status", user?._id.toHexString() ?? null, { status, ...(cleanNote ? { note: cleanNote } : {}) }, messageId);
+}
+
+/** Mark a photo feedback message reviewed (or back to new). */
+export async function setFeedbackStatus(actor: Actor, feedbackId: string, status: "new" | "reviewed") {
+  if (!ObjectId.isValid(feedbackId)) throw new AdminActionError("Feedback not found.");
+  const target = await photoFeedback().findOneAndUpdate(
+    { _id: new ObjectId(feedbackId) },
+    { $set: { status, reviewedAt: status === "reviewed" ? new Date() : null, reviewedBy: status === "reviewed" ? actor.email : null } },
+    { projection: { userId: 1 } },
+  );
+  if (!target) throw new AdminActionError("Feedback not found.");
+  await audit(actor, "feedback_status", target.userId.toHexString(), { status }, feedbackId);
 }
 
 /** Ask Razorpay about this customer's unconfirmed payments (last 30 days) and add any credits they paid for. */

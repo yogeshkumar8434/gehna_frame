@@ -160,12 +160,12 @@ export const PHOTOGRAPHY_STYLES: Record<StyleId, PhotographyStyle> = {
     withModel: false,
     bestFor: "Any piece. Especially good for showing stone settings, chain structure and fine craftsmanship.",
     artDirection: {
-      palette: "Pure white, warm cream or a precisely lit deep charcoal surface — whichever best reveals this metal and these stones.",
+      palette: "Chosen to make this metal and these stones glow: clean white or soft dove-grey for diamonds, silver and polki; warm ivory, champagne or blush tones for yellow gold, kundan and pearls; deep charcoal only for bright gold or high-shine pieces, and then lit with a strong defined key.",
       wardrobe: "None — no model, mannequin, hands or body parts.",
-      set: "The piece alone on a seamless surface or a subtle stone/acrylic plinth, with a soft natural contact shadow or gentle reflection; necklaces laid in a clean, symmetrical curve, earrings as a matched pair, rings standing or at a slight tilt.",
-      lighting: "Controlled product lighting: large diffusers for clean metal gradients, small precise highlights for stone brilliance, no blown highlights or colour casts.",
+      set: "The piece alone on a premium surface: seamless white or grey sweep, raw silk or linen with a fine weave, softly draped champagne satin, or a matte stone or acrylic plinth, with a crisp natural contact shadow or gentle reflection. At most one quiet prop far from the piece (a few dried flowers or petals, out of focus). Necklaces laid in a clean symmetrical curve, earrings standing as a matched pair, rings upright or at a slight tilt.",
+      lighting: "Bright, well-exposed, directional studio light like a window-lit set: a defined soft key from one side giving shape and a crisp contact shadow, large diffusers for clean metal gradients, small precise highlights for stone brilliance. The jewellery is the brightest, most luminous thing in the frame; never dim, grey or flat, no blown highlights or colour casts.",
       camera: "Macro or close product framing, slight elevated three-quarter angle or flat lay, entire piece in frame with comfortable margins, focus stacked so the whole piece is sharp.",
-      mood: "Precise, premium catalogue craftsmanship.",
+      mood: "Precise, luminous, premium catalogue craftsmanship: the kind of photo that sells on a brand website.",
       avoid: "Any person, hands or body parts; props that touch or overlap the piece; artificial sparkle.",
     },
   },
@@ -180,7 +180,8 @@ export function getStyle(id: StyleId = DEFAULT_STYLE_ID): PhotographyStyle {
 }
 
 /** Style brief as plain text for the planner, image model and verifier. */
-export function styleBrief(style: PhotographyStyle): string {
+/** `forSet`: a multi-piece set, whose own framing (see setFraming) replaces the style's single-piece framing. */
+export function styleBrief(style: PhotographyStyle, forSet = false): string {
   const a = style.artDirection;
   return [
     `Style: ${style.name} (${style.tagline}) — ${style.withModel ? "model-wearing close-up" : "product-only, NO model"}.`,
@@ -191,9 +192,34 @@ export function styleBrief(style: PhotographyStyle): string {
     `Camera: ${a.camera}`,
     `Mood: ${a.mood}`,
     `Avoid: ${a.avoid}`,
-    style.withModel && style.framing ? `Framing: ${style.framing}` : null,
+    style.withModel && style.framing
+      ? forSet
+        ? "Framing: set framing (every piece visible) replaces this style's single-piece crop; keep the style's wardrobe, set, light and mood."
+        : `Framing: ${style.framing}`
+      : null,
     style.signature?.length ? `Must clearly show (style signature): ${style.signature.join("; ")}.` : null,
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/* ------------------------------------------------------------ Jewellery sets */
+
+/** The separate pieces of a multi-piece set (e.g. necklace + earrings + ring), or [] for a single product. */
+export function setPiecesOf(analysis: { setPieces?: string[] }): string[] {
+  const pieces = (analysis.setPieces ?? []).map((piece) => piece.trim()).filter(Boolean);
+  return pieces.length > 1 ? pieces : [];
+}
+
+/**
+ * Framing for a multi-piece set. Replaces the style's single-piece crop: every
+ * piece must be worn and visible in the one photo, so the crop is as wide as
+ * the pieces need and no wider.
+ */
+export function setFraming(pieces: string[], withModel: boolean): string {
+  const list = pieces.join("; ");
+  if (!withModel) {
+    return `This is a ${pieces.length}-piece set (${list}). Arrange ALL pieces together in one balanced composition (e.g. the necklace in a graceful curve, earrings as a pair beside it, the ring in front), each fully visible and sharp, none overlapping another's design.`;
+  }
+  return `This is a ${pieces.length}-piece set (${list}). ALL pieces must be worn by the same model and clearly visible in this one photo: frame wide enough to include every piece and no wider (necklace with earrings: a three-quarter portrait from the hairline to the upper chest, hair tucked and any dupatta pulled back so both visible ears show the earrings; a ring, bangle or bracelet in the set: one hand raised gracefully near the collarbone or cheek so it shows; a maang tikka in the set: the hairline parting in frame). Every piece must be large enough to read its design.`;
 }

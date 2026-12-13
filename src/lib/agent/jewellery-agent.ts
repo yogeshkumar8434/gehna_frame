@@ -1,3 +1,4 @@
+import { focusCrop } from "./focus-crop";
 import {
   DEFAULT_PHOTO_FORMAT,
   JEWELLERY_CATEGORIES,
@@ -178,8 +179,11 @@ export function buildJewelleryAgentGraph(
       return { plan, timingsMs: { planning: ms } };
     })
     .addNode("generate_image", async (state: State, runConfig?: LangGraphRunnableConfig) => {
+      // Object focus: a close-up crop of just the jewellery, for fine detail.
+      const focus = await focusCrop(state.reference, state.analysis?.productBox);
       const request = {
         reference: state.reference,
+        focus,
         analysis: required(state.analysis, "analysis"),
         plan: required(state.plan, "plan"),
         style: state.style,

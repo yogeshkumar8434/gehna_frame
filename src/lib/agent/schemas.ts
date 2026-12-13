@@ -38,10 +38,25 @@ export const JewelleryAnalysisSchema = z.object({
     .describe(
       "Distinct visible parts, e.g. 'central pendant', 'two drop earrings', 'hook closure', 'pearl hangings'.",
     ),
+  detailChecklist: z
+    .array(z.string())
+    .describe(
+      "Annotation of the fine details a copy would most likely get wrong: 6 to 15 entries, each one small visible feature with WHERE it is and HOW MANY, e.g. 'centre pendant: one pear-shaped ruby in a ring of 14 white polki stones', 'each earring top: 8-petal flower with a ruby centre', 'bottom edge of necklace: row of about 30 small gold beads', 'pendant base: 9 gold ghungroo drops'. Only what is clearly visible.",
+    ),
+  productBox: z
+    .array(z.number().int().min(0).max(1000))
+    .describe(
+      "Bounding box around ALL the jewellery (every piece of a set, nothing cropped) as [ymin, xmin, ymax, xmax], normalised 0-1000 to the image size.",
+    ),
+  setPieces: z
+    .array(z.string())
+    .describe(
+      "Every separate wearable piece in the photo, one entry each with its type and a short identifying description, e.g. ['necklace with a ruby pendant drop', 'pair of polki drop earrings', 'cocktail ring']. One entry for a single product; a matching pair of earrings or a pair of kadas is ONE entry.",
+    ),
   wornOnBodyArea: z
     .string()
     .describe(
-      "Where this piece is worn, e.g. 'finger', 'wrist', 'neck and collarbone', 'earlobe', 'nose', 'forehead hairline parting', 'ankle', 'waist'.",
+      "Where the product is worn, e.g. 'finger', 'wrist', 'neck and collarbone', 'earlobe', 'nose', 'forehead hairline parting', 'ankle', 'waist'. For a set, every area together, e.g. 'neck, earlobes and finger'.",
     ),
   confidence: z
     .number()

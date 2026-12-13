@@ -7,6 +7,7 @@ import {
   blockUser,
   cancelUserSubscription,
   recoverUserPayments,
+  setFeedbackStatus,
   setMessageStatus,
   signOutUserEverywhere,
   unblockUser,
@@ -95,6 +96,13 @@ export async function messageStatusAction(_prev: ActionState, form: FormData): P
   const status = text(form, "status") === "new" ? "new" : "handled";
   return run("message status", status === "handled" ? "Marked as handled." : "Moved back to new.", (admin) =>
     setMessageStatus(admin, text(form, "messageId"), status, text(form, "note")),
+  );
+}
+
+export async function feedbackStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const status = text(form, "status") === "new" ? "new" : "reviewed";
+  return run("feedback status", status === "reviewed" ? "Marked as reviewed." : "Moved back to new.", (admin) =>
+    setFeedbackStatus(admin, text(form, "feedbackId"), status),
   );
 }
 

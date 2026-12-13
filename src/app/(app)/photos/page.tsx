@@ -3,6 +3,7 @@ import NextLink from "next/link";
 import { Suspense } from "react";
 import { Download, ImagePlus } from "lucide-react";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
+import { PhotoFeedbackSection } from "@/components/feedback/PhotoFeedbackSection";
 import { CtaLink } from "@/components/landing/primitives";
 import type { Locale } from "@/i18n/config";
 import { appText, jewelleryLabel } from "@/i18n/messages/app";
@@ -62,6 +63,10 @@ async function PhotosContent({ searchParams }: { searchParams: PageProps<"/photo
           <PhotoGrid searchParams={searchParams} locale={locale} />
         </Suspense>
       </div>
+      {/* "A photo didn't come out right?": feedback that helps improve the AI (streams in after the gallery). */}
+      <Suspense fallback={null}>
+        <PhotoFeedbackSection locale={locale} />
+      </Suspense>
     </>
   );
 }

@@ -20,7 +20,10 @@ Rules:
 - Count visible gemstones only when they are clearly countable; otherwise describe the arrangement and state the count is approximate.
 - Set isJewellery=false if the main subject is not wearable jewellery (e.g. a person with no clear product, a watch-only image, food, scenery, a drawing, a screenshot of text).
 - Lower confidence when the image is blurry, tiny, heavily cropped, cluttered with many unrelated products, or the design cannot be seen clearly enough to reproduce faithfully.
-- If several pieces form one set (e.g. necklace with matching earrings), describe the set and choose the primary worn body area for the hero piece.
+- If several pieces form one set (e.g. necklace with matching earrings and a ring), the product is the WHOLE set: list every separate piece in setPieces, describe each piece in jewelleryDescription, designDetails and gemstoneDetails, and give every body area in wornOnBodyArea. Never drop a piece because it is smaller or at the edge of the photo.
+- Annotate like a QC inspector: in detailChecklist, list the small details (stone shapes, colours and counts per motif, drops, beads, ghungroos, meenakari colours, filigree patterns, clasps and threads) with their location, so a copy can be checked item by item.
+- productBox must tightly enclose every piece of jewellery (all pieces of a set) and nothing should be cut off; ignore price tags, hands and display stands where possible.
+- Price tags, tag strings, barcodes, stickers, display stands and packaging are NOT part of the product: never list them as components or details.
 - rejectionReason must be null when the piece is clear jewellery with adequate visibility.`;
 
 export async function analyseJewellery(

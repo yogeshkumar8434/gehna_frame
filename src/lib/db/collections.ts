@@ -173,6 +173,35 @@ export interface ContactMessageDoc {
   createdAt: Date;
 }
 
+/**
+ * "A photo didn't come out right?": a customer's note on up to 5 of their own
+ * photos, so the team can improve the AI (not a refund request). Keeps the
+ * generation ids and their private S3 keys as they were when sent, never copies
+ * of the images.
+ */
+export interface PhotoFeedbackDoc {
+  _id: ObjectId;
+  /** Better Auth user `_id`. The owner of every photo listed. */
+  userId: ObjectId;
+  photos: {
+    generationId: ObjectId;
+    generatedImageKey: string;
+    originalImageKey: string | null;
+    style: string | null;
+    jewelleryType: string | null;
+  }[];
+  /** Ids from FEEDBACK_REASONS (src/lib/feedback/schema.ts). */
+  reasons: string[];
+  /** Trimmed, at most 1,000 characters. */
+  text: string;
+  /** Language of the page it was sent from ("en" | "hi"). */
+  locale: string;
+  status: "new" | "reviewed";
+  reviewedAt: Date | null;
+  reviewedBy: string | null;
+  createdAt: Date;
+}
+
 export const generations = (): Collection<GenerationDoc> => db.collection<GenerationDoc>("generations");
 export const creditLedger = (): Collection<CreditLedgerDoc> => db.collection<CreditLedgerDoc>("credit_ledger");
 export const creditAccounts = (): Collection<CreditAccountDoc> => db.collection<CreditAccountDoc>("credit_accounts");
@@ -181,6 +210,7 @@ export const subscriptions = (): Collection<SubscriptionDoc> => db.collection<Su
 export const razorpayPlans = (): Collection<RazorpayPlanDoc> => db.collection<RazorpayPlanDoc>("razorpay_plans");
 export const webhookEvents = (): Collection<WebhookEventDoc> => db.collection<WebhookEventDoc>("webhook_events");
 export const contactMessages = (): Collection<ContactMessageDoc> => db.collection<ContactMessageDoc>("contact_messages");
+export const photoFeedback = (): Collection<PhotoFeedbackDoc> => db.collection<PhotoFeedbackDoc>("photo_feedback");
 
 let indexesReady: Promise<void> | undefined;
 
@@ -221,6 +251,13 @@ export function ensureIndexes(): Promise<void> {
     contactMessages().createIndexes([
       { key: { createdAt: -1 }, name: "createdAt" },
       { key: { ipHash: 1, createdAt: -1 }, name: "ipHash_createdAt" },
+    ]),
+    photoFeedback().createIndexes([
+      // Admin list, newest first (optionally by status).
+      { key: { createdAt: -1 }, name: "createdAt" },
+      { key: { status: 1, createdAt: -1 }, name: "status_createdAt" },
+      // "Your feedback" and the per-user daily cap.
+      { key: { userId: 1, createdAt: -1 }, name: "userId_createdAt" },
     ]),
   ]).then(
     () => undefined,

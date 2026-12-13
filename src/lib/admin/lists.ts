@@ -1,21 +1,25 @@
 import "server-only";
 import { ObjectId, type Collection, type Document, type Filter, type Sort } from "mongodb";
 import {
+  ensureIndexes,
   contactMessages,
   creditLedger,
   generations,
   payments,
+  photoFeedback,
   subscriptions,
   type ContactMessageDoc,
   type CreditEntryReason,
   type CreditLedgerDoc,
   type GenerationDoc,
   type PaymentDoc,
+  type PhotoFeedbackDoc,
   type SubscriptionDoc,
   type SubscriptionStatus,
 } from "@/lib/db/collections";
 import { db } from "@/lib/db/mongodb";
 import { users } from "@/lib/db/users";
+import { businessProfiles } from "@/lib/profile/service";
 import { backfillInvoices, ensureInvoiceIndexes, invoices, type InvoiceDoc } from "@/lib/billing/invoices";
 import { logger } from "@/lib/logger";
 import { adminAudit, type AdminAuditDoc } from "./data";
@@ -226,6 +230,28 @@ export async function listMessages(options: { q?: string; status?: string; page?
     filter.$or = [{ email: pattern }, { name: pattern }, { topic: pattern }, { message: pattern }];
   }
   return paginate(contactMessages(), filter, { createdAt: -1 }, options.page ?? 1);
+}
+
+/* ---------------------------------------------------------- Photo feedback */
+
+/** Photo feedback, newest first, with each sender's email, name and shop name. */
+export async function listFeedback(options: { q?: string; status?: string; page?: number }) {
+  await ensureIndexes();
+  const filter: Filter<PhotoFeedbackDoc> = {};
+  if (options.status === "new" || options.status === "reviewed") filter.status = options.status;
+  const q = cleanQuery(options.q);
+  if (q) filter.userId = { $in: await userIdsMatching(q) };
+  const page = await paginate(photoFeedback(), filter, { createdAt: -1 }, options.page ?? 1);
+  const ids = page.rows.map((r) => r.userId);
+  const [userMap, shops] = await Promise.all([
+    userRefs(ids),
+    ids.length
+      ? businessProfiles()
+          .find({ userId: { $in: ids } }, { projection: { userId: 1, shopName: 1 } })
+          .toArray()
+      : Promise.resolve([]),
+  ]);
+  return { ...page, users: userMap, shops: new Map(shops.filter((s) => s.shopName).map((s) => [s.userId.toHexString(), s.shopName])) };
 }
 
 /* -------------------------------------------------------------- Audit log */

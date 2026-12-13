@@ -11,6 +11,7 @@ const LINKS: [string, string][] = [
   ["/admin/subscriptions", "Plans"],
   ["/admin/photos", "Photos"],
   ["/admin/messages", "Messages"],
+  ["/admin/feedback", "Photo feedback"],
   ["/admin/ledger", "Credit ledger"],
   ["/admin/audit", "Audit log"],
 ];

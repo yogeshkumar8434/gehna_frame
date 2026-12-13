@@ -46,6 +46,9 @@ const analysis: JewelleryAnalysis = {
   gemstoneDetails: "about 20 white kundan stones, 7 green bead drops",
   designDetails: "symmetrical floral motifs, bezel-set kundan",
   visibleComponents: ["choker band", "bead drops"],
+  setPieces: ["kundan choker with green bead drops"],
+  detailChecklist: ["centre: one large square kundan stone", "lower edge: 7 green bead drops"],
+  productBox: [300, 100, 700, 900],
   wornOnBodyArea: "neck and collarbone",
   confidence: 0.92,
   rejectionReason: null,
@@ -206,7 +209,9 @@ describe("image generation", () => {
     );
     assert.equal(square.requests[0].config?.imageConfig?.aspectRatio, "1:1");
     const parts = (request.contents as Array<{ parts: Array<{ inlineData?: { data: string } }> }>)[0].parts;
-    assert.equal(parts[1].inlineData?.data, PNG.toString("base64"));
+    const images = parts.filter((part) => part.inlineData);
+    assert.equal(images.length, 1, "no focus crop given: only the reference");
+    assert.equal(images[0].inlineData?.data, PNG.toString("base64"));
   });
 
   it("reports blocked responses without an image", async () => {
@@ -618,5 +623,21 @@ describe("agent config flags", () => {
     assert.equal(loadAgentConfig().imageSize, "1K");
     process.env.GEMINI_IMAGE_SIZE = "8K";
     assert.equal(loadAgentConfig().imageSize, "2K");
+  });
+});
+
+describe("object focus crop", () => {
+  it("crops to the jewellery box and skips boxes that would not help", async () => {
+    const { focusCrop } = await import("./focus-crop");
+    const sharp = (await import("sharp")).default;
+    const photo = { data: await sharp({ create: { width: 1000, height: 800, channels: 3, background: "#333" } }).png().toBuffer(), mimeType: "image/png" };
+    const crop = await focusCrop(photo, [250, 300, 500, 600]);
+    assert.ok(crop, "a crop is made");
+    const meta = await sharp(crop.data).metadata();
+    assert.ok((meta.width ?? 0) > (meta.height ?? 0), "keeps the box's landscape shape");
+    assert.equal(await focusCrop(photo, [0, 0, 1000, 1000]), null, "nearly the whole photo: no crop");
+    assert.equal(await focusCrop(photo, [10, 10, 20, 20]), null, "tiny box: no crop");
+    assert.equal(await focusCrop(photo, [500, 500, 400, 400]), null, "inverted box: no crop");
+    assert.equal(await focusCrop(photo, undefined), null);
   });
 });
