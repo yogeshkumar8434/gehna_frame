@@ -28,6 +28,7 @@ const SHARED_RULES = `Non-negotiable for every style:
 const MODEL_RULES = `Model-wearing rules:
 - Show only the body area needed to wear the piece; never a full-body or full-face portrait (ring -> hand and fingers; bangle/kada -> wrist and forearm; necklace -> neck, collarbone and neckline; earring -> ear, jawline and a hint of cheek; maang tikka -> forehead hairline and parting, eyes may be cropped; nose ring -> nose and partial face profile; anklet -> ankle and foot; waist chain -> waist over a saree drape).
 - Adult Indian model, realistic anatomy, natural Indian skin texture with visible pores; no plastic or airbrushed skin.
+- True-to-life scale: every piece is exactly its real size on the model (see realWorldSize), in proportion to the ear, neck, fingers and face. Detail comes from camera distance and framing, never from making the jewellery bigger; oversized earrings, rings or pendants look fake.
 - The product is the only jewellery the model wears: no other earrings, studs, necklace, nose ring, tikka, rings or bangles, even in bridal or festive styles.
 - Elegant, appropriate clothing wherever the upper body or torso is visible; never an unclothed or bare-body appearance. Wardrobe follows the style but must not compete with the piece.`;
 
@@ -90,6 +91,7 @@ function analysisSummary(analysis: JewelleryAnalysis): string {
       visibleComponents: analysis.visibleComponents,
       setPieces: analysis.setPieces,
       detailChecklist: analysis.detailChecklist,
+      realWorldSize: analysis.realWorldSize,
       wornOnBodyArea: analysis.wornOnBodyArea,
     },
     null,

@@ -70,7 +70,8 @@ export function buildGenerationPrompt(
 ${framing}
 - Realistic anatomy and natural Indian skin texture; no plastic skin, heavy retouching or CGI look.
 - Elegant, appropriate clothing wherever the body is visible; no unclothed or bare-body appearance.
-${onlyJewellery}`
+${onlyJewellery}
+- TRUE-TO-LIFE SCALE: the jewellery is worn at its real size${analysis.realWorldSize ? ` (${analysis.realWorldSize})` : ""}, in natural proportion to the model's ear, neck, face, fingers and wrist${pieces.length ? "; every piece of the set is scaled consistently with the others and with the body" : ""}. Never enlarge a piece to show detail: move the camera closer instead. Oversized jewellery looks fake and is a failure.`
     : `- Exactly one photorealistic commercial product photograph of the jewellery alone.
 - NO person, model, mannequin, hands or any body part anywhere in the frame.
 ${pieces.length ? `- ${setFraming(pieces, false)}` : "- The whole piece in frame with comfortable margins, focus-stacked so every part is sharp."}`;
@@ -209,7 +210,7 @@ async function generateWithModel(
         role: "user",
         parts: [
           { text: prompt },
-          { text: "IMAGE 1: the uploaded product photo (whole product, true proportions)." },
+          { text: "IMAGE 1: the uploaded product photo (whole product, true proportions). It is a close-up product shot: copy the design, not its size in the frame." },
           {
             inlineData: {
               mimeType: request.reference.mimeType,
@@ -218,7 +219,7 @@ async function generateWithModel(
           },
           ...(request.focus
             ? [
-                { text: "IMAGE 2: a close-up of the same jewellery from IMAGE 1, for fine detail only (stones, drops, beads, engraving). Copy its details exactly; ignore anything else in it." },
+                { text: "IMAGE 2: a close-up of the same jewellery from IMAGE 1, for fine detail only (stones, drops, beads, engraving). Copy its details exactly; it is NOT a size reference, so never make the jewellery larger because of it." },
                 { inlineData: { mimeType: request.focus.mimeType, data: request.focus.data.toString("base64") } },
               ]
             : []),

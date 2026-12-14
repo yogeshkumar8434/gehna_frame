@@ -53,6 +53,11 @@ export const JewelleryAnalysisSchema = z.object({
     .describe(
       "Every separate wearable piece in the photo, one entry each with its type and a short identifying description, e.g. ['necklace with a ruby pendant drop', 'pair of polki drop earrings', 'cocktail ring']. One entry for a single product; a matching pair of earrings or a pair of kadas is ONE entry.",
     ),
+  realWorldSize: z
+    .string()
+    .describe(
+      "Estimated true size of each piece when worn, judged from its type and construction (the photo itself has no scale), relative to the body: e.g. 'jhumka about 4 cm long, hangs from the earlobe to about mid-jaw; choker about 3 cm deep, sits snugly at the base of the neck; ring top about 1.5 cm, no wider than the finger'. For a set, one clause per piece.",
+    ),
   wornOnBodyArea: z
     .string()
     .describe(

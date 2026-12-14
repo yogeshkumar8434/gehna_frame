@@ -49,6 +49,7 @@ const analysis: JewelleryAnalysis = {
   setPieces: ["kundan choker with green bead drops"],
   detailChecklist: ["centre: one large square kundan stone", "lower edge: 7 green bead drops"],
   productBox: [300, 100, 700, 900],
+  realWorldSize: "choker about 4 cm deep, sits at the base of the neck",
   wornOnBodyArea: "neck and collarbone",
   confidence: 0.92,
   rejectionReason: null,
