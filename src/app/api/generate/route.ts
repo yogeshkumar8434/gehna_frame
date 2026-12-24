@@ -1,4 +1,5 @@
 import { brandWithUserLogo } from "@/lib/branding/service";
+import { applyWatermark } from "@/lib/branding/watermark";
 import { getRequestSession } from "@/lib/auth/session";
 import { creditGate } from "@/lib/billing/credit-gate";
 import { generationRecorder } from "@/lib/db/generations";
@@ -25,5 +26,6 @@ export const POST = withApiMonitoring(
   isPaused: (userId) => getServerFlag("pause-generation", userId),
   makePreview: (store, key, data) => storePreview(store, key, data),
   brand: (userId, data) => brandWithUserLogo(userId, data),
+  watermark: (data) => applyWatermark(data),
   }),
 );

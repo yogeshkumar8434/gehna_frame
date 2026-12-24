@@ -41,6 +41,12 @@ export type GenerateDeps = {
   makePreview?: (store: ImageStore, generatedKey: string, data: Buffer) => Promise<boolean>;
   /** Put the shop's logo bottom-right (src/lib/branding/service.ts). Never throws; returns the input when there is no logo. */
   brand?: (userId: string, data: Buffer) => Promise<{ data: Buffer; branded: boolean }>;
+  /**
+   * Burn the GehnaFrame watermark into a photo paid for with free credits
+   * (src/lib/branding/watermark.ts). MUST throw on failure, so a free photo
+   * never goes out clean (the run fails and the credit is refunded).
+   */
+  watermark?: (data: Buffer) => Promise<Buffer>;
 };
 
 /**
@@ -51,11 +57,17 @@ export type CreditGate = {
   /** Credits one photo costs. */
   cost: number;
   balance(userId: string): Promise<number>;
-  /** Atomically spend `cost`; `ok: false` when the balance is too low. Idempotent per generation. */
-  charge(userId: string, generationId: string): Promise<{ ok: boolean; balance: number }>;
+  /**
+   * Atomically spend `cost`; `ok: false` when the balance is too low. Idempotent per generation.
+   * `free: true` when free sign-up credits paid for it (the photo gets watermarked);
+   * `freeBalance` is how many free credits are left.
+   */
+  charge(userId: string, generationId: string): Promise<ChargeResult>;
   /** Give the credits back. Idempotent; returns the new balance, or null if nothing was charged. */
   refund(userId: string, generationId: string): Promise<number | null>;
 };
+
+export type ChargeResult = { ok: boolean; balance: number; free?: boolean; freeBalance?: number };
 
 const OUT_OF_CREDITS = "You're out of credits. Add credits to keep creating.";
 
@@ -161,6 +173,10 @@ type Run = {
   signal: AbortSignal;
   /** Balance after this run was charged (undefined when billing is off). */
   balance?: number;
+  /** Free credits left after the charge (undefined when billing is off). */
+  freeBalance?: number;
+  /** Paid for with free credits: the photo carries the GehnaFrame watermark. */
+  watermark: boolean;
 };
 
 /** What gets recorded in MongoDB on success: metadata only, never image bytes. */
@@ -176,7 +192,7 @@ function outcomeFor(result: AgentResult): GenerationOutcome {
   };
 }
 
-export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits, isPaused, makePreview, brand }: GenerateDeps) {
+export function createGenerateHandler({ authenticate, recorder, store, runAgent = streamJewelleryAgent, credits, isPaused, makePreview, brand, watermark }: GenerateDeps) {
   /** Refund a run that delivered no photo. Never throws; returns the new balance if known. */
   async function refundQuietly(run: Run): Promise<number | undefined> {
     if (!credits || run.balance === undefined) return undefined;
@@ -205,16 +221,30 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       output_bytes: image.data.length,
       fallback_used: image.model !== primaryImageModel(),
       credits_charged: run.balance === undefined ? 0 : 1,
+      watermarked: run.watermark,
       estimated_cost_usd: estimateImageCostUsd(image.model),
     };
   }
 
-  const creditsInfo = (run: Run) => (run.balance === undefined ? {} : { credits: { balance: run.balance } });
+  const creditsInfo = (run: Run) =>
+    run.balance === undefined
+      ? {}
+      : { credits: { balance: run.balance, ...(run.freeBalance !== undefined ? { freeBalance: run.freeBalance } : {}), watermarked: run.watermark } };
 
   /** Validate, upload and record the generated image; return short-lived URLs for it. */
   async function storeGenerated(run: Run, image: GeneratedImage, jewelleryType?: string): Promise<StoredGenerated> {
     // The shop logo is composited onto the pixels (not drawn by the AI), so the jewellery itself is untouched.
-    const data = run.useLogo && brand ? (await brand(run.userId, image.data)).data : image.data;
+    let data = run.useLogo && brand ? (await brand(run.userId, image.data)).data : image.data;
+    // Free-credit photos: the watermark goes on last, over everything. Never skipped silently.
+    if (run.watermark) {
+      if (!watermark) throw new AgentError("config_error", "Watermarking is not configured.", 500);
+      try {
+        data = await watermark(data);
+      } catch (error) {
+        logger.error("api/generate", "watermark failed", error);
+        throw new AgentError("generation_failed", "We couldn't finish your photo. Your credit has been returned, please try again.", 502);
+      }
+    }
     // Trust the bytes, not the provider's declared type, and refuse truncated output.
     const mimeType = verifiedImageMime(data);
     if (!mimeType) {
@@ -223,7 +253,7 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
     const key = newImageKey("generated", run.userId, mimeType);
     await store.put(key, data, mimeType);
     try {
-      await recorder.generatedStored(run.generationId, { key, mimeType, bytes: data.length }, image.model);
+      await recorder.generatedStored(run.generationId, { key, mimeType, bytes: data.length, ...(run.watermark ? { watermarked: true } : {}) }, image.model);
     } catch (error) {
       // Unrecorded objects would be orphans: remove before failing.
       logger.error("api/generate", "could not record generated image", error);
@@ -329,6 +359,8 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         const balance = await refundQuietly(run);
         if (balance !== undefined) run.balance = balance;
         refunded = balance !== undefined;
+        // A free photo's refund gives the free credit back.
+        if (refunded && run.watermark && run.freeBalance !== undefined && credits) run.freeBalance += credits.cost;
       }
       captureServerEvent(run.userId, "photo_generation_failed", {
         generation_id: run.generationId,
@@ -517,11 +549,11 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
       return json({ status: "error", error: "We couldn't start your photoshoot. Please try again.", errorCode: "storage_unavailable" }, 503);
     }
 
-    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, format, category, useLogo, signal: request.signal };
+    const run: Run = { userId: user.userId, generationId, originalKey, fileName, reference, style, format, category, useLogo, signal: request.signal, watermark: false };
 
     // Reserve the credits atomically (a concurrent run may have spent them since the early check).
     if (credits) {
-      let charged: { ok: boolean; balance: number };
+      let charged: ChargeResult;
       try {
         charged = await credits.charge(user.userId, generationId);
       } catch (error) {
@@ -538,6 +570,8 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
         return outOfCredits(charged.balance);
       }
       run.balance = charged.balance;
+      run.freeBalance = charged.freeBalance;
+      run.watermark = charged.free === true;
     }
 
     if (request.headers.get("accept")?.includes(NDJSON)) {

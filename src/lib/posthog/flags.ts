@@ -24,6 +24,19 @@ export const FEATURE_FLAGS = {
   /** Stop new accounts (email and Google); existing customers can still sign in. */
   "pause-sign-ups": { kind: "boolean", default: false },
 
+  /**
+   * Skip the "Set up your shop" onboarding after sign-in: new accounts go
+   * straight to the dashboard and /onboarding redirects there. Shop details can
+   * still be filled in later from the Account page.
+   */
+  "pause-onboarding": { kind: "boolean", default: false },
+  /**
+   * Offer the paid ₹149 trial pack (first purchase only). Off by default: new
+   * accounts get free sign-up credits instead. Server-enforced at checkout; the
+   * marketing pages only show the trial card when this is on.
+   */
+  "show-trial-pack": { kind: "boolean", default: false },
+
   /** Stop the contact and "request a call" forms (e.g. spam wave); the email address stays visible. */
   "pause-enquiries": { kind: "boolean", default: false },
   /**

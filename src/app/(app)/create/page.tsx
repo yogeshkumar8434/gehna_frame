@@ -98,7 +98,13 @@ export default function CreatePage() {
   /** The last failure; its code also decides whether to suggest a new upload. */
   const [error, setError] = useState<StudioError | null>(null);
   /** Credit balance (null until loaded, or when billing is unavailable). */
-  const [credits, setCredits] = useState<{ balance: number; low: number; cost: number } | null>(null);
+  const [credits, setCredits] = useState<{
+    balance: number;
+    low: number;
+    cost: number;
+    /** Free sign-up credits (watermarked photos), or null when this account never got any. */
+    free: { granted: number; left: number } | null;
+  } | null>(null);
   /** Whether the shop has uploaded a logo (null until known), and whether to stamp it on this photo. */
   const [hasLogo, setHasLogo] = useState<boolean | null>(null);
   const [useLogo, setUseLogo] = useState(true);
@@ -140,9 +146,25 @@ export default function CreatePage() {
     const load = () =>
       fetch("/api/billing/summary", { signal: controller.signal, cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
-        .then((summary: { balance: number; lowCreditThreshold: number; creditsPerImage: number } | null) => {
-          if (summary) setCredits({ balance: summary.balance, low: summary.lowCreditThreshold, cost: summary.creditsPerImage });
-        })
+        .then(
+          (
+            summary: {
+              balance: number;
+              lowCreditThreshold: number;
+              creditsPerImage: number;
+              freeCredits?: { granted: number; left: number } | null;
+            } | null,
+          ) => {
+            if (summary) {
+              setCredits({
+                balance: summary.balance,
+                low: summary.lowCreditThreshold,
+                cost: summary.creditsPerImage,
+                free: summary.freeCredits ?? null,
+              });
+            }
+          },
+        )
         .catch(() => undefined);
     load();
     const onVisible = () => {
@@ -155,8 +177,17 @@ export default function CreatePage() {
     };
   }, []);
 
-  const updateBalance = (balance: unknown) => {
-    if (typeof balance === "number") setCredits((current) => (current ? { ...current, balance } : current));
+  const updateBalance = (balance: unknown, freeBalance?: unknown) => {
+    if (typeof balance !== "number") return;
+    setCredits((current) =>
+      current
+        ? {
+            ...current,
+            balance,
+            free: current.free && typeof freeBalance === "number" ? { ...current.free, left: freeBalance } : current.free,
+          }
+        : current,
+    );
   };
 
   // Cancel an in-flight run when leaving the page.
@@ -286,7 +317,7 @@ export default function CreatePage() {
               format: chosen.format,
               seconds: Math.round((performance.now() - startedAt) / 1000),
             });
-            updateBalance(event.credits?.balance);
+            updateBalance(event.credits?.balance, event.credits?.freeBalance);
             // Show the photo straight away; the quality check finishes in the background.
             setResult({
               image: event.image,
@@ -301,10 +332,10 @@ export default function CreatePage() {
             break;
           case "complete":
             setQuality(event.status);
-            updateBalance(event.credits?.balance);
+            updateBalance(event.credits?.balance, event.credits?.freeBalance);
             break;
           case "error":
-            updateBalance(event.credits?.balance);
+            updateBalance(event.credits?.balance, event.credits?.freeBalance);
             if (gotImage) setQuality("unverified");
             else {
               errorCode = event.errorCode || "stream_error";
@@ -349,7 +380,13 @@ export default function CreatePage() {
   }
 
   const outOfCredits = credits !== null && credits.balance < credits.cost;
-  const lowCredits = credits !== null && !outOfCredits && credits.balance <= credits.low;
+  /** Only free credits left: the next photo will be watermarked (and "running low" would be noise). */
+  const onlyFree = credits !== null && credits.free !== null && credits.balance > 0 && credits.free.left >= credits.balance;
+  /** Free photos used up and no paid credits: show the upgrade prompt. */
+  const freeUsedUp = outOfCredits && credits?.free != null && credits.free.left === 0;
+  /** The next photo would be paid for with free credits (paid credits are used first). */
+  const nextIsFree = credits !== null && credits.free !== null && !outOfCredits && credits.balance - credits.free.left < credits.cost;
+  const lowCredits = credits !== null && !outOfCredits && !onlyFree && credits.balance <= credits.low;
   const ready = !!file && !busy && !outOfCredits;
   const formatInfo = PHOTO_FORMATS[format];
   const formatText = names.formats[format];
@@ -414,14 +451,25 @@ export default function CreatePage() {
           </div>
         ) : null}
 
-        {(outOfCredits || lowCredits) && stage !== 4 ? (
+        {freeUsedUp ? (
+          // After the free photos: always visible (also on step 4, next to the result).
+          <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-champagne bg-cream/70 px-4 py-3 text-sm">
+            <span className="flex items-center gap-2">
+              <AlertCircle aria-hidden className="size-4 shrink-0 text-champagne-deep" />
+              {t.freeUsed(credits!.free!.granted)}
+            </span>
+            <NextLink href="/billing" className="font-medium underline underline-offset-4">
+              {t.upgrade}
+            </NextLink>
+          </div>
+        ) : (outOfCredits || lowCredits || onlyFree) && stage !== 4 ? (
           <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-champagne-deep/30 bg-cream/70 px-4 py-3 text-sm">
             <span className="flex items-center gap-2">
               <AlertCircle aria-hidden className="size-4 text-champagne-deep" />
-              {outOfCredits ? t.noCredits : t.lowCredits(credits!.balance)}
+              {outOfCredits ? t.noCredits : onlyFree ? t.freeLeft(credits!.balance) : t.lowCredits(credits!.balance)}
             </span>
             <NextLink href="/billing" className="font-medium underline underline-offset-4">
-              {outOfCredits ? t.buyCredits : t.buyMore}
+              {outOfCredits ? t.buyCredits : onlyFree ? t.upgrade : t.buyMore}
             </NextLink>
           </div>
         ) : null}
@@ -660,6 +708,7 @@ export default function CreatePage() {
                       )}
                     </button>
                   )}
+                  {nextIsFree && !busy ? <p className="mt-3 text-center text-xs text-champagne-deep">{t.watermarkNote}</p> : null}
                   <p className="mt-2 text-center text-xs text-ink-muted">
                     {outOfCredits ? t.step4.creditsTabNote : t.step4.refundNote}
                   </p>

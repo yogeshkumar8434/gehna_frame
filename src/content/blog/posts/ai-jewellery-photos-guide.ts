@@ -152,7 +152,7 @@ const post: BlogPost = {
     { type: "h2", text: "How credits and cost work", id: "credits-and-cost" },
     {
       type: "p",
-      text: "GehnaFrame uses credits instead of a subscription. Each finished photo uses one credit, and you buy credits in one-time packs. Credits never expire, so you can buy a pack before the wedding season and use it over several months. If a photo cannot be created, its credit is returned automatically. New accounts can start with a small trial pack as their first purchase. Current pack sizes and prices are on the [pricing page](/pricing).",
+      text: "GehnaFrame uses credits instead of a subscription. Each finished photo uses one credit, and you buy credits in one-time packs. Credits never expire, so you can buy a pack before the wedding season and use it over several months. If a photo cannot be created, its credit is returned automatically. New accounts get 2 free photos (with a GehnaFrame watermark) once their email is verified. Current pack sizes and prices are on the [pricing page](/pricing).",
     },
     {
       type: "cta",

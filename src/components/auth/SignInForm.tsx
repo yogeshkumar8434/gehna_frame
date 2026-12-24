@@ -10,7 +10,7 @@ import { authText } from "@/i18n/messages/auth";
 import { authClient } from "@/lib/auth/client";
 import { track } from "@/lib/analytics";
 import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from "@/lib/auth/redirect";
-import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, PausedNote, SubmitButton, type AuthError } from "./fields";
+import { authErrorMessage, Divider, Field, FormMessage, PASSWORD_MAX, SubmitButton, type AuthError } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 
 /** What to tell the visitor, kept as data so the text follows a language switch. */
@@ -94,6 +94,7 @@ export function SignInForm({
       {googleEnabled ? <GoogleButton next={next} /> : null}
       {googleEnabled && emailEnabled ? <Divider label={t.fields.or} /> : null}
 
+      {/* When "pause-email-sign-in" is on the email form is simply left out (no notice). */}
       {emailEnabled ? (
         <Form onSubmit={onSubmit} className="flex flex-col gap-5">
           <Field label={t.fields.email} name="email" type="email" autoComplete="email" />
@@ -103,9 +104,7 @@ export function SignInForm({
           </NextLink>
           <SubmitButton pending={pending}>{t.signIn.submit}</SubmitButton>
         </Form>
-      ) : (
-        <PausedNote>{t.signIn.emailPaused}</PausedNote>
-      )}
+      ) : null}
 
       {signUpsEnabled ? (
         <p className="text-center text-sm text-ink-muted">

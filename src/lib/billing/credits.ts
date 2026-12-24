@@ -9,6 +9,7 @@ import {
   type CreditLedgerDoc,
 } from "@/lib/db/collections";
 import { loadBillingConfig } from "./config";
+import { clampFree, splitDebit } from "./free-credits";
 
 /** Thrown when a debit would take the balance below zero. */
 export class InsufficientCreditsError extends Error {
@@ -32,6 +33,12 @@ export type CreditEntry = {
   externalRef?: string | null;
   note?: string | null;
   actorId?: string | null;
+  /**
+   * How much of `amount` is free (sign-up) credits. A number is applied as is
+   * (grant: +2, refund of a free photo: +1). "auto" (debits only) spends paid
+   * credits first and free credits only for the rest; see splitDebit().
+   */
+  free?: number | "auto";
 };
 
 export type CreditResult = {
@@ -40,6 +47,10 @@ export type CreditResult = {
   balance: number;
   /** Balance before this entry (equals `balance` when not applied). */
   before: number;
+  /** Free credits left after this entry. */
+  freeBalance: number;
+  /** The free part of this entry (negative when free credits were spent). 0 when not applied. */
+  free: number;
 };
 
 const isDuplicateKey = (error: unknown) => error instanceof MongoServerError && error.code === 11000;
@@ -49,9 +60,15 @@ function oid(id: string): ObjectId {
   return new ObjectId(id);
 }
 
-async function currentBalance(userId: ObjectId, session?: ClientSession): Promise<number> {
-  return (await creditAccounts().findOne({ userId }, { session, projection: { balance: 1 } }))?.balance ?? 0;
+async function currentState(userId: ObjectId, session?: ClientSession): Promise<{ balance: number; freeBalance: number }> {
+  const account = await creditAccounts().findOne({ userId }, { session, projection: { balance: 1, freeBalance: 1 } });
+  return { balance: account?.balance ?? 0, freeBalance: clampFree(account?.balance ?? 0, account?.freeBalance) };
 }
+
+async function currentBalance(userId: ObjectId, session?: ClientSession): Promise<number> {
+  return (await currentState(userId, session)).balance;
+}
+
 
 /**
  * Apply one ledger entry and update the cached balance atomically
@@ -70,17 +87,33 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
         { session, projection: { _id: 1 } },
       );
       if (existing) {
-        const balance = await currentBalance(userId, session);
-        result = { applied: false, balance, before: balance };
+        const state = await currentState(userId, session);
+        result = { applied: false, balance: state.balance, before: state.balance, freeBalance: state.freeBalance, free: 0 };
         return;
       }
 
       const now = new Date();
       const debit = entry.amount < 0;
+      let free = typeof entry.free === "number" ? entry.free : 0;
+      if (entry.free === "auto") {
+        if (!debit) throw new Error('free: "auto" is only for debits.');
+        // Read inside the transaction: a concurrent change to this account makes
+        // the transaction conflict and withTransaction() retries it.
+        const state = await currentState(userId, session);
+        free = -splitDebit(state.balance, state.freeBalance, -entry.amount).free || 0; // never -0
+      }
+      if (!Number.isInteger(free)) throw new Error("Free credit amounts must be whole numbers.");
       const account = await creditAccounts().findOneAndUpdate(
-        debit ? { userId, balance: { $gte: -entry.amount } } : { userId },
+        debit
+          ? {
+              userId,
+              balance: { $gte: -entry.amount },
+              // Spending free credits needs that many free credits (missing field = 0).
+              ...(free < 0 ? { $expr: { $gte: [{ $ifNull: ["$freeBalance", 0] }, -free] } } : {}),
+            }
+          : { userId },
         {
-          $inc: { balance: entry.amount },
+          $inc: { balance: entry.amount, ...(free !== 0 ? { freeBalance: free } : {}) },
           $set: { updatedAt: now },
           $setOnInsert: { _id: new ObjectId() },
         },
@@ -88,6 +121,12 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
       );
       if (!account) {
         throw new InsufficientCreditsError(await currentBalance(userId, session), -entry.amount);
+      }
+      // A debit that wasn't marked free (e.g. an admin removing credits) can leave
+      // more free credits than credits: the free ones are what's gone.
+      if ((account.freeBalance ?? 0) > account.balance) {
+        await creditAccounts().updateOne({ _id: account._id }, { $set: { freeBalance: account.balance } }, { session });
+        account.freeBalance = account.balance;
       }
 
       const doc: CreditLedgerDoc = {
@@ -99,19 +138,26 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
         externalRef: entry.externalRef ?? null,
         idempotencyKey: entry.idempotencyKey,
         balanceAfter: account.balance,
+        ...(free !== 0 ? { free } : {}),
         note: entry.note ?? null,
         actorId: entry.actorId ? oid(entry.actorId) : null,
         createdAt: now,
       };
       await creditLedger().insertOne(doc, { session });
-      result = { applied: true, balance: account.balance, before: account.balance - entry.amount };
+      result = {
+        applied: true,
+        balance: account.balance,
+        before: account.balance - entry.amount,
+        freeBalance: clampFree(account.balance, account.freeBalance),
+        free,
+      };
     });
     return result!;
   } catch (error) {
     // A concurrent request applied the same key (or created the account) first.
     if (isDuplicateKey(error)) {
-      const balance = await currentBalance(userId);
-      return { applied: false, balance, before: balance };
+      const state = await currentState(userId);
+      return { applied: false, balance: state.balance, before: state.balance, freeBalance: state.freeBalance, free: 0 };
     }
     throw error;
   } finally {
@@ -120,9 +166,10 @@ export async function applyCredits(entry: CreditEntry): Promise<CreditResult> {
 }
 
 /**
- * The user's balance. New accounts start at 0: there are no free credits.
- * Credits come only from purchases (or an admin adjustment); the credit
- * account is created by the first of those.
+ * The user's balance (paid + free credits). New accounts start at 0 until
+ * their email is verified, when the free sign-up credits are added
+ * (src/lib/billing/signup-credits.ts); everything else comes from purchases or
+ * an admin adjustment.
  */
 export async function getBalance(userId: string): Promise<number> {
   await ensureIndexes();
@@ -130,7 +177,17 @@ export async function getBalance(userId: string): Promise<number> {
   return account?.balance ?? 0;
 }
 
-/** Reserve the credits for one photo before any AI work starts. */
+/** Balance and how much of it is free (watermarked) credits. */
+export async function getCreditState(userId: string): Promise<{ balance: number; freeBalance: number }> {
+  await ensureIndexes();
+  return currentState(oid(userId));
+}
+
+/**
+ * Reserve the credits for one photo before any AI work starts. Paid credits
+ * are used first; `result.free < 0` means free credits paid for it, so the
+ * photo must be watermarked.
+ */
 export async function chargeForGeneration(userId: string, generationId: string): Promise<CreditResult> {
   const { creditsPerImage } = loadBillingConfig();
   return applyCredits({
@@ -139,6 +196,7 @@ export async function chargeForGeneration(userId: string, generationId: string):
     reason: "generation",
     idempotencyKey: `generation:${generationId}`,
     generationId,
+    free: "auto",
   });
 }
 
@@ -156,6 +214,8 @@ export async function refundGeneration(userId: string, generationId: string): Pr
     idempotencyKey: `refund:${generationId}`,
     generationId,
     note: "Photo not delivered",
+    // A free photo gives its free credit back (not a paid one).
+    free: -(charge.free ?? 0),
   });
 }
 

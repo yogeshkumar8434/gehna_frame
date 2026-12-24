@@ -14,7 +14,9 @@ import { isRazorpayConfigured, serverEnv } from "@/lib/env";
 import { amountMatches } from "./amounts";
 import { findPlan, loadBillingConfig, type BillingConfig } from "./config";
 import { packLabel, resolvePack, type PurchaseRequest } from "./packs";
-import { applyCredits, getBalance } from "./credits";
+import { applyCredits, getCreditState } from "./credits";
+import { freeCreditsInfo } from "./signup-credits";
+import { getServerFlag } from "@/lib/posthog/flags-server";
 import { recordInvoiceSafely } from "./invoices";
 import {
   cancelSubscription as rzpCancel,
@@ -120,15 +122,26 @@ export type BillingSummary = {
   lowCreditThreshold: number;
   creditsPerImage: number;
   subscription: SubscriptionSummary | null;
-  /** True while this account can still buy the one-time trial pack. */
+  /** True while this account can still buy the one-time trial pack (and the "show-trial-pack" flag is on). */
   trialAvailable: boolean;
+  /**
+   * Free sign-up credits: how many were granted and how many of `balance` are
+   * still free (watermarked). Null when this account never got any.
+   */
+  freeCredits: { granted: number; left: number } | null;
 };
 
 export async function getBillingSummary(userId: string): Promise<BillingSummary> {
   const config = loadBillingConfig();
-  const [balance, sub, trialAvailable] = await Promise.all([getBalance(userId), currentSubscription(userId), isTrialAvailable(userId)]);
+  const [state, sub, trialAvailable, free] = await Promise.all([
+    getCreditState(userId),
+    currentSubscription(userId),
+    isTrialAvailable(userId),
+    freeCreditsInfo(userId),
+  ]);
   return {
-    balance,
+    balance: state.balance,
+    freeCredits: free ? { granted: free.granted, left: state.freeBalance } : null,
     lowCreditThreshold: config.lowCreditThreshold,
     creditsPerImage: config.creditsPerImage,
     subscription: summariseSubscription(sub, config),
@@ -142,6 +155,8 @@ export async function getBillingSummary(userId: string): Promise<BillingSummary>
  */
 export async function isTrialAvailable(userId: string): Promise<boolean> {
   if (!loadBillingConfig().trial.enabled) return false;
+  // Hidden unless switched on in PostHog; also refuses trial checkouts while off.
+  if (!(await getServerFlag("show-trial-pack", userId))) return false;
   const [paid, plan] = await Promise.all([
     payments().findOne({ userId: oid(userId), status: "paid" }, { projection: { _id: 1 } }),
     // Plans don't create payment records: any plan that got past checkout counts too.

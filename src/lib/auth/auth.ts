@@ -12,6 +12,7 @@ import { logger } from "@/lib/logger";
 import { authAvailability } from "./availability";
 import { captureServerEvent } from "@/lib/posthog/server";
 import { actionEmail, sendEmail } from "./email";
+import { grantSignupCreditsQuietly } from "@/lib/billing/signup-credits";
 
 const env = serverEnv();
 
@@ -152,6 +153,15 @@ export const auth = betterAuth({
         },
         after: async (user) => {
           captureServerEvent(user.id, "user_signed_up", {});
+          // Google accounts arrive already verified: add the free sign-up credits now.
+          if (user.emailVerified) await grantSignupCreditsQuietly(user, "google");
+        },
+      },
+      update: {
+        // Email accounts get their free sign-up credits when the address is verified.
+        // Idempotent and once per email address (src/lib/billing/signup-credits.ts).
+        after: async (user) => {
+          if (user.emailVerified) await grantSignupCreditsQuietly(user, "verification");
         },
       },
     },

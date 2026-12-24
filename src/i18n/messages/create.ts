@@ -28,6 +28,11 @@ export const createText = defineMessages({
     lowCredits: (count: number) => `Only ${count} ${count === 1 ? "credit" : "credits"} left.`,
     buyCredits: "Buy credits",
     buyMore: "Buy more",
+    freeUsed: (granted: number) =>
+      `You've used your ${granted} free ${granted === 1 ? "photo" : "photos"}. Upgrade to a credit pack for clean, watermark-free photos.`,
+    upgrade: "Upgrade now",
+    freeLeft: (left: number) => `${left} free ${left === 1 ? "photo" : "photos"} left.`,
+    watermarkNote: "This photo uses a free credit, so it will carry a GehnaFrame watermark. Photos from a credit pack are clean.",
     step1: {
       title: "What are you photographing?",
       subtitle: "Choose the type of jewellery. This helps the AI pose and frame it correctly.",
@@ -167,6 +172,11 @@ export const createText = defineMessages({
     lowCredits: (count: number) => `सिर्फ़ ${count} क्रेडिट बचे हैं।`,
     buyCredits: "क्रेडिट खरीदें",
     buyMore: "और खरीदें",
+    freeUsed: (granted: number) =>
+      `आपकी ${granted} मुफ़्त फ़ोटो इस्तेमाल हो चुकी हैं। बिना वॉटरमार्क की साफ़ फ़ोटो के लिए क्रेडिट पैक लें।`,
+    upgrade: "अभी अपग्रेड करें",
+    freeLeft: (left: number) => `${left} मुफ़्त फ़ोटो बची हैं।`,
+    watermarkNote: "यह फ़ोटो मुफ़्त क्रेडिट से बनेगी, इसलिए इस पर GehnaFrame का वॉटरमार्क होगा। क्रेडिट पैक से बनी फ़ोटो बिना वॉटरमार्क की होती हैं।",
     step1: {
       title: "आप किसकी फ़ोटो बना रहे हैं?",
       subtitle: "ज्वेलरी का प्रकार चुनें। इससे AI उसे सही तरीके से पहनाता और फ़्रेम करता है।",

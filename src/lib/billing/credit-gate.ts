@@ -53,7 +53,7 @@ export function creditGate(): CreditGate {
         if (result.applied && crossedLowThreshold(result.before, result.balance, lowCreditThreshold)) {
           remindLowCredits(userId, result.balance);
         }
-        return { ok: true, balance: result.balance };
+        return { ok: true, balance: result.balance, free: result.free < 0, freeBalance: result.freeBalance };
       } catch (error) {
         if (error instanceof InsufficientCreditsError) return { ok: false, balance: error.balance };
         throw error;

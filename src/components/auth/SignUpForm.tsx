@@ -91,7 +91,6 @@ export function SignUpForm({
 
       {googleEnabled ? <GoogleButton next={next} intent="sign_up" /> : null}
       {googleEnabled && emailEnabled ? <Divider label={t.fields.or} /> : null}
-      {!emailEnabled ? <PausedNote>{t.signUp.emailPaused}</PausedNote> : null}
 
       {emailEnabled ? (
         <Form onSubmit={onSubmit} className="flex flex-col gap-5">

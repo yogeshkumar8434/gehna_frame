@@ -1,4 +1,5 @@
 import NextLink from "next/link";
+import { FlagGate } from "@/components/app/FlagGate";
 import { Check, Coins, Sparkles } from "lucide-react";
 import { LANGUAGE_TAG, localizedHref, type Locale } from "@/i18n/config";
 import { pricingText, withResolution } from "@/i18n/messages/pricing";
@@ -43,7 +44,9 @@ export function PricingSection({ locale = "en" }: { locale?: Locale }) {
           {t.oneTime} <span className="font-normal text-ink-muted">{t.noSubscription}</span>
         </p>
 
+        {/* Hidden unless the "show-trial-pack" PostHog flag is on (checkout enforces the same flag). */}
         {trial.enabled ? (
+          <FlagGate flag="show-trial-pack">
           <Reveal className="mx-auto mt-12 flex max-w-4xl flex-col items-start gap-4 border-2 border-champagne bg-cream/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <p className="flex items-start gap-3 text-[1.05rem] leading-snug">
               <Sparkles aria-hidden className="mt-1 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
@@ -60,6 +63,7 @@ export function PricingSection({ locale = "en" }: { locale?: Locale }) {
               {t.trial.cta}
             </NextLink>
           </Reveal>
+          </FlagGate>
         ) : null}
 
         <Reveal

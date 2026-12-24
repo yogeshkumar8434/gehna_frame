@@ -8,6 +8,7 @@ import { safeNextPath, signInPath } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { getBusinessProfile, isProfileComplete, type BusinessProfile } from "@/lib/profile/service";
+import { getServerFlag } from "@/lib/posthog/flags-server";
 
 export const metadata: Metadata = {
   title: "Set up your shop",
@@ -41,6 +42,11 @@ async function Onboarding({ searchParams }: { searchParams: SearchParams }) {
   const session = await getSession();
   if (!session) {
     redirect(signInPath(next === DEFAULT_AFTER_ONBOARDING ? "/onboarding" : `/onboarding?next=${encodeURIComponent(next)}`));
+  }
+
+  // Onboarding switched off in PostHog ("pause-onboarding"): straight to the dashboard (or where they were going).
+  if (await getServerFlag("pause-onboarding", session.user.id)) {
+    redirect(next === DEFAULT_AFTER_ONBOARDING ? "/dashboard" : next);
   }
 
   let profile: BusinessProfile | null = null;

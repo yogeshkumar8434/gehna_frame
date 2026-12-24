@@ -67,10 +67,12 @@ export function HowItWorksPage({ locale }: { locale: Locale }) {
   const t = howItWorksText[locale];
   const common = commonText[locale];
   const media = showcaseText[locale];
-  const { plans, trial } = loadBillingConfig();
+  const { plans, freeSignupCredits } = loadBillingConfig();
   const ctaBody = t.ctaBody({
-    trial: trial.enabled ? { credits: trial.credits, price: inr.format(trial.priceInr) } : null,
+    // The trial pack is hidden behind the "show-trial-pack" PostHog flag; this page is static, so it never mentions it.
+    trial: null,
     fromPack: inr.format(Math.min(...plans.map((p) => p.priceInr))),
+    freePhotos: freeSignupCredits,
   });
   return (
     <>

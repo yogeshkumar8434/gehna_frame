@@ -217,7 +217,7 @@ export const homeText = defineMessages({
         {
           question: "Is there a free trial?",
           answer:
-            "There are no free credits. New accounts can buy a one-time trial pack of 3 photos for ₹149. It is available once per account, as your first purchase.",
+            "Yes. Every new account gets 2 free photos once the email address is verified, once per email address. Free photos carry a GehnaFrame watermark; photos made with a credit pack are clean, with no watermark.",
         },
         {
           question: "Are there any extra charges?",
@@ -441,7 +441,7 @@ export const homeText = defineMessages({
         {
           question: "क्या कोई फ़्री ट्रायल है?",
           answer:
-            "मुफ़्त क्रेडिट नहीं मिलते। नए लोगों के लिए ₹149 का ट्रायल पैक है, जिसमें 3 फ़ोटो बनती हैं। यह हर अकाउंट पर सिर्फ़ एक बार, पहली खरीद के रूप में मिलता है।",
+            "हाँ। हर नए अकाउंट को ईमेल वेरिफ़ाई होने पर 2 फ़ोटो मुफ़्त मिलती हैं, हर ईमेल पर सिर्फ़ एक बार। मुफ़्त फ़ोटो पर GehnaFrame का वॉटरमार्क होता है; क्रेडिट पैक से बनी फ़ोटो बिना वॉटरमार्क की होती हैं।",
         },
         {
           question: "क्या कोई अतिरिक्त शुल्क है?",

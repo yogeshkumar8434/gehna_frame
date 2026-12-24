@@ -56,6 +56,14 @@ export type BillingConfig = {
   trial: TrialPack;
   /** Credits charged per generated photo (refunded if no photo is delivered). */
   creditsPerImage: number;
+  /**
+   * Free credits for every new account once its email is verified (once per
+   * email address, ever). Photos made with them carry a GehnaFrame watermark.
+   * 0 turns the grant off.
+   */
+  freeSignupCredits: number;
+  /** Only accounts created at or after this moment get the free credits (existing customers don't). */
+  freeSignupSince: Date;
   /** At or below this balance the user is reminded to buy more. */
   lowCreditThreshold: number;
   /** Output resolution promised on pricing pages (GEMINI_IMAGE_SIZE, default 2K). */
@@ -72,8 +80,21 @@ export const DEFAULT_PLANS: Record<PlanId, { priceInr: number; credits: number }
   studio: { priceInr: 5999, credits: 180 },
 };
 
-/** Paid trial: a low-risk way to try GehnaFrame (there is no free trial). */
+/** Free credits for a new verified account (watermarked photos). */
+export const FREE_SIGNUP_CREDITS_DEFAULT = 2;
+/** The day free sign-up credits launched: older accounts are not back-filled. */
+export const FREE_SIGNUP_SINCE_DEFAULT = "2026-12-24T00:00:00+05:30";
+
+/** Paid trial (hidden unless the "show-trial-pack" PostHog flag is on). */
 export const TRIAL_DEFAULT = { priceInr: 149, credits: 3 };
+
+/**
+ * The trial pack is hidden behind the "show-trial-pack" PostHog flag. Pages
+ * rendered at build time (structured data, llms.txt, how-it-works) can't read
+ * a per-request flag, so they leave it out; the home and jewellery pages show
+ * it through a client-side flag check (src/components/app/FlagGate.tsx).
+ */
+export const TRIAL_ON_STATIC_PAGES = false;
 
 /** Legacy top-up price, only used to settle top-up orders created before packs replaced it. */
 export const TOPUP_DEFAULT = { priceInr: 499, credits: 10 };
@@ -92,6 +113,13 @@ function intEnv(env: Env, name: string, fallback: number, min = 0): number {
   return value;
 }
 
+function dateEnv(env: Env, name: string, fallback: string): Date {
+  const raw = env[name]?.trim() || fallback;
+  const value = new Date(raw);
+  if (Number.isNaN(value.getTime())) throw new Error(`${name} must be an ISO date.`);
+  return value;
+}
+
 /**
  * Env variables (all optional):
  *   BILLING_STARTER_PRICE_INR / BILLING_STARTER_CREDITS   (one-time pack)
@@ -100,9 +128,10 @@ function intEnv(env: Env, name: string, fallback: number, min = 0): number {
  *   BILLING_TRIAL_PRICE_INR   / BILLING_TRIAL_CREDITS  (BILLING_TRIAL_CREDITS=0 turns the trial pack off)
  *   BILLING_TOPUP_PRICE_INR   / BILLING_TOPUP_CREDITS  (legacy: only describe old top-up orders; not sold)
  *   BILLING_CREDITS_PER_IMAGE, BILLING_LOW_CREDIT_THRESHOLD
+ *   BILLING_FREE_SIGNUP_CREDITS (default 2; 0 turns the free sign-up credits off)
+ *   BILLING_FREE_SIGNUP_SINCE   (ISO date; accounts created before it get no free credits)
  *   GEMINI_IMAGE_SIZE (shown as the photo resolution; default 2K)
  * RAZORPAY_PLAN_* are no longer read: no new subscriptions are created.
- * There are no free sign-up credits.
  */
 /** The output size advertised on pricing pages; matches what the image model is asked for. */
 export function imageResolution(env: Env = process.env): string {
@@ -153,6 +182,8 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig {
       features: withResolution(copy.trialPack.features, resolution),
     },
     creditsPerImage: intEnv(env, "BILLING_CREDITS_PER_IMAGE", 1, 1),
+    freeSignupCredits: intEnv(env, "BILLING_FREE_SIGNUP_CREDITS", FREE_SIGNUP_CREDITS_DEFAULT, 0),
+    freeSignupSince: dateEnv(env, "BILLING_FREE_SIGNUP_SINCE", FREE_SIGNUP_SINCE_DEFAULT),
     lowCreditThreshold: intEnv(env, "BILLING_LOW_CREDIT_THRESHOLD", 3),
     resolution,
   };

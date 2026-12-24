@@ -66,7 +66,7 @@ export const generationRecorder: GenerationRecorder = {
       {
         $set: {
           generatedImageKey: image.key,
-          output: { mimeType: image.mimeType, bytes: image.bytes },
+          output: { mimeType: image.mimeType, bytes: image.bytes, ...(image.watermarked ? { watermarked: true } : {}) },
           "models.image": imageModel,
           updatedAt: new Date(),
         },

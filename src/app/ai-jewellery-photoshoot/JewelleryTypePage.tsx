@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import NextLink from "next/link";
+import { FlagGate } from "@/components/app/FlagGate";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { Footer } from "@/components/landing/Footer";
@@ -103,9 +104,11 @@ export function JewelleryTypePage({ slug, locale }: { slug: string; locale: Loca
                 </NextLink>
               </div>
               {trial.enabled ? (
-                <p className="mt-5 text-sm text-ink-muted">
-                  {t.trial(trial.credits, inr.format(trial.priceInr))}
-                </p>
+                <FlagGate flag="show-trial-pack">
+                  <p className="mt-5 text-sm text-ink-muted">
+                    {t.trial(trial.credits, inr.format(trial.priceInr))}
+                  </p>
+                </FlagGate>
               ) : null}
             </div>
             <div className="grid grid-cols-[0.8fr_1.2fr] items-end gap-3 sm:gap-4 lg:col-span-6">

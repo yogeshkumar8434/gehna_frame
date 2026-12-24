@@ -21,7 +21,7 @@ export interface GenerationDoc {
   /** Private S3 object keys (`originals/{userId}/…`, `generated/{userId}/…`). Never image bytes. */
   originalImageKey: string | null;
   generatedImageKey: string | null;
-  output: { mimeType: string; bytes: number } | null;
+  output: { mimeType: string; bytes: number; watermarked?: boolean } | null;
   metadata: {
     qualityStatus?: string;
     failedChecks?: string[];
@@ -60,6 +60,12 @@ export interface CreditLedgerDoc {
   /** Makes retries safe: the same key can only be recorded once per user. */
   idempotencyKey: string;
   balanceAfter: number;
+  /**
+   * The part of `amount` that is free (sign-up) credits: positive on the grant,
+   * negative when a photo was paid for with free credits (it is watermarked),
+   * positive again on its refund. Missing = 0.
+   */
+  free?: number;
   /** Short human-readable note (admin adjustments, plan names). */
   note?: string | null;
   /** Admin user who made an adjustment. */
@@ -71,9 +77,23 @@ export interface CreditAccountDoc {
   _id: ObjectId;
   userId: ObjectId;
   balance: number;
+  /** How many of `balance` are free sign-up credits (missing = 0). Always ≤ balance. */
+  freeBalance?: number;
   /** Last time a low-credit reminder email was sent. */
   lowCreditNotifiedAt?: Date | null;
   updatedAt: Date;
+}
+
+/**
+ * One free sign-up grant per verified email address, ever: `_id` is the
+ * normalised address (src/lib/billing/free-credits.ts), so deleting an account
+ * and signing up again with the same email does not grant again.
+ */
+export interface FreeCreditGrantDoc {
+  _id: string;
+  userId: ObjectId;
+  credits: number;
+  createdAt: Date;
 }
 
 export type PaymentKind = "topup" | "subscription";
@@ -205,6 +225,7 @@ export interface PhotoFeedbackDoc {
 export const generations = (): Collection<GenerationDoc> => db.collection<GenerationDoc>("generations");
 export const creditLedger = (): Collection<CreditLedgerDoc> => db.collection<CreditLedgerDoc>("credit_ledger");
 export const creditAccounts = (): Collection<CreditAccountDoc> => db.collection<CreditAccountDoc>("credit_accounts");
+export const freeCreditGrants = (): Collection<FreeCreditGrantDoc> => db.collection<FreeCreditGrantDoc>("free_credit_grants");
 export const payments = (): Collection<PaymentDoc> => db.collection<PaymentDoc>("payments");
 export const subscriptions = (): Collection<SubscriptionDoc> => db.collection<SubscriptionDoc>("subscriptions");
 export const razorpayPlans = (): Collection<RazorpayPlanDoc> => db.collection<RazorpayPlanDoc>("razorpay_plans");

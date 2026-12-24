@@ -2,7 +2,7 @@ import type { StyleId } from "@/lib/agent/photography-styles";
 import { defineMessages } from "../define";
 
 type Step = { title: string; body: string };
-type Pricing = { trial: { credits: number; price: string } | null; fromPack: string };
+type Pricing = { trial: { credits: number; price: string } | null; fromPack: string; freePhotos: number };
 
 /** /how-it-works and /hi/how-it-works. */
 export const howItWorksText = defineMessages({
@@ -73,10 +73,10 @@ export const howItWorksText = defineMessages({
     before: "Before",
     after: "After",
     ctaHeading: "Ready to photograph your collection?",
-    ctaBody: ({ trial, fromPack }: Pricing) =>
+    ctaBody: ({ trial, fromPack, freePhotos }: Pricing) =>
       trial
         ? `Try ${trial.credits} photos for ${trial.price}, then buy credit packs from ${fromPack}. One credit = one finished photograph, and credits never expire.`
-        : `Credit packs start at ${fromPack}. One credit = one finished photograph, and credits never expire.`,
+        : `${freePhotos > 0 ? `Your first ${freePhotos} photos are free (with a GehnaFrame watermark). ` : ""}Credit packs start at ${fromPack}. One credit = one finished photograph, and credits never expire.`,
     startCreating: "Start creating",
     viewPacks: "See credit packs",
     toolName: "A smartphone camera",
@@ -148,10 +148,10 @@ export const howItWorksText = defineMessages({
     before: "पहले",
     after: "बाद में",
     ctaHeading: "अपने कलेक्शन की फ़ोटो बनाने के लिए तैयार हैं?",
-    ctaBody: ({ trial, fromPack }: Pricing) =>
+    ctaBody: ({ trial, fromPack, freePhotos }: Pricing) =>
       trial
         ? `${trial.price} में ${trial.credits} फ़ोटो बनाकर देखिए, फिर ${fromPack} से क्रेडिट पैक खरीदिए। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`
-        : `क्रेडिट पैक ${fromPack} से शुरू। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`,
+        : `${freePhotos > 0 ? `आपकी पहली ${freePhotos} फ़ोटो मुफ़्त हैं (GehnaFrame वॉटरमार्क के साथ)। ` : ""}क्रेडिट पैक ${fromPack} से शुरू। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`,
     startCreating: "फ़ोटो बनाना शुरू करें",
     viewPacks: "क्रेडिट पैक देखें",
     toolName: "स्मार्टफ़ोन कैमरा",

@@ -55,15 +55,33 @@ async function Dashboard() {
   const { trial } = loadBillingConfig();
   const firstName = (user.name || user.email).trim().split(/\s+/)[0];
   const balance = summary?.balance ?? null;
+  const free = summary?.freeCredits ?? null;
   const empty = balance === 0;
-  const low = balance !== null && balance > 0 && summary !== null && balance <= summary.lowCreditThreshold;
+  /** Free sign-up photos all used and nothing paid left: time to upgrade. */
+  const freeUsedUp = empty && free !== null && free.left === 0;
+  /** Only free credits left: no "running low" nag on a brand-new account. */
+  const onlyFree = free !== null && balance !== null && balance > 0 && balance === free.left;
+  const low = !onlyFree && balance !== null && balance > 0 && summary !== null && balance <= summary.lowCreditThreshold;
   const t = appText[locale].dashboard;
   const tp = appText[locale].photo;
   const trialPrice = inr.format(trial.priceInr);
 
   return (
     <>
-      {empty || low ? (
+      {freeUsedUp ? (
+        <div role="status" className="mb-8 flex flex-wrap items-center justify-between gap-4 border border-champagne bg-cream/70 px-5 py-4">
+          <p className="flex items-start gap-3">
+            <Sparkles aria-hidden className="mt-0.5 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
+            <span>
+              <span className="font-medium">{t.freeUsedTitle(free.granted)}</span>{" "}
+              <span className="text-ink-muted">{t.freeUsedBody}</span>
+            </span>
+          </p>
+          <CtaLink href="/billing" size="md" {...trackAttrs("cta_clicked", { cta: "upgrade-after-free", location: "dashboard" })}>
+            {t.upgradeCta}
+          </CtaLink>
+        </div>
+      ) : empty || low ? (
         <div role="status" className="mb-8 flex flex-wrap items-center justify-between gap-4 border border-champagne bg-cream/70 px-5 py-4">
           <p className="flex items-start gap-3">
             <AlertCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
@@ -107,7 +125,15 @@ async function Dashboard() {
         />
         <Stat icon={<Images aria-hidden className="size-5" strokeWidth={1.5} />} label={t.photosCreated} value={total ?? t.unavailable} href="/photos" linkLabel={t.seeAll} />
         {/* Credits are one-time packs now; only older accounts still have a monthly plan to manage. */}
-        {summary?.subscription ? (
+        {free && free.left > 0 && !summary?.subscription ? (
+          <Stat
+            icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
+            label={t.freeCreditsLeft}
+            value={t.freeCreditsValue(free.left, free.granted)}
+            href="/billing"
+            linkLabel={t.upgradeCta}
+          />
+        ) : summary?.subscription ? (
           <Stat
             icon={<Sparkles aria-hidden className="size-5" strokeWidth={1.5} />}
             label={t.yourPlan}
@@ -125,6 +151,7 @@ async function Dashboard() {
           />
         )}
       </dl>
+      {free && free.left > 0 ? <p className="mt-3 text-sm text-ink-muted">{t.freeCreditsNote}</p> : null}
 
       {/* Start a photo */}
       <section aria-labelledby="start-heading" className="mt-14">

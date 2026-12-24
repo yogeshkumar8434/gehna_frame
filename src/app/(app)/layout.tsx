@@ -10,6 +10,8 @@ import { currentSubscription } from "@/lib/billing/service";
 import { LocaleProvider } from "@/i18n/LocaleProvider";
 import { getPreferredLocale } from "@/i18n/server";
 import { getBusinessProfile, isProfileComplete } from "@/lib/profile/service";
+import { getServerFlag } from "@/lib/posthog/flags-server";
+import { grantSignupCreditsQuietly } from "@/lib/billing/signup-credits";
 
 /**
  * Signed-in area: dashboard, studio, photos, credits and account share one frame.
@@ -28,9 +30,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 /** Server-side session check (the proxy's cookie check is only optimistic). */
 async function Shell({ children }: { children: ReactNode }) {
   const { user } = await requireSession("/dashboard");
-  // New accounts (email or Google) set up their shop first. A database hiccup (undefined) never locks anyone out.
-  const profile = await getBusinessProfile(user.id).catch(() => undefined);
-  if (profile !== undefined && !isProfileComplete(profile)) {
+  // Safety net for the free sign-up credits (normally granted by the auth hooks when
+  // the email is verified). Idempotent and once per email; never blocks the page.
+  // Runs before the onboarding redirect so it also covers accounts still setting up.
+  await grantSignupCreditsQuietly(user);
+  // New accounts (email or Google) set up their shop first, unless onboarding is
+  // switched off in PostHog ("pause-onboarding"). A database hiccup (undefined) never locks anyone out.
+  const [onboardingPaused, profile] = await Promise.all([
+    getServerFlag("pause-onboarding", user.id),
+    getBusinessProfile(user.id).catch(() => undefined),
+  ]);
+  if (!onboardingPaused && profile !== undefined && !isProfileComplete(profile)) {
     const path = (await headers()).get("x-gf-path");
     redirect(path?.startsWith("/") && !path.startsWith("//") ? `/onboarding?next=${encodeURIComponent(path)}` : "/onboarding");
   }

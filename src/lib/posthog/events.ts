@@ -66,6 +66,8 @@ export type ServerEvents = {
     /** True when a fallback model produced the photo. */
     fallback_used?: boolean;
     credits_charged?: number;
+    /** True when free sign-up credits paid for the photo (it carries the GehnaFrame watermark). */
+    watermarked?: boolean;
     /** Estimate from AI_IMAGE_COST_USD; not an invoice. Null when no price is configured. */
     estimated_cost_usd?: number | null;
   };
@@ -79,6 +81,8 @@ export type ServerEvents = {
     image_size_requested?: string;
     credits_refunded?: number;
   };
+  /** Free sign-up credits added once the email was verified (once per email address). */
+  free_credits_granted: { credits: number; source: "verification" | "google" | "app" };
   purchase_completed: { kind: PaymentKind; plan?: string; amount_inr: number; credits: number; source: "checkout" | "webhook" | "renewal" };
   /** API monitoring (src/lib/monitoring): one per failed or erroring request. Sanitized, no personal data. */
   api_error: {

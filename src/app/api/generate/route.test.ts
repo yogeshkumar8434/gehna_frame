@@ -390,29 +390,46 @@ describe("POST /api/generate — photography style", () => {
   });
 });
 
-/** In-memory credit gate with the same contract as the MongoDB one. */
-function fakeCredits(start: number, cost = 1) {
-  const state = { balance: start, charged: new Set<string>(), refunded: new Set<string>() };
+/**
+ * In-memory credit gate with the same contract as the MongoDB one: `free` of
+ * the `start` credits are free sign-up credits, and paid credits are spent first.
+ */
+function fakeCredits(start: number, cost = 1, free = 0) {
+  const state = { balance: start, free, charged: new Map<string, boolean>(), refunded: new Set<string>() };
   const credits: CreditGate = {
     cost,
     async balance() {
       return state.balance;
     },
     async charge(_userId, generationId) {
-      if (state.charged.has(generationId)) return { ok: true, balance: state.balance };
+      if (state.charged.has(generationId)) return { ok: true, balance: state.balance, free: state.charged.get(generationId), freeBalance: state.free };
       if (state.balance < cost) return { ok: false, balance: state.balance };
+      const usesFree = state.balance - state.free < cost;
       state.balance -= cost;
-      state.charged.add(generationId);
-      return { ok: true, balance: state.balance };
+      if (usesFree) state.free -= cost;
+      state.charged.set(generationId, usesFree);
+      return { ok: true, balance: state.balance, free: usesFree, freeBalance: state.free };
     },
     async refund(_userId, generationId) {
       if (!state.charged.has(generationId) || state.refunded.has(generationId)) return null;
       state.balance += cost;
+      if (state.charged.get(generationId)) state.free += cost;
       state.refunded.add(generationId);
       return state.balance;
     },
   };
   return { credits, state };
+}
+
+/** Watermark spy: marks the bytes so the test can see what was stored. */
+function fakeWatermark(options: { fail?: boolean } = {}) {
+  const calls: Buffer[] = [];
+  const watermark = async (data: Buffer) => {
+    calls.push(data);
+    if (options.fail) throw new Error("sharp exploded");
+    return data; // still a valid PNG; the call itself is what we assert on
+  };
+  return { watermark, calls };
 }
 
 describe("POST /api/generate — credits", () => {
@@ -435,8 +452,8 @@ describe("POST /api/generate — credits", () => {
     assert.equal(state.balance, 4);
     const image = events.find((e) => e.type === "image");
     const complete = events.find((e) => e.type === "complete");
-    assert.deepEqual(image?.credits, { balance: 4 });
-    assert.deepEqual(complete?.credits, { balance: 4 });
+    assert.deepEqual(image?.credits, { balance: 4, freeBalance: 0, watermarked: false });
+    assert.deepEqual(complete?.credits, { balance: 4, freeBalance: 0, watermarked: false });
   });
 
   it("refunds the credit when no photo is delivered", async () => {
@@ -448,7 +465,55 @@ describe("POST /api/generate — credits", () => {
     const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
     assert.equal(state.balance, 2);
     const error = events.find((e) => e.type === "error");
-    assert.deepEqual(error?.credits, { balance: 2 });
+    assert.deepEqual(error?.credits, { balance: 2, freeBalance: 0, watermarked: false });
+  });
+
+  it("watermarks a photo paid for with free credits and records it", async () => {
+    const { credits, state } = fakeCredits(2, 1, 2);
+    const wm = fakeWatermark();
+    const { POST, log } = setup({ credits, watermark: wm.watermark });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(wm.calls.length, 1, "watermark applied once");
+    assert.equal(state.balance, 1);
+    assert.equal(state.free, 1);
+    assert.equal(log.generated[0]?.watermarked, true);
+    const complete = events.find((e) => e.type === "complete");
+    assert.deepEqual(complete?.credits, { balance: 1, freeBalance: 1, watermarked: true });
+  });
+
+  it("never watermarks a photo paid for with paid credits, even when free credits remain", async () => {
+    const { credits, state } = fakeCredits(5, 1, 2); // 3 paid + 2 free
+    const wm = fakeWatermark();
+    const { POST, log } = setup({ credits, watermark: wm.watermark });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(wm.calls.length, 0);
+    assert.equal(state.free, 2, "free credits untouched");
+    assert.equal(log.generated[0]?.watermarked, undefined);
+    assert.deepEqual(events.find((e) => e.type === "complete")?.credits, { balance: 4, freeBalance: 2, watermarked: false });
+  });
+
+  it("fails and refunds the free credit if the watermark can't be applied (no clean free photo)", async () => {
+    const { credits, state } = fakeCredits(1, 1, 1);
+    const wm = fakeWatermark({ fail: true });
+    const { POST, objects, log } = setup({ credits, watermark: wm.watermark });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(events.find((e) => e.type === "image"), undefined, "no photo sent");
+    const error = events.find((e) => e.type === "error");
+    assert.equal(error?.errorCode, "generation_failed");
+    assert.equal(log.generated.length, 0);
+    assert.equal(objects.size, 0, "nothing left in storage");
+    assert.equal(state.balance, 1);
+    assert.equal(state.free, 1, "the free credit came back");
+    assert.deepEqual(error?.credits, { balance: 1, freeBalance: 1, watermarked: true });
+  });
+
+  it("refuses to deliver a free photo when no watermark is configured", async () => {
+    const { credits, state } = fakeCredits(1, 1, 1);
+    const { POST, log } = setup({ credits });
+    const events = await readEvents(await POST(upload(pngFile(), { Accept: "application/x-ndjson" })));
+    assert.equal(events.find((e) => e.type === "error")?.errorCode, "config_error");
+    assert.equal(log.generated.length, 0);
+    assert.equal(state.free, 1);
   });
 
   it("refuses the run if credits ran out between the check and the charge", async () => {

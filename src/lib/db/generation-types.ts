@@ -13,7 +13,13 @@ export type GenerationRunStatus =
   | "cancelled"; // the client disconnected before completion
 
 /** An image stored in S3. Only the key and metadata are kept in MongoDB — never bytes. */
-export type StoredImage = { key: string; mimeType: string; bytes: number };
+export type StoredImage = {
+  key: string;
+  mimeType: string;
+  bytes: number;
+  /** True when a free credit paid for the photo and it carries the GehnaFrame watermark. */
+  watermarked?: boolean;
+};
 
 export type GenerationStart = {
   userId: string;
