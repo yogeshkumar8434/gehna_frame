@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import NextLink from "next/link";
-import { FlagGate } from "@/components/app/FlagGate";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { Footer } from "@/components/landing/Footer";
@@ -57,7 +56,7 @@ export function JewelleryTypePage({ slug, locale }: { slug: string; locale: Loca
   const media = showcaseText[locale];
   const to = (href: string) => localizedHref(href, locale);
   const config = loadBillingConfig();
-  const { trial } = config;
+  const { freeSignupCredits } = config;
   const lowest = Math.floor(lowestPricePerPhoto(config));
   const others = JEWELLERY_PAGES.filter((p) => p.slug !== page.slug);
   const url = `${site.url}${to(`/ai-jewellery-photoshoot/${page.slug}`)}`;
@@ -103,13 +102,8 @@ export function JewelleryTypePage({ slug, locale }: { slug: string; locale: Loca
                   {t.fromPerPhoto(inr.format(lowest))}
                 </NextLink>
               </div>
-              {trial.enabled ? (
-                <FlagGate flag="show-trial-pack">
-                  <p className="mt-5 text-sm text-ink-muted">
-                    {t.trial(trial.credits, inr.format(trial.priceInr))}
-                  </p>
-                </FlagGate>
-              ) : null}
+              {/* The paid trial pack is only offered on /billing (behind "show-trial-pack"); public pages show the free photos. */}
+              {freeSignupCredits > 0 ? <p className="mt-5 text-sm text-ink-muted">{t.free(freeSignupCredits)}</p> : null}
             </div>
             <div className="grid grid-cols-[0.8fr_1.2fr] items-end gap-3 sm:gap-4 lg:col-span-6">
               <figure>

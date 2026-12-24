@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { dash } from "@better-auth/infra";
 import { after } from "next/server";
+import { ObjectId } from "mongodb";
 import { db, mongoClient } from "@/lib/db/mongodb";
 import { isGoogleAuthConfigured, serverEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -32,6 +33,39 @@ function sendLater(email: Parameters<typeof sendEmail>[0]) {
       logger.error("auth/email", "send failed", error);
     }),
   );
+}
+
+/**
+ * Google has just proved this person owns `email`. If the only account on that
+ * address is an email + password sign-up that was never verified, remove it so
+ * Google sign-in creates a fresh, verified account.
+ *
+ * Safe: an unverified account can't sign in (requireEmailVerification), so it
+ * holds no photos, credits or payments; and if someone else pre-registered the
+ * victim's address, deleting their row is exactly what stops the takeover.
+ * Better Auth itself still refuses to link Google into any unverified row.
+ * Never throws: on any doubt the account is left alone.
+ */
+async function releaseUnverifiedEmail(email: string) {
+  try {
+    const ctx = await auth.$context;
+    const found = await ctx.internalAdapter.findUserByEmail(email.toLowerCase(), { includeAccounts: true });
+    if (!found || found.user.emailVerified) return;
+    if (found.accounts.some((account) => account.providerId !== "credential")) return;
+    // Belt and braces: never remove an account that has any credits or photos.
+    const userId = new ObjectId(found.user.id);
+    const [credits, photos] = await Promise.all([
+      db.collection("credit_accounts").countDocuments({ userId }, { limit: 1 }),
+      db.collection("generations").countDocuments({ userId }, { limit: 1 }),
+    ]);
+    if (credits || photos) return;
+    await ctx.internalAdapter.deleteUserSessions(found.user.id);
+    await ctx.internalAdapter.deleteAccounts(found.user.id);
+    await ctx.internalAdapter.deleteUser(found.user.id);
+    logger.warn("auth", "removed an unverified email sign-up so Google sign-in can create the account");
+  } catch (error) {
+    logger.error("auth", "could not release unverified email for Google sign-in", error);
+  }
 }
 
 export const auth = betterAuth({
@@ -100,6 +134,13 @@ export const auth = betterAuth({
           clientId: env.GOOGLE_CLIENT_ID!,
           clientSecret: env.GOOGLE_CLIENT_SECRET!,
           prompt: "select_account",
+          // Runs on the server with the ID token Google returned, before Better Auth
+          // looks the email up: lets a new person who once started an email sign-up
+          // (never verified) continue with Google instead of hitting "account not linked".
+          mapProfileToUser: async (profile) => {
+            if (profile.email && profile.email_verified) await releaseUnverifiedEmail(profile.email);
+            return {};
+          },
         },
       }
     : {},

@@ -21,6 +21,8 @@ export type ClientEvents = {
 
   sign_up_submitted: { method: "email" | "google" };
   sign_in_submitted: { method: "email" | "google" };
+  /** Google sign-in / sign-up came back with ?error=<code> (Better Auth OAuth callback). */
+  google_sign_in_failed: { code: string };
   logged_out: { scope: "this_device" | "other_devices" };
 
   jewellery_type_selected: { type: JewelleryCategoryId; source: "studio" | "dashboard" | "link" };

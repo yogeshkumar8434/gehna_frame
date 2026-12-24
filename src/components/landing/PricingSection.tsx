@@ -1,5 +1,4 @@
 import NextLink from "next/link";
-import { FlagGate } from "@/components/app/FlagGate";
 import { Check, Coins, Sparkles } from "lucide-react";
 import { LANGUAGE_TAG, localizedHref, type Locale } from "@/i18n/config";
 import { pricingText, withResolution } from "@/i18n/messages/pricing";
@@ -9,13 +8,13 @@ import { Container, Reveal, SectionHeading } from "./primitives";
 import { trackAttrs } from "@/lib/posthog/events";
 
 /**
- * Home-page pricing (/ and /hi): the trial pack, three one-time credit packs
+ * Home-page pricing (/ and /hi): the free-photos offer, three one-time credit packs
  * and the Enterprise card. Packs are one-time payments; credits never expire.
  */
 export function PricingSection({ locale = "en" }: { locale?: Locale }) {
   // Read on the server from BILLING_* env variables.
   const config = loadBillingConfig();
-  const { plans, trial, resolution } = config;
+  const { plans, resolution, freeSignupCredits } = config;
   const t = pricingText[locale];
   const inr = new Intl.NumberFormat(LANGUAGE_TAG[locale], { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   const entry = plans[0];
@@ -44,26 +43,25 @@ export function PricingSection({ locale = "en" }: { locale?: Locale }) {
           {t.oneTime} <span className="font-normal text-ink-muted">{t.noSubscription}</span>
         </p>
 
-        {/* Hidden unless the "show-trial-pack" PostHog flag is on (checkout enforces the same flag). */}
-        {trial.enabled ? (
-          <FlagGate flag="show-trial-pack">
+        {/* New accounts get free (watermarked) photos. The paid trial pack is not shown on the home page;
+            it is only offered on /billing, and only while the "show-trial-pack" PostHog flag is on. */}
+        {freeSignupCredits > 0 ? (
           <Reveal className="mx-auto mt-12 flex max-w-4xl flex-col items-start gap-4 border-2 border-champagne bg-cream/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <p className="flex items-start gap-3 text-[1.05rem] leading-snug">
               <Sparkles aria-hidden className="mt-1 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
               <span>
-                <span className="font-medium">{t.trial.lead(trial.credits, inr.format(trial.priceInr))}</span>{" "}
-                <span className="text-ink-muted">{t.trial.sub}</span>
+                <span className="font-medium">{t.free.lead(freeSignupCredits)}</span>{" "}
+                <span className="text-ink-muted">{t.free.sub}</span>
               </span>
             </p>
             <NextLink
-              href="/billing"
-              {...trackAttrs("cta_clicked", { cta: "buy-trial", location: "pricing" })}
+              href="/sign-up"
+              {...trackAttrs("cta_clicked", { cta: "start-free", location: "pricing" })}
               className="cta-dark shrink-0 bg-obsidian px-6 py-3 text-sm font-medium text-ivory"
             >
-              {t.trial.cta}
+              {t.free.cta}
             </NextLink>
           </Reveal>
-          </FlagGate>
         ) : null}
 
         <Reveal

@@ -89,10 +89,10 @@ export const FREE_SIGNUP_SINCE_DEFAULT = "2026-12-24T00:00:00+05:30";
 export const TRIAL_DEFAULT = { priceInr: 149, credits: 3 };
 
 /**
- * The trial pack is hidden behind the "show-trial-pack" PostHog flag. Pages
- * rendered at build time (structured data, llms.txt, how-it-works) can't read
- * a per-request flag, so they leave it out; the home and jewellery pages show
- * it through a client-side flag check (src/components/app/FlagGate.tsx).
+ * The trial pack is only offered on /billing (and the dashboard), and only
+ * while the "show-trial-pack" PostHog flag is on. Public pages (home, jewellery
+ * pages, structured data, llms.txt, how-it-works) never show it; they show the
+ * free sign-up photos instead.
  */
 export const TRIAL_ON_STATIC_PAGES = false;
 

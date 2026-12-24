@@ -8,9 +8,9 @@ export const authText = defineMessages({
   en: {
     pages: {
       signIn: {
-        eyebrow: "Welcome back",
+        eyebrow: "Welcome",
         title: "Sign in",
-        description: "Sign in to create and download your jewellery photoshoots.",
+        description: "New here? Continue with Google and your account is created in one step, with 2 free photos to start.",
       },
       signUp: {
         eyebrow: "Get started",
@@ -66,6 +66,13 @@ export const authText = defineMessages({
       signUp: "Sign up with Google",
       didntComplete: "Google sign-in didn't complete.",
       didntCompleteBody: "Please try again, or use your email and password.",
+      tryAgainBody: "Please try again.",
+      cancelled: "Google sign-in was cancelled.",
+      expired: "That sign-in took too long or was opened in another tab.",
+      notLinked: "This email already has a GehnaFrame account with a password.",
+      notLinkedBody: "Sign in with your email and password (or reset it), then you can use Google next time.",
+      noEmail: "Your Google account didn't share an email address.",
+      errorCode: (code: string) => `Error code: ${code}`,
     },
     signIn: {
       passwordUpdated: "Password updated.",
@@ -134,9 +141,9 @@ export const authText = defineMessages({
   hi: {
     pages: {
       signIn: {
-        eyebrow: "फिर से स्वागत है",
+        eyebrow: "स्वागत है",
         title: "साइन इन",
-        description: "अपने ज्वेलरी फ़ोटोशूट बनाने और डाउनलोड करने के लिए साइन इन करें।",
+        description: "नए हैं? Google से आगे बढ़ें, आपका अकाउंट एक ही बार में बन जाएगा और शुरुआत के लिए 2 फ़ोटो मुफ़्त मिलेंगी।",
       },
       signUp: {
         eyebrow: "शुरू करें",
@@ -192,6 +199,13 @@ export const authText = defineMessages({
       signUp: "Google से अकाउंट बनाएँ",
       didntComplete: "Google से साइन इन पूरा नहीं हुआ।",
       didntCompleteBody: "कृपया फिर से कोशिश करें, या अपने ईमेल और पासवर्ड से साइन इन करें।",
+      tryAgainBody: "कृपया फिर से कोशिश करें।",
+      cancelled: "Google से साइन इन रद्द कर दिया गया।",
+      expired: "साइन इन में बहुत देर लगी या यह किसी दूसरे टैब में खुला।",
+      notLinked: "इस ईमेल पर पहले से पासवर्ड वाला GehnaFrame अकाउंट है।",
+      notLinkedBody: "अपने ईमेल और पासवर्ड से साइन इन करें (या पासवर्ड रीसेट करें), फिर अगली बार Google इस्तेमाल कर सकते हैं।",
+      noEmail: "आपके Google अकाउंट ने ईमेल पता शेयर नहीं किया।",
+      errorCode: (code: string) => `एरर कोड: ${code}`,
     },
     signIn: {
       passwordUpdated: "पासवर्ड बदल गया।",

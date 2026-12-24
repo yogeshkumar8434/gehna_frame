@@ -36,6 +36,11 @@ export const pricingText = defineMessages({
       sub: "One-time trial pack. Available once per account, as your first purchase.",
       cta: "Get the trial pack",
     },
+    free: {
+      lead: (photos: number) => `New here? Your first ${photos} photos are free.`,
+      sub: "Just verify your email. Free photos carry a small GehnaFrame watermark; photos from a credit pack are clean.",
+      cta: "Start free",
+    },
     pack: {
       oneTimeLabel: "One-time payment",
       photos: (credits: string) => `${credits} photo credits`,
@@ -97,7 +102,7 @@ export const pricingText = defineMessages({
       "Secure checkout with Razorpay",
     ],
     finePrint:
-      "Prices are in Indian rupees and are the full amount you pay, with no extra fees at checkout. Every pack, including the trial pack, is a one-time payment: there is no subscription and nothing renews. All payments are final.",
+      "Prices are in Indian rupees and are the full amount you pay, with no extra fees at checkout. Every pack is a one-time payment: there is no subscription and nothing renews. All payments are final.",
     refundLink: "Cancellation & Refund Policy",
     howCredits: {
       title: "How credits work",
@@ -124,6 +129,11 @@ export const pricingText = defineMessages({
       lead: (credits: number, price: string) => `पहली बार आए हैं? ${price} में ${credits} फ़ोटो बनाकर देखें।`,
       sub: "एक बार का ट्रायल पैक। हर अकाउंट में सिर्फ़ एक बार, आपकी पहली खरीद के रूप में।",
       cta: "ट्रायल पैक लें",
+    },
+    free: {
+      lead: (photos: number) => `पहली बार आए हैं? आपकी पहली ${photos} फ़ोटो मुफ़्त हैं।`,
+      sub: "बस अपना ईमेल वेरिफ़ाई करें। मुफ़्त फ़ोटो पर GehnaFrame का छोटा वॉटरमार्क होता है; क्रेडिट पैक से बनी फ़ोटो बिना वॉटरमार्क की होती हैं।",
+      cta: "मुफ़्त शुरू करें",
     },
     pack: {
       oneTimeLabel: "एक बार का भुगतान",
@@ -186,7 +196,7 @@ export const pricingText = defineMessages({
       "Razorpay से सुरक्षित भुगतान",
     ],
     finePrint:
-      "कीमतें भारतीय रुपये में हैं और यही पूरी रक़म है जो आप चुकाते हैं, चेकआउट पर कोई अतिरिक्त फ़ीस नहीं। ट्रायल पैक समेत हर पैक एक बार का भुगतान है: कोई सब्सक्रिप्शन नहीं, कुछ भी रिन्यू नहीं होता। सभी भुगतान अंतिम हैं।",
+      "कीमतें भारतीय रुपये में हैं और यही पूरी रक़म है जो आप चुकाते हैं, चेकआउट पर कोई अतिरिक्त फ़ीस नहीं। हर पैक एक बार का भुगतान है: कोई सब्सक्रिप्शन नहीं, कुछ भी रिन्यू नहीं होता। सभी भुगतान अंतिम हैं।",
     refundLink: "कैंसलेशन और रिफ़ंड पॉलिसी",
     howCredits: {
       title: "क्रेडिट कैसे काम करते हैं",
