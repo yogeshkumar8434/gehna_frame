@@ -23,7 +23,8 @@ export { chooseTreatment, type LogoTreatment };
  * original bytes come back unchanged and a warning is reported.
  */
 export type ApplyLogoOptions = {
-  position?: "bottom-right";
+  /** Bottom-right by default; bottom-left on free photos, where the GehnaFrame logo takes the right corner. */
+  position?: "bottom-right" | "bottom-left";
   /** Small (default), medium or large; see LOGO_SIZES in placement.ts. */
   size?: LogoSize;
   /** Where warnings go (the server passes logger.warn). Defaults to console.warn. */
@@ -73,7 +74,9 @@ export async function applyLogo(image: Buffer, logo: Buffer, options: ApplyLogoO
       warn("applyLogo skipped: logo size unknown");
       return image;
     }
-    const place = logoPlacement(W, H, logoMeta.width, logoMeta.height, options.size);
+    const placed = logoPlacement(W, H, logoMeta.width, logoMeta.height, options.size);
+    const leftSide = options.position === "bottom-left";
+    const place = leftSide ? { ...placed, left: placed.margin } : placed;
     if (place.width < 8 || place.height < 8) {
       warn(`applyLogo skipped: photo too small (${W}x${H})`);
       return image;
@@ -101,7 +104,7 @@ export async function applyLogo(image: Buffer, logo: Buffer, options: ApplyLogoO
       const padPx = Math.max(4, Math.round(Math.min(place.width, place.height) * PLATE_PAD_RATIO));
       const plateW = place.width + 2 * padPx;
       const plateH = place.height + 2 * padPx;
-      const plateLeft = Math.max(0, W - place.margin - plateW);
+      const plateLeft = leftSide ? place.margin : Math.max(0, W - place.margin - plateW);
       const plateTop = Math.max(0, H - place.margin - plateH);
       logoLeft = plateLeft + padPx;
       logoTop = plateTop + padPx;

@@ -45,13 +45,18 @@ async function limited<T>(task: () => Promise<T>): Promise<T> {
  * The photo with the user's logo bottom-right, or the photo unchanged when the
  * user has no logo or anything goes wrong. Never throws.
  */
-export async function brandWithUserLogo(userId: string, image: Buffer, store: ImageStore = imageStore): Promise<{ data: Buffer; branded: boolean }> {
+export async function brandWithUserLogo(
+  userId: string,
+  image: Buffer,
+  store: ImageStore = imageStore,
+  position: "bottom-right" | "bottom-left" = "bottom-right",
+): Promise<{ data: Buffer; branded: boolean }> {
   try {
     const { key, size } = await getLogoSettings(userId);
     if (!key || !isOwnedLogoKey(key, userId)) return { data: image, branded: false };
     const logo = await logoBytes(store, key);
     if (!logo) return { data: image, branded: false };
-    const data = await limited(() => applyLogo(image, logo, { size, onWarning: (message) => logger.warn("branding", message) }));
+    const data = await limited(() => applyLogo(image, logo, { size, position, onWarning: (message) => logger.warn("branding", message) }));
     return { data, branded: data !== image };
   } catch (error) {
     logger.warn("branding", `logo not applied: ${error instanceof Error ? error.message : String(error)}`);

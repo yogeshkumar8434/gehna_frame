@@ -40,7 +40,7 @@ export type GenerateDeps = {
   /** Store a small WebP preview next to the photo (src/lib/storage/previews.ts). Never throws; false if skipped. */
   makePreview?: (store: ImageStore, generatedKey: string, data: Buffer) => Promise<boolean>;
   /** Put the shop's logo bottom-right (src/lib/branding/service.ts). Never throws; returns the input when there is no logo. */
-  brand?: (userId: string, data: Buffer) => Promise<{ data: Buffer; branded: boolean }>;
+  brand?: (userId: string, data: Buffer, position?: "bottom-right" | "bottom-left") => Promise<{ data: Buffer; branded: boolean }>;
   /**
    * Burn the GehnaFrame watermark into a photo paid for with free credits
    * (src/lib/branding/watermark.ts). MUST throw on failure, so a free photo
@@ -234,7 +234,8 @@ export function createGenerateHandler({ authenticate, recorder, store, runAgent 
   /** Validate, upload and record the generated image; return short-lived URLs for it. */
   async function storeGenerated(run: Run, image: GeneratedImage, jewelleryType?: string): Promise<StoredGenerated> {
     // The shop logo is composited onto the pixels (not drawn by the AI), so the jewellery itself is untouched.
-    let data = run.useLogo && brand ? (await brand(run.userId, image.data)).data : image.data;
+    // On free photos the GehnaFrame logo takes the bottom-right corner, so the shop logo moves to bottom-left.
+    let data = run.useLogo && brand ? (await brand(run.userId, image.data, run.watermark ? "bottom-left" : "bottom-right")).data : image.data;
     // Free-credit photos: the watermark goes on last, over everything. Never skipped silently.
     if (run.watermark) {
       if (!watermark) throw new AgentError("config_error", "Watermarking is not configured.", 500);

@@ -25,7 +25,7 @@ export const POST = withApiMonitoring(
   credits: creditGate(),
   isPaused: (userId) => getServerFlag("pause-generation", userId),
   makePreview: (store, key, data) => storePreview(store, key, data),
-  brand: (userId, data) => brandWithUserLogo(userId, data),
+  brand: (userId, data, position) => brandWithUserLogo(userId, data, undefined, position),
   watermark: (data) => applyWatermark(data),
   }),
 );

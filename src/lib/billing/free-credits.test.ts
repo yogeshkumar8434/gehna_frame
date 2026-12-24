@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import sharp from "sharp";
 import { loadBillingConfig } from "./config";
 import { clampFree, eligibleForSignupCredits, grantKeyForEmail, splitDebit } from "./free-credits";
-import { applyWatermark, textPath, watermarkSvg } from "@/lib/branding/watermark";
+import { applyWatermark, watermarkPlacement, watermarkSvg } from "@/lib/branding/watermark";
 import { tinyPng } from "@/lib/storage/test-images";
 
 describe("free sign-up credits: config", () => {
@@ -70,34 +70,43 @@ describe("free sign-up credits: spending", () => {
 });
 
 describe("GehnaFrame watermark", () => {
-  it("draws GEHNAFRAME from paths (no fonts needed)", () => {
-    const [d, width] = textPath("GEHNAFRAME");
-    assert.ok(d.length > 100);
-    assert.ok(width > 100);
-    assert.throws(() => textPath("GEHNAFRAME!"));
-    const svg = watermarkSvg(1200, 1500);
+  it("is one logo in the bottom-right corner, drawn from paths (no fonts needed)", () => {
+    const place = watermarkPlacement(1200, 1500);
+    assert.ok(place.plate.left + place.plate.width <= 1200 && place.plate.left > 1200 / 2, "right half");
+    assert.ok(place.plate.top + place.plate.height <= 1500 && place.plate.top > 1500 * 0.85, "bottom edge");
+    assert.ok(place.plate.width < 1200 * 0.35, "a corner mark, not a band across the photo");
+    const svg = watermarkSvg(place, false);
     assert.ok(!svg.includes("<text"), "no <text>: the server has no fonts");
     assert.ok(svg.includes("<path"));
   });
 
-  it("changes the pixels visibly and keeps format and size", async () => {
-    const photo = await sharp({ create: { width: 800, height: 1000, channels: 3, background: { r: 40, g: 40, b: 60 } } }).jpeg().toBuffer();
+  it("adds the logo in the corner and leaves the rest of the photo untouched", async () => {
+    const plain = { r: 40, g: 40, b: 60 };
+    const photo = await sharp({ create: { width: 800, height: 1000, channels: 3, background: plain } }).png().toBuffer();
     const marked = await applyWatermark(photo);
     const meta = await sharp(marked).metadata();
-    assert.equal(meta.format, "jpeg");
+    assert.equal(meta.format, "png");
     assert.equal(meta.width, 800);
     assert.equal(meta.height, 1000);
-    // The bottom band is mostly white strokes on a dark strip: clearly brighter than the plain photo's max.
-    const band = await sharp(marked).extract({ left: 200, top: 960, width: 400, height: 40 }).stats();
-    assert.ok(band.channels[0].max > 200, `band has white text (max ${band.channels[0].max})`);
-    // And the tiles reach the middle of the photo.
-    const middle = await sharp(marked).extract({ left: 0, top: 300, width: 800, height: 400 }).stats();
-    assert.ok(middle.channels[0].max > 90, `tiles across the photo (max ${middle.channels[0].max})`);
+    const { plate } = watermarkPlacement(800, 1000);
+    const corner = await sharp(marked).extract({ left: plate.left, top: plate.top, width: plate.width, height: plate.height }).stats();
+    assert.ok(corner.channels[0].max > 150, `logo visible in the corner (max ${corner.channels[0].max})`);
+    // Only pixels inside the corner plate changed; the jewellery area is exactly the original.
+    const { data, info } = await sharp(marked).raw().toBuffer({ resolveWithObject: true });
+    let outside = 0;
+    for (let y = 0; y < info.height; y++) {
+      for (let x = 0; x < info.width; x++) {
+        const inPlate = x >= plate.left && x < plate.left + plate.width && y >= plate.top && y < plate.top + plate.height;
+        if (!inPlate && data[(y * info.width + x) * info.channels] !== plain.r) outside++;
+      }
+    }
+    assert.equal(outside, 0, "no changes outside the corner logo");
   });
 
-  it("keeps PNG as PNG and throws on something that isn't an image", async () => {
-    const marked = await applyWatermark(tinyPng(64, 64));
-    assert.equal((await sharp(marked).metadata()).format, "png");
+  it("keeps JPEG as JPEG and throws on something that isn't an image", async () => {
+    const jpeg = await sharp({ create: { width: 300, height: 300, channels: 3, background: { r: 240, g: 235, b: 225 } } }).jpeg().toBuffer();
+    assert.equal((await sharp(await applyWatermark(jpeg)).metadata()).format, "jpeg");
+    assert.ok((await applyWatermark(tinyPng(64, 64))).length > 0, "tiny photos still work");
     await assert.rejects(applyWatermark(Buffer.from("not an image")));
   });
 });
