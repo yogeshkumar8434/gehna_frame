@@ -31,11 +31,11 @@ export const FEATURE_FLAGS = {
    */
   "pause-onboarding": { kind: "boolean", default: false },
   /**
-   * Offer the paid ₹149 trial pack (first purchase only). Off by default: new
-   * accounts get free sign-up credits instead. Server-enforced at checkout; the
-   * marketing pages only show the trial card when this is on.
+   * Stop selling the ₹1 trial pack (e.g. abuse). Server-enforced at checkout and
+   * hidden on /billing and the dashboard. The public pages are prerendered and
+   * still mention it: to remove it there too, release with BILLING_TRIAL_CREDITS=0.
    */
-  "show-trial-pack": { kind: "boolean", default: false },
+  "pause-trial-pack": { kind: "boolean", default: false },
 
   /** Stop the contact and "request a call" forms (e.g. spam wave); the email address stays visible. */
   "pause-enquiries": { kind: "boolean", default: false },

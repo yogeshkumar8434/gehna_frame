@@ -31,9 +31,9 @@ describe("billing config", () => {
     assert.equal(config.topUp.priceInr, 499);
     assert.equal(config.topUp.pricePaise, 49900);
     assert.equal(config.topUp.credits, 10);
-    assert.equal(config.trial.priceInr, 149);
-    assert.equal(config.trial.pricePaise, 14900);
-    assert.equal(config.trial.credits, 3);
+    assert.equal(config.trial.priceInr, 1);
+    assert.equal(config.trial.pricePaise, 100);
+    assert.equal(config.trial.credits, 2);
     assert.equal(config.resolution, "2K");
     assert.equal(config.creditsPerImage, 1);
     assert.equal(config.lowCreditThreshold, 3);
@@ -74,8 +74,7 @@ describe("billing config", () => {
 
   it("has a paid one-time trial pack that env can resize or switch off", () => {
     const config = loadBillingConfig({});
-    assert.equal(config.trial.priceInr, 149);
-    assert.ok(config.trial.enabled && config.trial.credits > 0);
+    assert.deepEqual([config.trial.priceInr, config.trial.pricePaise, config.trial.credits, config.trial.enabled], [1, 100, 2, true]);
     const resized = loadBillingConfig({ BILLING_TRIAL_PRICE_INR: "199", BILLING_TRIAL_CREDITS: "4" }).trial;
     assert.deepEqual([resized.priceInr, resized.pricePaise, resized.credits, resized.enabled], [199, 19900, 4, true]);
     assert.equal(loadBillingConfig({ BILLING_TRIAL_CREDITS: "0" }).trial.enabled, false);

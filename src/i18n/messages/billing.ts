@@ -16,7 +16,7 @@ export const billingText = defineMessages({
     trial: {
       eyebrow: "New here? Start here",
       heading: (credits: number, price: string) => `Trial pack · ${credits} photos for ${price}`,
-      body: "One-time payment, no subscription. Try every style on your own jewellery. Available once per account, as your first purchase.",
+      body: "One-time payment, no autopay and no subscription. When your trial photos are used up, no money is deducted automatically. No watermark. Available once, as your first purchase.",
       cta: (price: string) => `Buy for ${price}`,
     },
     balance: {
@@ -118,7 +118,7 @@ export const billingText = defineMessages({
     trial: {
       eyebrow: "पहली बार आए हैं? यहाँ से शुरू करें",
       heading: (credits: number, price: string) => `ट्रायल पैक · ${price} में ${credits} फ़ोटो`,
-      body: "एक बार का भुगतान, कोई सब्सक्रिप्शन नहीं। अपनी ज्वेलरी पर हर स्टाइल आज़माएँ। हर अकाउंट में सिर्फ़ एक बार, आपकी पहली खरीद के रूप में।",
+      body: "एक बार का भुगतान, कोई ऑटोपे या सब्सक्रिप्शन नहीं। ट्रायल की फ़ोटो खत्म होने पर अपने-आप कोई पैसा नहीं कटेगा। कोई वॉटरमार्क नहीं। सिर्फ़ एक बार, आपकी पहली खरीद के रूप में।",
       cta: (price: string) => `${price} में खरीदें`,
     },
     balance: {

@@ -8,13 +8,13 @@ import { Container, Reveal, SectionHeading } from "./primitives";
 import { trackAttrs } from "@/lib/posthog/events";
 
 /**
- * Home-page pricing (/ and /hi): the free-photos offer, three one-time credit packs
+ * Home-page pricing (/ and /hi): the ₹1 trial offer, three one-time credit packs
  * and the Enterprise card. Packs are one-time payments; credits never expire.
  */
 export function PricingSection({ locale = "en" }: { locale?: Locale }) {
   // Read on the server from BILLING_* env variables.
   const config = loadBillingConfig();
-  const { plans, resolution, freeSignupCredits } = config;
+  const { plans, trial, resolution, freeSignupCredits } = config;
   const t = pricingText[locale];
   const inr = new Intl.NumberFormat(LANGUAGE_TAG[locale], { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   const entry = plans[0];
@@ -43,23 +43,22 @@ export function PricingSection({ locale = "en" }: { locale?: Locale }) {
           {t.oneTime} <span className="font-normal text-ink-muted">{t.noSubscription}</span>
         </p>
 
-        {/* New accounts get free (watermarked) photos. The paid trial pack is not shown on the home page;
-            it is only offered on /billing, and only while the "show-trial-pack" PostHog flag is on. */}
-        {freeSignupCredits > 0 ? (
+        {/* First purchase: the trial pack, with a clear "no autopay" promise. Free sign-up photos only show if the trial is off. */}
+        {trial.enabled || freeSignupCredits > 0 ? (
           <Reveal className="mx-auto mt-12 flex max-w-4xl flex-col items-start gap-4 border-2 border-champagne bg-cream/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <p className="flex items-start gap-3 text-[1.05rem] leading-snug">
               <Sparkles aria-hidden className="mt-1 size-5 shrink-0 text-champagne-deep" strokeWidth={1.5} />
               <span>
-                <span className="font-medium">{t.free.lead(freeSignupCredits)}</span>{" "}
-                <span className="text-ink-muted">{t.free.sub}</span>
+                <span className="font-medium">{trial.enabled ? t.trial.lead(trial.credits, inr.format(trial.priceInr)) : t.free.lead(freeSignupCredits)}</span>{" "}
+                <span className="text-ink-muted">{trial.enabled ? t.trial.sub : t.free.sub}</span>
               </span>
             </p>
             <NextLink
-              href="/sign-up"
-              {...trackAttrs("cta_clicked", { cta: "start-free", location: "pricing" })}
+              href={trial.enabled ? "/billing" : "/sign-up"}
+              {...trackAttrs("cta_clicked", { cta: trial.enabled ? "trial-pack" : "start-free", location: "pricing" })}
               className="cta-dark shrink-0 bg-obsidian px-6 py-3 text-sm font-medium text-ivory"
             >
-              {t.free.cta}
+              {trial.enabled ? t.trial.cta : t.free.cta}
             </NextLink>
           </Reveal>
         ) : null}

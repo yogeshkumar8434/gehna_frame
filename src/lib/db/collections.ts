@@ -87,7 +87,8 @@ export interface CreditAccountDoc {
 /**
  * One free sign-up grant per verified email address, ever: `_id` is the
  * normalised address (src/lib/billing/free-credits.ts), so deleting an account
- * and signing up again with the same email does not grant again.
+ * and signing up again with the same email does not grant again. A bought trial
+ * pack is remembered the same way, under `trial:{address}`.
  */
 export interface FreeCreditGrantDoc {
   _id: string;

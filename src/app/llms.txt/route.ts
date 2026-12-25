@@ -3,7 +3,7 @@ import { JEWELLERY_PAGES } from "@/content/jewellery-pages";
 import { site } from "@/content/site";
 import { JEWELLERY_CATEGORIES, PHOTO_FORMATS } from "@/lib/agent/photo-options";
 import { PHOTOGRAPHY_STYLES } from "@/lib/agent/photography-styles";
-import { loadBillingConfig, TRIAL_ON_STATIC_PAGES } from "@/lib/billing/config";
+import { loadBillingConfig } from "@/lib/billing/config";
 
 /**
  * /llms.txt (https://llmstxt.org): a plain summary of GehnaFrame for AI
@@ -22,7 +22,7 @@ export function GET() {
     `- Styles: ${Object.values(PHOTOGRAPHY_STYLES).map((s) => `${s.name} (${s.withModel ? "with a model" : "product only"})`).join("; ")}.`,
     `- Jewellery types: ${Object.values(JEWELLERY_CATEGORIES).map((c) => c.label).join(", ")}.`,
     `- Photo formats: ${Object.values(PHOTO_FORMATS).map((f) => `${f.label} (${f.aspectRatio})`).join(", ")}.`,
-    `- Pricing: one-time credit packs in Indian rupees, no subscription. One finished photo uses one credit and credits never expire.${freeSignupCredits > 0 ? ` New accounts get ${freeSignupCredits} free photos (with a GehnaFrame watermark) once their email is verified.` : ""}${trial.enabled && TRIAL_ON_STATIC_PAGES ? ` A first-purchase trial pack: ${trial.credits} photos for ${inr(trial.priceInr)}.` : ""} Packs: ${plans.map((p) => `${p.name} ${inr(p.priceInr)} for ${p.credits} photos`).join("; ")}.`,
+    `- Pricing: one-time credit packs in Indian rupees, no subscription. One finished photo uses one credit and credits never expire.${freeSignupCredits > 0 ? ` New accounts get ${freeSignupCredits} free photos (with a GehnaFrame watermark) once their email is verified.` : ""}${trial.enabled ? ` A first-purchase trial pack: ${trial.credits} photos for ${inr(trial.priceInr)}, a one-time payment with no autopay.` : ""} Packs: ${plans.map((p) => `${p.name} ${inr(p.priceInr)} for ${p.credits} photos`).join("; ")}.`,
     "- If a photo can't be created, its credit is returned automatically.",
     `- Contact: ${site.email}`,
     "",

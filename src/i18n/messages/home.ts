@@ -215,9 +215,9 @@ export const homeText = defineMessages({
             "Each finished photo uses one credit. You buy credits in one-time packs: Starter is ₹899 for 20 photos, Growth is ₹2,499 for 65 photos and Brand / Studio is ₹5,999 for 180 photos. Credits never expire, so you can use them whenever you need new photos. If a photo can't be created, its credit is returned automatically, and automatic retries never cost extra.",
         },
         {
-          question: "Is there a free trial?",
+          question: "Is there a trial pack, and is there any autopay?",
           answer:
-            "Yes. Every new account gets 2 free photos once the email address is verified, once per email address. Free photos carry a GehnaFrame watermark; photos made with a credit pack are clean, with no watermark.",
+            "Yes. You can try 2 photos for ₹1, with no watermark, once per customer as your first purchase. It is a one-time payment and there is no autopay: when your 2 photos are used up, the trial simply ends and no money is deducted automatically. You only pay again if you choose to buy a credit pack.",
         },
         {
           question: "Are there any extra charges?",
@@ -439,9 +439,9 @@ export const homeText = defineMessages({
             "हर तैयार फ़ोटो में एक क्रेडिट लगता है। क्रेडिट एक बार के भुगतान वाले पैक में मिलते हैं: स्टार्टर पैक ₹899 में 20 फ़ोटो, ग्रोथ पैक ₹2,499 में 65 फ़ोटो और ब्रांड / स्टूडियो पैक ₹5,999 में 180 फ़ोटो। क्रेडिट कभी एक्सपायर नहीं होते, जब ज़रूरत हो तब इस्तेमाल कीजिए। अगर कोई फ़ोटो नहीं बन पाती, तो उसका क्रेडिट अपने आप वापस आ जाता है, और अपने आप होने वाली दोबारा कोशिश का कोई अलग पैसा नहीं लगता।",
         },
         {
-          question: "क्या कोई फ़्री ट्रायल है?",
+          question: "क्या कोई ट्रायल पैक है, और क्या उसमें ऑटोपे है?",
           answer:
-            "हाँ। हर नए अकाउंट को ईमेल वेरिफ़ाई होने पर 2 फ़ोटो मुफ़्त मिलती हैं, हर ईमेल पर सिर्फ़ एक बार। मुफ़्त फ़ोटो पर GehnaFrame का वॉटरमार्क होता है; क्रेडिट पैक से बनी फ़ोटो बिना वॉटरमार्क की होती हैं।",
+            "हाँ। आप ₹1 में 2 फ़ोटो बनाकर देख सकते हैं, बिना वॉटरमार्क के। यह हर ग्राहक को सिर्फ़ एक बार, पहली खरीद के रूप में मिलता है। यह एक बार का भुगतान है और इसमें कोई ऑटोपे नहीं है: 2 फ़ोटो इस्तेमाल होने पर ट्रायल खत्म हो जाता है और अपने-आप कोई पैसा नहीं कटता। आप दोबारा तभी भुगतान करते हैं जब आप खुद कोई क्रेडिट पैक खरीदें।",
         },
         {
           question: "क्या कोई अतिरिक्त शुल्क है?",

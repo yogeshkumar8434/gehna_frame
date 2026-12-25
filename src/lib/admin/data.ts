@@ -16,7 +16,7 @@ export interface AdminAuditDoc {
   _id: ObjectId;
   actorId: ObjectId;
   actorEmail: string;
-  action: "block" | "unblock" | "adjust_credits" | "verify_email" | "sign_out" | "cancel_subscription" | "message_status" | "recover_payments" | "feedback_status";
+  action: "block" | "unblock" | "adjust_credits" | "verify_email" | "sign_out" | "cancel_subscription" | "message_status" | "recover_payments" | "feedback_status" | "view_photo";
   /** The affected user (null for actions on other records, e.g. a contact message). */
   targetUserId: ObjectId | null;
   /** Other affected record, e.g. a contact message id. */
@@ -38,6 +38,11 @@ async function audit(actor: { id: string; email: string }, action: AdminAuditDoc
     details,
     createdAt: new Date(),
   });
+}
+
+/** An admin opened a customer's full-size photo. */
+export async function recordPhotoView(actor: { id: string; email: string }, userId: string, generationId: string, image: "generated" | "original") {
+  await audit(actor, "view_photo", userId, { image, photo: generationId }, generationId);
 }
 
 /* ------------------------------------------------------------ Overview */

@@ -75,7 +75,7 @@ export const howItWorksText = defineMessages({
     ctaHeading: "Ready to photograph your collection?",
     ctaBody: ({ trial, fromPack, freePhotos }: Pricing) =>
       trial
-        ? `Try ${trial.credits} photos for ${trial.price}, then buy credit packs from ${fromPack}. One credit = one finished photograph, and credits never expire.`
+        ? `Try ${trial.credits} photos for ${trial.price} (one-time payment, no autopay), then buy credit packs from ${fromPack}. One credit = one finished photograph, and credits never expire.`
         : `${freePhotos > 0 ? `Your first ${freePhotos} photos are free (with a GehnaFrame watermark). ` : ""}Credit packs start at ${fromPack}. One credit = one finished photograph, and credits never expire.`,
     startCreating: "Start creating",
     viewPacks: "See credit packs",
@@ -150,7 +150,7 @@ export const howItWorksText = defineMessages({
     ctaHeading: "अपने कलेक्शन की फ़ोटो बनाने के लिए तैयार हैं?",
     ctaBody: ({ trial, fromPack, freePhotos }: Pricing) =>
       trial
-        ? `${trial.price} में ${trial.credits} फ़ोटो बनाकर देखिए, फिर ${fromPack} से क्रेडिट पैक खरीदिए। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`
+        ? `${trial.price} में ${trial.credits} फ़ोटो बनाकर देखिए (एक बार का भुगतान, कोई ऑटोपे नहीं), फिर ${fromPack} से क्रेडिट पैक खरीदिए। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`
         : `${freePhotos > 0 ? `आपकी पहली ${freePhotos} फ़ोटो मुफ़्त हैं (GehnaFrame वॉटरमार्क के साथ)। ` : ""}क्रेडिट पैक ${fromPack} से शुरू। एक क्रेडिट = एक तैयार फ़ोटो, और क्रेडिट कभी खत्म (एक्सपायर) नहीं होते।`,
     startCreating: "फ़ोटो बनाना शुरू करें",
     viewPacks: "क्रेडिट पैक देखें",

@@ -102,7 +102,7 @@ Review each image before committing it. Images are resized to 640×800 WebP (~25
 
 ## Billing: plans, credits, Razorpay, admin
 
-- **Credits**: 1 photo = `BILLING_CREDITS_PER_IMAGE` credits, reserved atomically when a run starts and refunded automatically if no photo is delivered. New accounts start with 0 credits (no free trial). Ledger: `credit_ledger` (append-only, idempotency keys) + `credit_accounts` (cached balance), updated in one MongoDB transaction.
+- **Credits**: 1 photo = `BILLING_CREDITS_PER_IMAGE` credits, reserved atomically when a run starts and refunded automatically if no photo is delivered. New accounts start with 0 credits and can buy a one-time trial pack (₹1 for 2 photos, no autopay) as their first purchase. Ledger: `credit_ledger` (append-only, idempotency keys) + `credit_accounts` (cached balance), updated in one MongoDB transaction.
 - **Plans** (`BILLING_{STARTER,GROWTH,STUDIO}_{PRICE_INR,CREDITS}`): Razorpay monthly subscriptions. Razorpay plan ids are created automatically for each price and cached in `razorpay_plans`, so changing a price in `.env` only affects new subscribers. Credits are added on every `subscription.charged` payment and roll over.
 - **Top-ups** (`BILLING_TOPUP_*`): Razorpay orders. Credits are added on the checkout callback (signature verified) and again idempotently by the `order.paid` webhook.
 - **Low credits**: banner in /create, /billing and /account at ≤ `BILLING_LOW_CREDIT_THRESHOLD`; one reminder email (max once/day) when a photo takes the balance to the threshold.

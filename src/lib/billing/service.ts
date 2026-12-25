@@ -3,6 +3,7 @@ import { getBusinessProfile } from "@/lib/profile/service";
 import { ObjectId } from "mongodb";
 import {
   ensureIndexes,
+  freeCreditGrants,
   payments,
   subscriptions,
   webhookEvents,
@@ -15,7 +16,9 @@ import { amountMatches } from "./amounts";
 import { findPlan, loadBillingConfig, type BillingConfig } from "./config";
 import { packLabel, resolvePack, type PurchaseRequest } from "./packs";
 import { applyCredits, getCreditState } from "./credits";
+import { grantKeyForEmail } from "./free-credits";
 import { freeCreditsInfo } from "./signup-credits";
+import { users } from "@/lib/db/users";
 import { getServerFlag } from "@/lib/posthog/flags-server";
 import { recordInvoiceSafely } from "./invoices";
 import {
@@ -122,7 +125,7 @@ export type BillingSummary = {
   lowCreditThreshold: number;
   creditsPerImage: number;
   subscription: SubscriptionSummary | null;
-  /** True while this account can still buy the one-time trial pack (and the "show-trial-pack" flag is on). */
+  /** True while this account can still buy the one-time trial pack (and the "pause-trial-pack" flag is off). */
   trialAvailable: boolean;
   /**
    * Free sign-up credits: how many were granted and how many of `balance` are
@@ -155,14 +158,61 @@ export async function getBillingSummary(userId: string): Promise<BillingSummary>
  */
 export async function isTrialAvailable(userId: string): Promise<boolean> {
   if (!loadBillingConfig().trial.enabled) return false;
-  // Hidden unless switched on in PostHog; also refuses trial checkouts while off.
-  if (!(await getServerFlag("show-trial-pack", userId))) return false;
-  const [paid, plan] = await Promise.all([
+  // Remote stop switch in PostHog; also refuses trial checkouts while on.
+  if (await getServerFlag("pause-trial-pack", userId)) return false;
+  const [paid, plan, emailUsed] = await Promise.all([
     payments().findOne({ userId: oid(userId), status: "paid" }, { projection: { _id: 1 } }),
     // Plans don't create payment records: any plan that got past checkout counts too.
     subscriptions().findOne({ userId: oid(userId), status: { $ne: "created" } }, { projection: { _id: 1 } }),
+    trialUsedByEmail(userId),
   ]);
-  return !paid && !plan;
+  return !paid && !plan && !emailUsed;
+}
+
+/** `free_credit_grants` key of a trial bought with this account's email address (Gmail dots and "+tags" ignored). */
+async function trialClaimKey(userId: ObjectId): Promise<string | null> {
+  const user = await users().findOne({ _id: userId }, { projection: { email: 1 } });
+  const key = user && grantKeyForEmail(user.email);
+  return key ? `trial:${key}` : null;
+}
+
+/** True when another account with the same email address already bought the trial. */
+async function trialUsedByEmail(userId: string): Promise<boolean> {
+  const key = await trialClaimKey(oid(userId));
+  return !!key && !!(await freeCreditGrants().findOne({ _id: key }, { projection: { _id: 1 } }));
+}
+
+/** Remember that this email address had its trial. Never throws: the customer has paid and must get their credits. */
+async function claimTrial(payment: PaymentDoc) {
+  try {
+    const key = await trialClaimKey(payment.userId);
+    if (!key) return;
+    await freeCreditGrants().updateOne(
+      { _id: key },
+      { $setOnInsert: { userId: payment.userId, credits: payment.credits, createdAt: new Date() } },
+      { upsert: true },
+    );
+  } catch (error) {
+    logger.error("billing", "could not record the trial claim", error);
+  }
+}
+
+/**
+ * This customer's unpaid trial order at the current price, if any. Reusing it
+ * matters: a Razorpay order can only be paid once, so opening checkout many
+ * times can't turn into many ₹1 trials.
+ */
+async function openTrialOrder(userId: string, amountPaise: number, credits: number): Promise<string | null> {
+  const open = await payments().findOne(
+    { userId: oid(userId), pack: "trial", status: "created", amountPaise, credits, razorpayOrderId: { $type: "string" } },
+    { sort: { createdAt: -1 } },
+  );
+  if (!open) return null;
+  const state = await settleTopUpOrder(open, "checkout");
+  if (state === "paid") {
+    throw new BillingError("trial_used", "Your trial pack is already paid for and its credits are in your account.", 409);
+  }
+  return state === "pending" ? open.razorpayOrderId : null;
 }
 
 /* -------------------------------------------------------------- Checkout */
@@ -195,33 +245,37 @@ export async function startPurchase(customer: Customer, request: PurchaseRequest
   }
   await ensureIndexes();
   const { pack, planId, pricePaise: amountPaise, credits } = resolved;
-  const order = await createOrder(creds, {
-    amountPaise,
-    receipt: `${pack}_${new ObjectId().toHexString()}`,
-    notes: { userId: customer.userId, kind: "topup", pack, credits: String(credits), ...(planId ? { planId } : {}) },
-  }).catch(providerError);
+  let orderId = pack === "trial" ? await openTrialOrder(customer.userId, amountPaise, credits) : null;
+  if (!orderId) {
+    const order = await createOrder(creds, {
+      amountPaise,
+      receipt: `${pack}_${new ObjectId().toHexString()}`,
+      notes: { userId: customer.userId, kind: "topup", pack, credits: String(credits), ...(planId ? { planId } : {}) },
+    }).catch(providerError);
+    orderId = order.id;
 
-  const now = new Date();
-  await payments().insertOne({
-    _id: new ObjectId(),
-    userId: oid(customer.userId),
-    kind: "topup",
-    razorpayOrderId: order.id,
-    razorpaySubscriptionId: null,
-    planId,
-    pack,
-    amountPaise,
-    credits,
-    status: "created",
-    razorpayPaymentId: null,
-    createdAt: now,
-    updatedAt: now,
-  });
+    const now = new Date();
+    await payments().insertOne({
+      _id: new ObjectId(),
+      userId: oid(customer.userId),
+      kind: "topup",
+      razorpayOrderId: orderId,
+      razorpaySubscriptionId: null,
+      planId,
+      pack,
+      amountPaise,
+      credits,
+      status: "created",
+      razorpayPaymentId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 
   return {
     kind: "topup",
     keyId: creds.keyId,
-    orderId: order.id,
+    orderId,
     amountPaise,
     currency: "INR",
     name: "GehnaFrame",
@@ -279,6 +333,7 @@ async function fulfilTopUp(payment: PaymentDoc, paymentId: string, source: "chec
   );
   // Idempotent: the checkout callback and the webhook produce one invoice between them.
   const trial = payment.pack === "trial";
+  if (trial) await claimTrial(payment);
   await recordInvoiceSafely({
     userId: payment.userId,
     kind: trial ? "trial" : "topup",

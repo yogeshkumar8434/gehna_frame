@@ -5,6 +5,8 @@ import { HERO_PAIR, localizedPair } from "@/content/landing";
 import { site } from "@/content/site";
 import type { Locale } from "@/i18n/config";
 import { homeText } from "@/i18n/messages/home";
+import { photoshootText } from "@/i18n/messages/photoshoot";
+import { loadBillingConfig } from "@/lib/billing/config";
 import { Parallax } from "./Parallax";
 import { Sparkles } from "./motion/Sparkles";
 import { Container, CtaLink, OutputCaption } from "./primitives";
@@ -38,6 +40,7 @@ const riseDelay = (index: number) => ({ animationDelay: `${550 + index * 120}ms`
 export function HeroSection({ locale }: { locale: Locale }) {
   const t = homeText[locale];
   const hero = t.hero;
+  const { trial } = loadBillingConfig();
   const [lineOne = "", lineTwo = ""] = hero.headline;
   const pair = localizedPair(HERO_PAIR, locale);
 
@@ -98,6 +101,12 @@ export function HeroSection({ locale }: { locale: Locale }) {
               <span aria-hidden className="inline-block size-1.5 rotate-45 bg-champagne" />
               {hero.supportingLine}
             </p>
+            {trial.enabled ? (
+              <p style={riseDelay(4)} className="hero-rise mt-3 flex items-center gap-3 text-sm text-taupe">
+                <span aria-hidden className="inline-block size-1.5 shrink-0 rotate-45 bg-champagne" />
+                {photoshootText[locale].type.trial(trial.credits, `₹${trial.priceInr}`)}
+              </p>
+            ) : null}
           </div>
         </div>
 

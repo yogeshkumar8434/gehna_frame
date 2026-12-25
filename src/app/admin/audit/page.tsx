@@ -29,7 +29,7 @@ async function Audit({ searchParams }: { searchParams: PageProps<"/admin/audit">
           selects={[{ name: "action", label: "Action", value: params.action, options: [["", "Every action"], ...Object.entries(AUDIT_LABEL)] }]}
         />
       </PageHeader>
-      <p className="mt-2 text-xs text-ink-muted">Every change an admin made, and who made it.</p>
+      <p className="mt-2 text-xs text-ink-muted">Every change an admin made and every customer photo they opened, and who did it.</p>
       <Table head={["When", "Admin", "Action", "Customer", "Details"]} empty="No admin actions yet.">
         {list.rows.map((a) => {
           const uid = a.targetUserId?.toHexString();

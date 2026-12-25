@@ -10,7 +10,7 @@ export const authText = defineMessages({
       signIn: {
         eyebrow: "Welcome",
         title: "Sign in",
-        description: "New here? Continue with Google and your account is created in one step, with 2 free photos to start.",
+        description: "New here? Continue with Google and your account is created in one step. Try 2 photos for ₹1, with no autopay.",
       },
       signUp: {
         eyebrow: "Get started",
@@ -143,7 +143,7 @@ export const authText = defineMessages({
       signIn: {
         eyebrow: "स्वागत है",
         title: "साइन इन",
-        description: "नए हैं? Google से आगे बढ़ें, आपका अकाउंट एक ही बार में बन जाएगा और शुरुआत के लिए 2 फ़ोटो मुफ़्त मिलेंगी।",
+        description: "नए हैं? Google से आगे बढ़ें, आपका अकाउंट एक ही बार में बन जाएगा। ₹1 में 2 फ़ोटो बनाकर देखें, कोई ऑटोपे नहीं।",
       },
       signUp: {
         eyebrow: "शुरू करें",

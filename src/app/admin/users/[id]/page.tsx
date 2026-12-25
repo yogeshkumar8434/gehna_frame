@@ -7,6 +7,7 @@ import {
   Badge,
   Mono,
   Pager,
+  PhotoThumb,
   Table,
   adminDate,
   adminDateTime,
@@ -177,9 +178,12 @@ async function TabContent({ tab, userId, email, page, base }: { tab: Tab; userId
     const list = await listGenerations({ userId, page });
     return (
       <>
-        <Table head={["Created", "Style", "Jewellery", "Status", "Photo id"]} empty="No photos yet.">
+        <Table head={["Photo", "Created", "Style", "Jewellery", "Status", "Photo id"]} empty="No photos yet.">
           {list.rows.map((g) => (
             <tr key={g._id.toHexString()}>
+              <td className={td}>
+                <PhotoThumb id={g._id.toHexString()} hasImage={!!g.generatedImageKey} />
+              </td>
               <td className={`${td} whitespace-nowrap text-ink-muted`}>{adminDateTime.format(g.createdAt)}</td>
               <td className={`${td} capitalize`}>
                 {g.input?.style ?? "—"} <span className="text-xs text-ink-muted">{g.input?.format ?? ""}</span>

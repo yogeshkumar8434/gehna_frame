@@ -36,7 +36,7 @@ describe("one-time credit packs", () => {
   });
 
   it("prices the trial pack, and refuses it when switched off", () => {
-    assert.deepEqual(resolvePack(loadBillingConfig({}), { kind: "trial" }), { pack: "trial", planId: null, priceInr: 149, pricePaise: 14900, credits: 3 });
+    assert.deepEqual(resolvePack(loadBillingConfig({}), { kind: "trial" }), { pack: "trial", planId: null, priceInr: 1, pricePaise: 100, credits: 2 });
     assert.equal(resolvePack(loadBillingConfig({ BILLING_TRIAL_CREDITS: "0" }), { kind: "trial" }), "trial_disabled");
   });
 

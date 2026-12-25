@@ -33,7 +33,7 @@ export const pricingText = defineMessages({
     noSubscription: "No subscription and nothing renews. Buy again only when you need more photos.",
     trial: {
       lead: (credits: number, price: string) => `New here? Try ${credits} photos for ${price}.`,
-      sub: "One-time trial pack. Available once per account, as your first purchase.",
+      sub: "One-time payment with no autopay. When your trial photos are used up, no money is deducted automatically. No watermark. Available once, as your first purchase.",
       cta: "Get the trial pack",
     },
     free: {
@@ -79,7 +79,7 @@ export const pricingText = defineMessages({
         "Native {resolution} image generation",
         "All six photography styles",
         "Full-resolution downloads, no watermark",
-        "One-time payment, no subscription",
+        "One-time payment, no autopay, no subscription",
       ],
     },
     enterprise: {
@@ -127,7 +127,7 @@ export const pricingText = defineMessages({
     noSubscription: "कोई सब्सक्रिप्शन नहीं, कुछ भी अपने-आप रिन्यू नहीं होता। जब और फ़ोटो चाहिए, तभी दोबारा खरीदें।",
     trial: {
       lead: (credits: number, price: string) => `पहली बार आए हैं? ${price} में ${credits} फ़ोटो बनाकर देखें।`,
-      sub: "एक बार का ट्रायल पैक। हर अकाउंट में सिर्फ़ एक बार, आपकी पहली खरीद के रूप में।",
+      sub: "एक बार का भुगतान, कोई ऑटोपे नहीं। ट्रायल की फ़ोटो खत्म होने पर अपने-आप कोई पैसा नहीं कटेगा। कोई वॉटरमार्क नहीं। सिर्फ़ एक बार, आपकी पहली खरीद के रूप में।",
       cta: "ट्रायल पैक लें",
     },
     free: {
@@ -173,7 +173,7 @@ export const pricingText = defineMessages({
         "नेटिव {resolution} फ़ोटो",
         "सभी छह फ़ोटोग्राफ़ी स्टाइल",
         "फ़ुल-रिज़ॉल्यूशन डाउनलोड, कोई वॉटरमार्क नहीं",
-        "एक बार का भुगतान, कोई सब्सक्रिप्शन नहीं",
+        "एक बार का भुगतान, कोई ऑटोपे या सब्सक्रिप्शन नहीं",
       ],
     },
     enterprise: {

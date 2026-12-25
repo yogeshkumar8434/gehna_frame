@@ -46,7 +46,7 @@ export const appText = defineMessages({
     dashboard: {
       noCredits: "You don't have any credits yet.",
       runningLow: (n: number) => `You're running low: ${n} ${n === 1 ? "credit" : "credits"} left.`,
-      trialOffer: (photos: number, price: string) => `Start with the trial pack: ${photos} photos for ${price}.`,
+      trialOffer: (photos: number, price: string) => `Start with the trial pack: ${photos} photos for ${price}. One-time payment, no autopay.`,
       perPhoto: "1 credit = 1 photo. Credits never expire.",
       trialCta: (photos: number, price: string) => `Get ${photos} photos for ${price}`,
       welcome: "Welcome,",
@@ -158,7 +158,7 @@ export const appText = defineMessages({
     dashboard: {
       noCredits: "आपके पास अभी कोई क्रेडिट नहीं है।",
       runningLow: (n: number) => `आपके क्रेडिट कम हैं: सिर्फ़ ${n} क्रेडिट ${n === 1 ? "बचा है" : "बचे हैं"}।`,
-      trialOffer: (photos: number, price: string) => `ट्रायल पैक से शुरू करें: ${price} में ${photos} फ़ोटो।`,
+      trialOffer: (photos: number, price: string) => `ट्रायल पैक से शुरू करें: ${price} में ${photos} फ़ोटो। एक बार का भुगतान, कोई ऑटोपे नहीं।`,
       perPhoto: "1 क्रेडिट = 1 फ़ोटो। क्रेडिट कभी एक्सपायर नहीं होते।",
       trialCta: (photos: number, price: string) => `${price} में ${photos} फ़ोटो पाएँ`,
       welcome: "नमस्ते,",

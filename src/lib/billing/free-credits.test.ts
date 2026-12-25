@@ -7,9 +7,9 @@ import { applyWatermark, watermarkPlacement, watermarkSvg } from "@/lib/branding
 import { tinyPng } from "@/lib/storage/test-images";
 
 describe("free sign-up credits: config", () => {
-  it("grants 2 free credits by default, from the launch date", () => {
+  it("grants no free credits by default (the ₹1 trial pack replaced them)", () => {
     const config = loadBillingConfig({});
-    assert.equal(config.freeSignupCredits, 2);
+    assert.equal(config.freeSignupCredits, 0);
     assert.equal(config.freeSignupSince.toISOString(), "2026-12-23T18:30:00.000Z");
   });
 
@@ -20,10 +20,10 @@ describe("free sign-up credits: config", () => {
     assert.throws(() => loadBillingConfig({ BILLING_FREE_SIGNUP_SINCE: "not a date" }));
   });
 
-  it("keeps the trial pack configured (hidden by the PostHog flag, not deleted)", () => {
+  it("offers the paid trial pack by default", () => {
     const { trial } = loadBillingConfig({});
     assert.equal(trial.enabled, true);
-    assert.equal(trial.priceInr, 149);
+    assert.equal(trial.priceInr, 1);
   });
 });
 

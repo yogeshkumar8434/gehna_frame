@@ -55,7 +55,7 @@ describe("feature flags", () => {
   });
 
   it("defaults every kill switch to off", () => {
-    for (const key of ["pause-generation", "pause-checkout", "pause-google-sign-in", "pause-email-sign-in", "pause-sign-ups", "pause-onboarding", "show-trial-pack", "pause-enquiries", "site-announcement"] as const) {
+    for (const key of ["pause-generation", "pause-checkout", "pause-google-sign-in", "pause-email-sign-in", "pause-sign-ups", "pause-onboarding", "pause-trial-pack", "pause-enquiries", "site-announcement"] as const) {
       assert.equal(coerceFlag(key, undefined), false, key);
     }
   });

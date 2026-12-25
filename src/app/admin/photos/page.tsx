@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Badge, FilterBar, Mono, PageHeader, Pager, Table, UserLink, adminDateTime, hrefWith, one, statusTone, td } from "@/components/admin/ui";
+import { Badge, FilterBar, Mono, PageHeader, Pager, PhotoThumb, Table, UserLink, adminDateTime, hrefWith, one, statusTone, td } from "@/components/admin/ui";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { requireAdmin } from "@/lib/admin/guard";
 import { listGenerations } from "@/lib/admin/lists";
@@ -34,13 +34,16 @@ async function Photos({ searchParams }: { searchParams: PageProps<"/admin/photos
       <PageHeader title="Photos" total={list.total}>
         <FilterBar q={params.q} placeholder="Customer email or photo id" selects={[{ name: "status", label: "Status", value: params.status, options: STATUSES }]} />
       </PageHeader>
-      <p className="mt-2 text-xs text-ink-muted">Details only. Customers&rsquo; images stay private and are not shown here.</p>
-      <Table head={["Customer", "Style", "Jewellery", "Status", "Time", "Photo id", "Created"]} empty="No photos match." minWidth={940}>
+      <p className="mt-2 text-xs text-ink-muted">Open a photo to see the customer&rsquo;s upload next to the result. These are private: every full-size view is recorded in the audit log.</p>
+      <Table head={["Photo", "Customer", "Style", "Jewellery", "Status", "Time", "Photo id", "Created"]} empty="No photos match." minWidth={1040}>
         {list.rows.map((g) => {
           const uid = g.userId.toHexString();
           const total = g.metadata?.timingsMs ? Object.values(g.metadata.timingsMs).reduce((a, b) => Math.max(a, b), 0) : 0;
           return (
             <tr key={g._id.toHexString()}>
+              <td className={td}>
+                <PhotoThumb id={g._id.toHexString()} hasImage={!!g.generatedImageKey} />
+              </td>
               <td className={td}>
                 <UserLink id={uid} user={list.users.get(uid)} />
               </td>

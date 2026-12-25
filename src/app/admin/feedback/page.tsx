@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { FeedbackStatusButton } from "@/components/admin/AdminForms";
-import { Badge, FilterBar, PageHeader, Pager, UserLink, adminDateTime, hrefWith, one } from "@/components/admin/ui";
+import { AdminImage, Badge, FilterBar, PageHeader, Pager, UserLink, adminDateTime, hrefWith, one } from "@/components/admin/ui";
 import { FormSkeleton } from "@/components/auth/FormSkeleton";
 import { commonText } from "@/i18n/messages/common";
 import { feedbackText } from "@/i18n/messages/feedback";
@@ -120,18 +120,5 @@ async function Feedback({ searchParams }: { searchParams: PageProps<"/admin/feed
       )}
       <Pager page={list.page} pages={list.pages} total={list.total} href={(p) => hrefWith("/admin/feedback", params, { page: String(p) })} />
     </section>
-  );
-}
-
-function AdminImage({ href, src, caption }: { href: string; src: string; caption: string }) {
-  return (
-    <figure>
-      <a href={href} target="_blank" rel="noopener noreferrer" className="block aspect-[4/5] overflow-hidden bg-cream">
-        {/* eslint-disable-next-line @next/next/no-img-element -- private image served by an admin-only API route */}
-        <img src={src} alt={caption} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-        <span className="sr-only"> (opens full size in a new tab)</span>
-      </a>
-      <figcaption className="mt-1 text-xs text-ink-muted">{caption}</figcaption>
-    </figure>
   );
 }

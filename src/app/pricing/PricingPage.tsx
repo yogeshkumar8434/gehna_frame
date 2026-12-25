@@ -13,7 +13,7 @@ import { pricingPageText } from "@/i18n/messages/pricing-page";
  * The pricing FAQ reuses the home page's answers (same wording, one source of
  * truth): these are the questions about credits, the trial, charges and refunds.
  */
-const PRICING_FAQ = ["How do image credits work?", "Is there a free trial?", "Are there any extra charges?", "Can I get a refund?"];
+const PRICING_FAQ = ["How do image credits work?", "Is there a trial pack, and is there any autopay?", "Are there any extra charges?", "Can I get a refund?"];
 
 export function pricingFaqs(locale: Locale) {
   const english = homeText.en.faq.items;

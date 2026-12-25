@@ -8,7 +8,7 @@ import { applyCredits } from "./credits";
 import { eligibleForSignupCredits, grantKeyForEmail, SIGNUP_GRANT_KEY } from "./free-credits";
 
 /**
- * Free sign-up credits: every new account gets `freeSignupCredits` (default 2)
+ * Free sign-up credits: every new account gets `freeSignupCredits` (default 0 = off)
  * once its email is verified. Photos made with them carry a GehnaFrame
  * watermark (paid credits are always spent first, see splitDebit()).
  *

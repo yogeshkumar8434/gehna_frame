@@ -165,6 +165,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   message_status: "Updated message",
   recover_payments: "Checked missed payments",
   feedback_status: "Updated photo feedback",
+  view_photo: "Opened customer photo",
 };
 
 export function auditDetails(details: Record<string, unknown>): string {
@@ -172,4 +173,31 @@ export function auditDetails(details: Record<string, unknown>): string {
     .filter(([k]) => k !== "requestId")
     .map(([k, v]) => `${k}: ${typeof v === "string" || typeof v === "number" ? v : JSON.stringify(v)}`)
     .join(" · ");
+}
+
+/** A private customer image (served by an admin-only API route) that opens full size in a new tab. */
+export function AdminImage({ href, src, caption, fit = "cover" }: { href: string; src: string; caption: string; fit?: "cover" | "contain" }) {
+  return (
+    <figure>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="block aspect-[4/5] overflow-hidden bg-cream">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private image served by an admin-only API route */}
+        <img src={src} alt={caption} loading="lazy" decoding="async" className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover"}`} />
+        <span className="sr-only"> (opens full size in a new tab)</span>
+      </a>
+      <figcaption className="mt-1 text-xs text-ink-muted">{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** List cell: small preview of the generated photo, linking to the page with both images. */
+export function PhotoThumb({ id, hasImage }: { id: string; hasImage: boolean }) {
+  return (
+    <NextLink href={`/admin/photos/${id}`} prefetch={false} className="flex w-16 flex-col gap-1 text-xs font-medium underline decoration-champagne underline-offset-4">
+      {hasImage ? (
+        // eslint-disable-next-line @next/next/no-img-element -- private image served by an admin-only API route
+        <img src={`/api/admin/generations/${id}/image?variant=preview`} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-16 bg-cream object-cover" />
+      ) : null}
+      View
+    </NextLink>
+  );
 }

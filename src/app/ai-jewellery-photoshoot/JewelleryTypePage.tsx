@@ -56,7 +56,7 @@ export function JewelleryTypePage({ slug, locale }: { slug: string; locale: Loca
   const media = showcaseText[locale];
   const to = (href: string) => localizedHref(href, locale);
   const config = loadBillingConfig();
-  const { freeSignupCredits } = config;
+  const { freeSignupCredits, trial } = config;
   const lowest = Math.floor(lowestPricePerPhoto(config));
   const others = JEWELLERY_PAGES.filter((p) => p.slug !== page.slug);
   const url = `${site.url}${to(`/ai-jewellery-photoshoot/${page.slug}`)}`;
@@ -102,8 +102,9 @@ export function JewelleryTypePage({ slug, locale }: { slug: string; locale: Loca
                   {t.fromPerPhoto(inr.format(lowest))}
                 </NextLink>
               </div>
-              {/* The paid trial pack is only offered on /billing (behind "show-trial-pack"); public pages show the free photos. */}
-              {freeSignupCredits > 0 ? <p className="mt-5 text-sm text-ink-muted">{t.free(freeSignupCredits)}</p> : null}
+              {trial.enabled || freeSignupCredits > 0 ? (
+                <p className="mt-5 text-sm text-ink-muted">{trial.enabled ? t.trial(trial.credits, inr.format(trial.priceInr)) : t.free(freeSignupCredits)}</p>
+              ) : null}
             </div>
             <div className="grid grid-cols-[0.8fr_1.2fr] items-end gap-3 sm:gap-4 lg:col-span-6">
               <figure>

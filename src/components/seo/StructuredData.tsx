@@ -1,7 +1,7 @@
 import { site } from "@/content/site";
 import { LANGUAGE_TAG, localizedHref, type Locale } from "@/i18n/config";
 import { homeText } from "@/i18n/messages/home";
-import { loadBillingConfig, TRIAL_ON_STATIC_PAGES } from "@/lib/billing/config";
+import { loadBillingConfig } from "@/lib/billing/config";
 
 /**
  * schema.org JSON-LD for the homepage: who we are (Organization), the site
@@ -51,8 +51,7 @@ export function HomeStructuredData({ locale = "en" }: { locale?: Locale } = {}) 
       description: site.description,
       publisher: { "@id": orgId },
       offers: [
-        // The trial pack is hidden unless the "show-trial-pack" PostHog flag is on, so it isn't advertised to search engines.
-        ...(trial.enabled && TRIAL_ON_STATIC_PAGES
+        ...(trial.enabled
           ? [
               {
                 "@type": "Offer",
@@ -60,7 +59,7 @@ export function HomeStructuredData({ locale = "en" }: { locale?: Locale } = {}) 
                 price: trial.priceInr,
                 priceCurrency: "INR",
                 url: pricing,
-                description: `${trial.credits} photos in ${resolution}, one-time payment`,
+                description: `${trial.credits} photos in ${resolution}, one-time payment, no autopay, first purchase only`,
               },
             ]
           : []),

@@ -67,7 +67,7 @@ function english(): PolicyText {
     title: "Privacy Policy",
     description:
       "How GehnaFrame collects, uses, stores and protects your personal data and the jewellery photos you upload, and the rights you have under Indian law.",
-    lastUpdated: "13 December 2026",
+    lastUpdated: "25 December 2026",
     intro: (
       <p>
         This Privacy Policy explains how GehnaFrame (&ldquo;GehnaFrame&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo; or
@@ -77,7 +77,7 @@ function english(): PolicyText {
     ),
     summary: [
       "We collect only what we need to run the service: your account and business details, the photos you upload and the images we create for you.",
-      "Your photos and logo are private to your account. We never publish them, use them for advertising or sell your data.",
+      "Your photos and logo are private. Only you and authorised GehnaFrame team members can see them. We never publish them, use them for advertising or sell your data.",
       "Payments are handled by Razorpay; we never see or store your card, UPI or bank details.",
       "You can ask us to access, correct or delete your data at any time.",
     ],
@@ -158,7 +158,8 @@ function english(): PolicyText {
             </ul>
             <p>
               We do not sell or rent your personal data. We do not use your photos or logo for advertising, and we never
-              publish your uploads or generated images. They are visible only to you through your account.
+              publish your uploads or generated images. They are visible to you through your account, and to authorised
+              GehnaFrame team members when needed to give support, check and improve photo quality, or prevent misuse.
             </p>
           </>
         ),
@@ -238,8 +239,8 @@ function english(): PolicyText {
         title: "How we protect information",
         body: (
           <p>
-            All data is encrypted in transit using HTTPS. Your photos and logo are stored privately and are shown to you only
-            through short-lived, signed links. Passwords are stored as one-way hashes, and access to our systems is
+            All data is encrypted in transit using HTTPS. Your photos and logo are stored privately and are shown only
+            through short-lived, signed links, to you and to authorised GehnaFrame team members. Passwords are stored as one-way hashes, and access to our systems is
             restricted to what is needed to run the service. No method of storage or transmission is completely secure, but
             we work to protect your information and will act promptly, including notifying you and the authorities where
             required, if a security incident affects your data.
@@ -329,7 +330,7 @@ function hindi(): PolicyText {
     title: "प्राइवेसी पॉलिसी",
     description:
       "GehnaFrame आपकी निजी जानकारी और आपकी अपलोड की गई ज्वेलरी फ़ोटो को कैसे इकट्ठा करता है, इस्तेमाल करता है, रखता है और सुरक्षित रखता है, और भारतीय कानून के तहत आपके क्या अधिकार हैं।",
-    lastUpdated: "13 दिसंबर 2026",
+    lastUpdated: "25 दिसंबर 2026",
     intro: (
       <p>
         यह प्राइवेसी पॉलिसी बताती है कि जब आप हमारी वेबसाइट पर आते हैं या हमारी AI ज्वेलरी फ़ोटोग्राफ़ी सेवा इस्तेमाल करते
@@ -340,7 +341,7 @@ function hindi(): PolicyText {
     ),
     summary: [
       "हम सिर्फ़ वही जानकारी लेते हैं जो सेवा चलाने के लिए ज़रूरी है: आपके अकाउंट और बिज़नेस की जानकारी, आपकी अपलोड की गई फ़ोटो और हमारी बनाई फ़ोटो।",
-      "आपकी फ़ोटो और लोगो सिर्फ़ आपके अकाउंट में दिखते हैं। हम उन्हें कभी पब्लिश नहीं करते, विज्ञापन में इस्तेमाल नहीं करते और आपका डेटा नहीं बेचते।",
+      "आपकी फ़ोटो और लोगो प्राइवेट हैं। इन्हें सिर्फ़ आप और GehnaFrame टीम के अधिकृत सदस्य देख सकते हैं। हम उन्हें कभी पब्लिश नहीं करते, विज्ञापन में इस्तेमाल नहीं करते और आपका डेटा नहीं बेचते।",
       "पेमेंट Razorpay से होता है; हम आपके कार्ड, UPI या बैंक की जानकारी न देखते हैं, न रखते हैं।",
       "आप कभी भी अपना डेटा देखने, सुधारने या मिटाने के लिए कह सकते हैं।",
     ],
@@ -421,7 +422,8 @@ function hindi(): PolicyText {
             </ul>
             <p>
               हम आपका निजी डेटा न बेचते हैं, न किराए पर देते हैं। हम आपकी फ़ोटो या लोगो विज्ञापन में इस्तेमाल नहीं करते, और
-              आपकी अपलोड या बनाई गई फ़ोटो कभी पब्लिश नहीं करते। वे सिर्फ़ आपके अकाउंट में आपको दिखती हैं।
+              आपकी अपलोड या बनाई गई फ़ोटो कभी पब्लिश नहीं करते। वे आपके अकाउंट में आपको दिखती हैं, और मदद
+              देने, फ़ोटो की क्वालिटी जाँचने व बेहतर बनाने या गलत इस्तेमाल रोकने के लिए ज़रूरत पड़ने पर GehnaFrame टीम के अधिकृत सदस्यों को।
             </p>
           </>
         ),
@@ -500,8 +502,8 @@ function hindi(): PolicyText {
         title: "हम जानकारी को कैसे सुरक्षित रखते हैं",
         body: (
           <p>
-            सारा डेटा HTTPS से एन्क्रिप्ट होकर भेजा जाता है। आपकी फ़ोटो और लोगो प्राइवेट रखे जाते हैं और आपको सिर्फ़ थोड़े समय
-            चलने वाले, साइन किए हुए लिंक से दिखाए जाते हैं। पासवर्ड एक-तरफ़ा हैश के रूप में रखे जाते हैं, और हमारे सिस्टम तक
+            सारा डेटा HTTPS से एन्क्रिप्ट होकर भेजा जाता है। आपकी फ़ोटो और लोगो प्राइवेट रखे जाते हैं और सिर्फ़ थोड़े समय
+            चलने वाले, साइन किए हुए लिंक से आपको और GehnaFrame टीम के अधिकृत सदस्यों को दिखाए जाते हैं। पासवर्ड एक-तरफ़ा हैश के रूप में रखे जाते हैं, और हमारे सिस्टम तक
             पहुँच सिर्फ़ उतनी है जितनी सेवा चलाने के लिए ज़रूरी है। स्टोरेज या डेटा भेजने का कोई भी तरीक़ा पूरी तरह सुरक्षित
             नहीं होता, लेकिन हम आपकी जानकारी बचाने के लिए काम करते हैं। अगर कोई सुरक्षा घटना आपके डेटा पर असर डालती है, तो हम
             तुरंत कदम उठाएँगे, और जहाँ ज़रूरी हो आपको और संबंधित अधिकारियों को सूचना देंगे।

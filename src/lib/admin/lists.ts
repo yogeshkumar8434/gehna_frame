@@ -178,6 +178,7 @@ const GENERATION_PROJECTION = {
   "input.format": 1,
   "input.bytes": 1,
   "models.image": 1,
+  generatedImageKey: 1,
   "metadata.timingsMs": 1,
   error: 1,
   createdAt: 1,
@@ -195,6 +196,12 @@ export async function listGenerations(options: { q?: string; status?: string; pa
   }
   const page = await paginate(generations(), filter, { createdAt: -1 }, options.page ?? 1, GENERATION_PROJECTION);
   return { ...page, users: await userRefs(page.rows.map((r) => r.userId)) };
+}
+
+/** One photo with its private image keys (server only: never send the keys to the browser). */
+export async function getGenerationForAdmin(id: string): Promise<GenerationDoc | null> {
+  if (!/^[0-9a-f]{24}$/.test(id)) return null;
+  return generations().findOne({ _id: new ObjectId(id) });
 }
 
 /* ---------------------------------------------------------- Credit ledger */
